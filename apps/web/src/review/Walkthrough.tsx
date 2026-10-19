@@ -198,7 +198,7 @@ export const Walkthrough = () => {
                           toggle(stop);
                         }}
                       >
-                        {done && <Icon name="check" size={11} />}
+                        {done && <Icon name="check" size={12} />}
                       </button>
                       <span className="walk-name">
                         <strong>{fileName(stop.path)}</strong>
@@ -209,7 +209,7 @@ export const Walkthrough = () => {
                           className="walk-notes"
                           title={`${count} note${count === 1 ? '' : 's'}`}
                         >
-                          <Icon name="chat" size={11} />
+                          <Icon name="chat" size={12} />
                           {count}
                         </span>
                       )}
@@ -410,7 +410,7 @@ const Links = ({
         title={path}
         onClick={() => onPick(path)}
       >
-        {reviewed.has(path) && <Icon name="check" size={11} />}
+        {reviewed.has(path) && <Icon name="check" size={12} />}
         {fileName(path)}
       </button>
     ))}
@@ -518,7 +518,7 @@ const FileDiff = ({
                   aria-label={`Add note on line ${spot.line}`}
                   onClick={() => onCompose(spot)}
                 >
-                  <Icon name="plus" size={11} />
+                  <Icon name="plus" size={12} />
                 </button>
               ) : (
                 <span />

@@ -115,7 +115,7 @@ export const CrewTuning = ({ options, setOptions, plan, disabled }: Props) => {
                   <span className="route-target">
                     <Icon
                       name={isHostedProvider(route.target.provider) ? 'cloud' : 'lock'}
-                      size={13}
+                      size={12}
                     />
                     {providerMeta[route.target.provider].name} · {route.target.model}
                   </span>

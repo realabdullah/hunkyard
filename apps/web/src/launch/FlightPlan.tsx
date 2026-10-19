@@ -55,7 +55,7 @@ export const FlightPlan = ({ plan, scope }: { plan: ReviewPlan | null; scope: st
           })}
         </svg>
         <div className="flight-node flight-snap" style={{ top: snapY }}>
-          <Icon name="snowflake" size={15} />
+          <Icon name="snowflake" size={16} />
           <span>
             <strong>{scope}</strong>
             <small>frozen snapshot</small>
@@ -83,7 +83,7 @@ export const FlightPlan = ({ plan, scope }: { plan: ReviewPlan | null; scope: st
               className={`flight-node flight-dest ${hosted ? 'is-cloud' : 'is-local'}`}
               style={{ top: yAt(index, destinations.length) }}
             >
-              <Icon name={hosted ? 'cloud' : 'lock'} size={15} />
+              <Icon name={hosted ? 'cloud' : 'lock'} size={16} />
               <span>
                 <strong>{providerMeta[target.provider].name}</strong>
                 <small title={target.endpoint}>{target.endpoint}</small>

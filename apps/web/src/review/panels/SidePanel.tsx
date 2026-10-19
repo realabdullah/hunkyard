@@ -267,7 +267,7 @@ const ChatPanel = () => {
     <div className="chat-panel">
       <details className="disclosure chat-extras">
         <summary>
-          <Icon name="book" size={13} /> Learned rules · {rules.length}
+          <Icon name="book" size={12} /> Learned rules · {rules.length}
           {comparisons.length > 0 && <> · compared with previous run</>}
         </summary>
         <section className="rules">

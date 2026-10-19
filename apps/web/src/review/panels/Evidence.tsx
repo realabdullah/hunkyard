@@ -50,7 +50,7 @@ const Stage = ({
 }) => (
   <li className="stage-node">
     <span className="stage-icon" aria-hidden="true">
-      <Icon name={icon} size={15} />
+      <Icon name={icon} size={16} />
     </span>
     <section className="stage-card" aria-label={title}>
       <header>
@@ -202,7 +202,7 @@ export const EvidencePanel = () => {
             </ul>
           ) : (
             <p className="evidence-ok">
-              <Icon name="check" size={13} /> Nothing omitted.
+              <Icon name="check" size={12} /> Nothing omitted.
             </p>
           )}
           {diagnostics.map((message) => (

@@ -62,6 +62,9 @@ const paths = {
 
 export type IconName = keyof typeof paths;
 
+/** Rendered stroke in px per icon size, so small icons stay as crisp as large ones. */
+const strokeFor = (size: number) => ((size <= 12 ? 1.25 : size <= 14 ? 1.35 : 1.5) * 16) / size;
+
 export const Icon = ({
   name,
   size = 16,
@@ -77,7 +80,7 @@ export const Icon = ({
     viewBox="0 0 16 16"
     fill="none"
     stroke="currentColor"
-    strokeWidth={1.5}
+    strokeWidth={strokeFor(size)}
     strokeLinecap="round"
     strokeLinejoin="round"
     aria-hidden="true"

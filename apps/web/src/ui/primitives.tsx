@@ -29,7 +29,7 @@ export const Button = ({
   ...rest
 }: ButtonProps) => (
   <button type={type} className={`btn btn-${variant} btn-${size} ${className}`} {...rest}>
-    {icon && <Icon name={icon} size={size === 'lg' ? 18 : 15} />}
+    {icon && <Icon name={icon} size={size === 'sm' ? 14 : 16} />}
     {children}
     {kbd && <Kbd>{kbd}</Kbd>}
   </button>
@@ -223,7 +223,7 @@ export const MenuItem = ({
     className={`menu-item ${danger ? 'is-danger' : ''}`}
     {...rest}
   >
-    {icon && <Icon name={icon} size={15} />}
+    {icon && <Icon name={icon} size={16} />}
     <span className="menu-item-text">
       {children}
       {hint && <small>{hint}</small>}
@@ -302,7 +302,7 @@ export const ToastProvider = ({ children }: { children: ReactNode }) => {
               name={
                 toast.tone === 'error' ? 'flag' : toast.tone === 'success' ? 'check' : 'sparkle'
               }
-              size={15}
+              size={16}
             />
             <span>{toast.text}</span>
             <button
@@ -310,7 +310,7 @@ export const ToastProvider = ({ children }: { children: ReactNode }) => {
               aria-label="Dismiss notification"
               onClick={() => setToasts((list) => list.filter((entry) => entry.id !== toast.id))}
             >
-              <Icon name="close" size={13} />
+              <Icon name="close" size={12} />
             </button>
           </div>
         ))}
@@ -330,7 +330,7 @@ export const Empty = ({
 }) => (
   <div className="empty-state">
     <span className="empty-icon">
-      <Icon name={icon} size={20} />
+      <Icon name={icon} size={18} />
     </span>
     <strong>{title}</strong>
     {children && <p>{children}</p>}

@@ -118,13 +118,13 @@ export const Triage = () => {
           <div className="triage-progress" aria-label={`${done} of ${total} decided`}>
             <span style={{ width: `${total ? (done / total) * 100 : 0}%` }} />
           </div>
-          <div className="triage-filters">
+          <div className="triage-filters segmented" role="group" aria-label="Show">
             {(['todo', 'all', 'done'] as const).map((id) => (
               <button
                 key={id}
                 type="button"
                 aria-pressed={filter === id}
-                className={`chip ${filter === id ? 'is-on' : ''}`}
+                className={filter === id ? 'is-on' : ''}
                 onClick={() => setFilter(id)}
               >
                 {id === 'todo'
@@ -183,7 +183,7 @@ export const Triage = () => {
                 className={`triage-item ${finding.id === current?.id ? 'is-cursor' : ''} ${statusMeta[state].settled ? 'is-settled' : ''}`}
                 onClick={() => setCursorId(finding.id)}
               >
-                <i className={`sev-bar tint-${severity.tint}`} />
+                <i className={`sev-dot tint-${severity.tint}`} />
                 <span className="ti-text">
                   <strong>{finding.title}</strong>
                   <small>

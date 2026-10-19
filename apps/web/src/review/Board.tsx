@@ -298,7 +298,7 @@ const ChangeMap = ({
     <div className="change-map">
       <header className="map-head">
         <span className="card-kicker">
-          <Icon name="layers" size={13} /> {session.snapshot.files.length} files
+          <Icon name="layers" size={12} /> {session.snapshot.files.length} files
         </span>
         <span className="map-churn">
           <span className="add">+{totals.added}</span>
@@ -374,7 +374,7 @@ const CardBody = ({ card, finding }: { card: CardBox; finding: Finding | undefin
       return (
         <button type="button" className="card-hit" onClick={() => select({ kind: 'evidence' })}>
           <span className="card-kicker">
-            <Icon name="snowflake" size={13} /> Frozen snapshot
+            <Icon name="snowflake" size={12} /> Frozen snapshot
           </span>
           <strong className="card-title">{scopeMeta[snapshot.scope].title}</strong>
           <dl className="mini-dl">
@@ -399,7 +399,7 @@ const CardBody = ({ card, finding }: { card: CardBox; finding: Finding | undefin
       return (
         <button type="button" className="card-hit" onClick={() => select({ kind: 'pr' })}>
           <span className="card-kicker">
-            <Icon name="github" size={13} /> {pr.repository} #{pr.number}
+            <Icon name="github" size={12} /> {pr.repository} #{pr.number}
           </span>
           <strong className="card-title clamp-2">{pr.title}</strong>
           <span className="card-meta">
@@ -415,7 +415,7 @@ const CardBody = ({ card, finding }: { card: CardBox; finding: Finding | undefin
       return (
         <button type="button" className="card-hit" onClick={() => select({ kind: 'chat' })}>
           <span className="card-kicker">
-            <Icon name="chat" size={13} /> Discussion · {messages.length}
+            <Icon name="chat" size={12} /> Discussion · {messages.length}
           </span>
           <span className="card-text clamp-2">
             {last
@@ -464,7 +464,7 @@ const CardBody = ({ card, finding }: { card: CardBox; finding: Finding | undefin
             <span className="agent-model">
               <Icon
                 name={providerMeta[route.target.provider].hosted ? 'cloud' : 'lock'}
-                size={11}
+                size={12}
               />
               {route.target.model}
             </span>
@@ -523,7 +523,7 @@ const CardBody = ({ card, finding }: { card: CardBox; finding: Finding | undefin
                     })
                   }
                 >
-                  <Icon name="check" size={13} />
+                  <Icon name="check" size={12} />
                 </button>
               )}
               {settled ? (
@@ -540,7 +540,7 @@ const CardBody = ({ card, finding }: { card: CardBox; finding: Finding | undefin
                     })
                   }
                 >
-                  <Icon name="refresh" size={13} />
+                  <Icon name="refresh" size={12} />
                 </button>
               ) : (
                 <Menu
@@ -552,7 +552,7 @@ const CardBody = ({ card, finding }: { card: CardBox; finding: Finding | undefin
                       aria-label={`Dismiss “${finding.title}”`}
                       {...props}
                     >
-                      <Icon name="close" size={13} />
+                      <Icon name="close" size={12} />
                     </button>
                   )}
                 >
@@ -584,7 +584,7 @@ const CardBody = ({ card, finding }: { card: CardBox; finding: Finding | undefin
       return isLive(session.status) ? (
         <div className="placeholder is-live">
           <span className="card-kicker">
-            <Icon name="sparkle" size={13} /> Reviewing…
+            <Icon name="sparkle" size={12} /> Reviewing…
           </span>
           <i className="shimmer" />
           <i className="shimmer short" />

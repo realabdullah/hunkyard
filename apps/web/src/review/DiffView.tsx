@@ -85,7 +85,7 @@ export const DiffView = ({
           if (showFile)
             return (
               <div key={`f${index}`} className="diff-file">
-                <Icon name="file" size={13} /> {line.file}
+                <Icon name="file" size={12} /> {line.file}
               </div>
             );
           if (line.kind === 'meta' && (path || around !== undefined)) return null;

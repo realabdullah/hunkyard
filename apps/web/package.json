@@ -7,6 +7,9 @@
     "build": "vite build"
   },
   "dependencies": {
+    "@fontsource-variable/jetbrains-mono": "5.3.0",
+    "@fontsource-variable/rethink-sans": "5.3.0",
+    "@fontsource/instrument-serif": "5.3.0",
     "@hunkyard/domain": "workspace:*",
     "monaco-editor": "0.55.1",
     "react": "^19.0.0",

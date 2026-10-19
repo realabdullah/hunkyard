@@ -14,28 +14,37 @@ import { IconButton, Kbd, Pill, Segmented } from './ui/primitives';
   getWorker: () => new EditorWorker(),
 };
 
+/** Matches `--mono` in tokens.css. Monaco takes a literal family, not a CSS variable. */
+const CODE_FONT = '"JetBrains Mono Variable", ui-monospace, "SF Mono", Menlo, Consolas, monospace';
+
+// Monaco caches glyph widths when an editor is created; remeasure once the bundled face loads.
+void document.fonts
+  .load(`12.5px ${CODE_FONT}`)
+  .then(() => monaco.editor.remeasureFonts())
+  .catch(() => undefined);
+
 monaco.editor.defineTheme('hunkyard-dark', {
   base: 'vs-dark',
   inherit: true,
   rules: [
-    { token: 'comment', foreground: '6f6f7a', fontStyle: 'italic' },
-    { token: 'keyword', foreground: 'b4a8de' },
-    { token: 'string', foreground: '8ccca8' },
-    { token: 'number', foreground: 'd4b77a' },
-    { token: 'type', foreground: '82c2c4' },
+    { token: 'comment', foreground: '727479', fontStyle: 'italic' },
+    { token: 'keyword', foreground: 'b5a6e5' },
+    { token: 'string', foreground: '7bc89c' },
+    { token: 'number', foreground: 'd6bb79' },
+    { token: 'type', foreground: '7dc2c9' },
   ],
   colors: {
-    'editor.background': '#0f0f12',
+    'editor.background': '#0a0b0c',
     'editor.lineHighlightBackground': '#ffffff08',
-    'editorLineNumber.foreground': '#4a4a55',
-    'editorLineNumber.activeForeground': '#a4a4ad',
-    'editorGutter.background': '#0f0f12',
+    'editorLineNumber.foreground': '#4b4d52',
+    'editorLineNumber.activeForeground': '#afb1b4',
+    'editorGutter.background': '#0a0b0c',
     'diffEditor.insertedTextBackground': '#4ade961f',
     'diffEditor.removedTextBackground': '#ff5c7824',
     'diffEditor.insertedLineBackground': '#4ade9612',
     'diffEditor.removedLineBackground': '#ff5c7814',
     'diffEditor.diagonalFill': '#ffffff0a',
-    'editorWarning.foreground': '#d4b77a',
+    'editorWarning.foreground': '#d6bb79',
     'scrollbarSlider.background': '#ffffff14',
     'diffEditorOverview.insertedForeground': '#6ec4968c',
     'diffEditorOverview.removedForeground': '#e5707f8c',
@@ -49,16 +58,16 @@ monaco.editor.defineTheme('hunkyard-light', {
   base: 'vs',
   inherit: true,
   rules: [
-    { token: 'keyword', foreground: '5b46a8' },
-    { token: 'string', foreground: '17703f' },
-    { token: 'type', foreground: '0d7476' },
+    { token: 'keyword', foreground: '6c4ab3' },
+    { token: 'string', foreground: '00683a' },
+    { token: 'type', foreground: '00717c' },
   ],
   colors: {
-    'editor.background': '#fbfbfa',
-    'editorGutter.background': '#fbfbfa',
+    'editor.background': '#f4f5f6',
+    'editorGutter.background': '#f4f5f6',
     'diffEditor.insertedTextBackground': '#17703f1f',
     'diffEditor.removedTextBackground': '#b0263f1f',
-    'editorWarning.foreground': '#8a6a1f',
+    'editorWarning.foreground': '#8a6000',
     'diffEditorOverview.insertedForeground': '#17703f80',
     'diffEditorOverview.removedForeground': '#b0263f80',
     'editorOverviewRuler.addedForeground': '#17703f80',
@@ -70,13 +79,13 @@ monaco.editor.defineTheme('hunkyard-light', {
 
 /** Monaco needs literal colours for scrollbar marks; these match the severity tints. */
 const rulerInk: Record<string, string> = {
-  red: '#e3808d',
-  orange: '#dd9a70',
-  yellow: '#d4b77a',
-  purple: '#ada2dc',
-  blue: '#82c2c4',
-  green: '#7cc69e',
-  gray: '#9a9aa3',
+  red: '#e78d94',
+  orange: '#e3a072',
+  yellow: '#d6bb79',
+  purple: '#b5a6e5',
+  blue: '#7dc2c9',
+  green: '#7bc89c',
+  gray: '#8a8c91',
 };
 
 /**
@@ -131,9 +140,10 @@ export const CodeEditor = ({
       accessibilitySupport: 'on',
       ariaLabel: `Frozen diff editor for ${path}`,
       minimap: { enabled: false },
-      fontSize: 13,
+      fontSize: 12.5,
       lineHeight: 21,
-      fontFamily: 'SF Mono, JetBrains Mono, ui-monospace, Menlo, monospace',
+      fontFamily: CODE_FONT,
+      fontLigatures: false,
       scrollBeyondLastLine: false,
       renderOverviewRuler: true,
       glyphMargin: true,

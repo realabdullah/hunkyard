@@ -131,7 +131,7 @@ const PatchCard = ({ patch }: { patch: Patch }) => {
       <ol className="stepper">
         {steps.map((name, index) => (
           <li key={name} className={index < step ? 'is-done' : index === step ? 'is-now' : ''}>
-            <span>{index < step ? <Icon name="check" size={11} /> : index + 1}</span>
+            <span>{index < step ? <Icon name="check" size={12} /> : index + 1}</span>
             {name}
           </li>
         ))}
@@ -170,7 +170,7 @@ const PatchCard = ({ patch }: { patch: Patch }) => {
       )}
       {patch.destination && (
         <p className="note is-ok">
-          <Icon name="check" size={13} /> Applied at <code>{patch.destination}</code>. Backup:{' '}
+          <Icon name="check" size={12} /> Applied at <code>{patch.destination}</code>. Backup:{' '}
           <code>{patch.backup}</code>. Re-review to confirm the finding is gone.
         </p>
       )}

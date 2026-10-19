@@ -221,7 +221,7 @@ export const Launchpad = () => {
                 onClick={() => setOptions({ ...options, verify: !options.verify })}
                 title="A second pass re-checks every finding before you see it."
               >
-                <Icon name={options.verify ? 'shield' : 'plus'} size={15} />
+                <Icon name={options.verify ? 'shield' : 'plus'} size={16} />
                 {options.verify ? 'verified' : 'verifier'}
               </button>
             )}
@@ -247,7 +247,7 @@ export const Launchpad = () => {
               aria-pressed={untracked}
               onClick={() => setUntracked(!untracked)}
             >
-              <Icon name={untracked ? 'check' : 'plus'} size={13} /> Include untracked files
+              <Icon name={untracked ? 'check' : 'plus'} size={12} /> Include untracked files
             </button>
           )}
           {source !== 'github' && (
@@ -257,7 +257,7 @@ export const Launchpad = () => {
               aria-expanded={narrow}
               onClick={() => setNarrow(!narrow)}
             >
-              <Icon name="file" size={13} /> Only certain paths
+              <Icon name="file" size={12} /> Only certain paths
             </button>
           )}
           <button
@@ -266,10 +266,10 @@ export const Launchpad = () => {
             aria-expanded={tune}
             onClick={() => setTune(!tune)}
           >
-            <Icon name="sliders" size={13} /> Tune crew & models
+            <Icon name="sliders" size={12} /> Tune crew & models
           </button>
           <button type="button" className="chip" onClick={() => go({ kind: 'settings' })}>
-            <Icon name="gear" size={13} /> Change model
+            <Icon name="gear" size={12} /> Change model
           </button>
         </div>
 

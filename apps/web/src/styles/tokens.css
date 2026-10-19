@@ -1,90 +1,186 @@
 /*
- * Graphite workspace tokens. Dark-first, light supported.
- * Monochrome by design: the primary action is solid ink, selection is a neutral ring,
- * and only severity and privacy carry (muted) hue.
+ * Hunkyard design tokens.
+ *
+ * Every value here is a role, and every component reads roles, never raw values.
+ * - Colour: one graphite ramp per theme (OKLCH, hue 265, near-zero chroma). Ink is the
+ *   only "accent"; hue appears only for severity, diff and privacy, all from one family
+ *   with matched lightness so no status shouts louder than another.
+ * - Space: a 4px grid. Control heights, paddings and gaps come from the same steps.
+ * - Edges: hairline borders on things that sit in the page, shadows only on things that
+ *   float above it (menus, popovers, dialogs, toasts). Never both on one layer.
+ * - States: hover lifts one step, pressed two, selected sits at pressed with full ink,
+ *   focus is a ring, disabled drops to the disabled ink. Same model on every control.
  */
 :root {
   color-scheme: dark;
+
+  /* ---------- Type ---------- */
   --font:
-    -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI Variable", "Segoe UI", system-ui,
-    sans-serif;
-  --display:
-    "SF Pro Display", -apple-system, BlinkMacSystemFont, "Inter Display", "Inter", system-ui,
-    sans-serif;
-  --mono: "SF Mono", "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+    "Rethink Sans Variable", -apple-system, BlinkMacSystemFont, "Segoe UI Variable", "Segoe UI",
+    system-ui, sans-serif;
+  --display: var(--font);
+  --serif: "Instrument Serif", "Iowan Old Style", Georgia, serif;
+  --mono:
+    "JetBrains Mono Variable", ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono",
+    monospace;
 
-  --bg: #0b0b0d;
-  --sidebar: #0e0e11;
-  --canvas: #08080a;
-  --canvas-dot: rgba(255, 255, 255, 0.075);
-  --surface: #141418;
-  --surface-2: #1a1a1f;
-  --surface-3: #202026;
-  --surface-sunk: #0f0f12;
-  --glass: rgba(20, 20, 24, 0.72);
-  --hover: rgba(255, 255, 255, 0.05);
-  --active: rgba(255, 255, 255, 0.085);
-  --line: rgba(255, 255, 255, 0.075);
-  --line-strong: rgba(255, 255, 255, 0.13);
-  --hl: rgba(255, 255, 255, 0.07);
-  --text: #ededf0;
-  --text-2: #a4a4ad;
-  --text-3: #80808a;
+  /* Sizes by role. Mono reads a step larger than the sans, so code sits on --fs-meta. */
+  --fs-micro: 11px; /* kbd, counts inside chips */
+  --fs-meta: 12px; /* metadata, captions, paths */
+  --fs-ui: 13px; /* controls, lists, default */
+  --fs-body: 14px; /* reading text, prominent actions */
+  --fs-title: 15px; /* panel, card and dialog titles */
+  --fs-heading: 20px; /* view headings */
+  --fs-hero: 26px; /* the focused finding, settings */
+  --fs-display: clamp(36px, 4.6vw, 56px); /* launchpad sentence only */
 
-  --accent: #e8e8ec;
-  --accent-2: #ffffff;
-  --accent-soft: rgba(255, 255, 255, 0.06);
-  --accent-line: rgba(255, 255, 255, 0.24);
-  --accent-text: #ededf0;
-  --on-accent: #0b0b0d;
-  --focus: #8e8e98;
-  --glow: transparent;
-  --ring: rgba(255, 255, 255, 0.5);
-  --vignette: rgba(0, 0, 0, 0.35);
+  --fw-regular: 400;
+  --fw-medium: 500;
+  --fw-semibold: 600;
+  --fw-bold: 680;
 
-  /* Semantic tints: tint (fill), ink (text/marks), edge (borders). Names are stable roles. */
-  --red-tint: rgba(229, 112, 127, 0.1);
-  --red-ink: #e3808d;
-  --red-edge: rgba(229, 112, 127, 0.24);
-  --orange-tint: rgba(224, 146, 98, 0.1);
-  --orange-ink: #dd9a70;
-  --orange-edge: rgba(224, 146, 98, 0.24);
-  --yellow-tint: rgba(214, 180, 106, 0.1);
-  --yellow-ink: #d4b77a;
-  --yellow-edge: rgba(214, 180, 106, 0.24);
-  --green-tint: rgba(110, 196, 150, 0.1);
-  --green-ink: #7cc69e;
-  --green-edge: rgba(110, 196, 150, 0.24);
-  --blue-tint: rgba(108, 186, 190, 0.1);
-  --blue-ink: #82c2c4;
-  --blue-edge: rgba(108, 186, 190, 0.24);
-  --purple-tint: rgba(160, 144, 222, 0.1);
-  --purple-ink: #ada2dc;
-  --purple-edge: rgba(160, 144, 222, 0.26);
-  --gray-tint: rgba(255, 255, 255, 0.06);
-  --gray-ink: #b4b4bd;
-  --gray-edge: rgba(255, 255, 255, 0.14);
+  --lh-tight: 1.15;
+  --lh-snug: 1.35;
+  --lh-body: 1.55;
+  --lh-code: 1.65;
 
-  --add-bg: rgba(110, 196, 150, 0.08);
-  --add-ink: #8ccca8;
-  --del-bg: rgba(229, 112, 127, 0.08);
-  --del-ink: #e3929c;
+  --tr-display: -0.03em;
+  --tr-heading: -0.02em;
+  --tr-title: -0.01em;
+  --tr-body: 0em;
+  --tr-caps: 0.06em;
+  --tr-micro: 0.01em;
 
-  --shadow-1: 0 1px 0 var(--hl) inset, 0 1px 2px rgba(0, 0, 0, 0.4);
-  --shadow-2:
-    0 1px 0 var(--hl) inset, 0 2px 4px rgba(0, 0, 0, 0.3), 0 12px 28px -10px rgba(0, 0, 0, 0.6);
-  --shadow-3:
-    0 1px 0 var(--hl) inset, 0 0 0 1px var(--line-strong), 0 24px 60px -12px rgba(0, 0, 0, 0.75),
-    0 8px 20px rgba(0, 0, 0, 0.35);
+  /* ---------- Space (4px grid) ---------- */
+  --sp-0: 2px;
+  --sp-1: 4px;
+  --sp-1h: 6px; /* icon-to-label inside controls */
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+  --sp-8: 32px;
+  --sp-10: 40px;
+  --sp-12: 48px;
 
-  --r-xs: 4px;
-  --r-sm: 6px;
-  --r: 9px;
-  --r-lg: 14px;
-  --r-xl: 20px;
+  /* Control heights and their inline padding. Icons are 14 inside sm, 16 elsewhere. */
+  --h-xs: 20px;
+  --h-sm: 24px;
+  --h-md: 28px;
+  --h-lg: 32px;
+  --h-xl: 40px;
+  --px-sm: 8px;
+  --px-md: 10px;
+  --px-lg: 12px;
+  --px-xl: 16px;
+
+  /* Radii. Nested corners use outer minus padding. */
+  --r-xs: 4px; /* kbd, inline code, tags */
+  --r-sm: 6px; /* controls, rows */
+  --r: 8px; /* cards, menus, inputs groups */
+  --r-lg: 12px; /* panels, dialogs */
+  --r-xl: 16px; /* the framed workspace */
+  --r-full: 999px;
+
+  /* ---------- Motion ---------- */
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --spring: cubic-bezier(0.2, 1, 0.3, 1);
+  --t-fast: 0.12s;
+  --t-base: 0.2s;
+
+  /* ---------- Graphite, dark ---------- */
+  --g1: oklch(0.148 0.004 265);
+  --g2: oklch(0.172 0.004 265);
+  --g3: oklch(0.2 0.005 265);
+  --g4: oklch(0.228 0.006 265);
+  --g5: oklch(0.258 0.007 265);
+  --g6: oklch(0.29 0.007 265);
+  --g7: oklch(0.335 0.008 265);
+  --g8: oklch(0.42 0.008 265);
+  --g9: oklch(0.56 0.008 265);
+  --g10: oklch(0.64 0.007 265);
+  --g11: oklch(0.76 0.005 265);
+  --g12: oklch(0.95 0.002 265);
+
+  /* Layers */
+  --shell: var(--g1); /* sidebar and the frame around the workspace */
+  --sidebar: var(--g1);
+  --bg: var(--g2); /* the workspace panel */
+  --canvas: var(--g1); /* the board; cards rise off it */
+  --canvas-dot: oklch(1 0 0 / 0.07);
+  --surface: var(--g3); /* cards, panels, list wells */
+  --surface-2: var(--g4); /* raised controls on a surface */
+  --surface-3: var(--g5);
+  --surface-sunk: var(--g1); /* code, recessed wells */
+  --field: var(--g1); /* text inputs */
+  --overlay: var(--g3); /* menus, popovers, dialogs, toasts */
+  --glass: var(--overlay);
+
+  /* Interaction overlays: work on any layer */
+  --hover: oklch(1 0 0 / 0.045);
+  --active: oklch(1 0 0 / 0.08);
+  --selected: oklch(1 0 0 / 0.075);
+
+  /* Edges */
+  --line: oklch(1 0 0 / 0.075);
+  --line-strong: oklch(1 0 0 / 0.12);
+  --line-hover: oklch(1 0 0 / 0.2);
+  --hl: oklch(1 0 0 / 0.045); /* top highlight on raised controls */
+
+  /* Ink */
+  --text: var(--g12);
+  --text-2: var(--g11);
+  --text-3: var(--g10);
+  --text-4: var(--g9); /* disabled, decorative */
+
+  --accent: var(--g12);
+  --accent-2: oklch(1 0 0);
+  --accent-soft: oklch(1 0 0 / 0.06);
+  --accent-line: oklch(1 0 0 / 0.28);
+  --accent-text: var(--g12);
+  --on-accent: var(--g1);
+  --focus: oklch(0.82 0.004 265);
+  --ring: 0 0 0 1px var(--g1), 0 0 0 3px oklch(0.82 0.004 265 / 0.55);
+  --glow: transparent;
+  --vignette: oklch(0 0 0 / 0.35);
+
+  /* Status family: one lightness and chroma, six hues. */
+  --red-ink: oklch(0.74 0.11 15);
+  --orange-ink: oklch(0.76 0.1 55);
+  --yellow-ink: oklch(0.8 0.09 88);
+  --green-ink: oklch(0.77 0.1 158);
+  --blue-ink: oklch(0.77 0.07 205);
+  --purple-ink: oklch(0.76 0.09 295);
+  --gray-ink: var(--g11);
+  --red-tint: oklch(0.74 0.11 15 / 0.11);
+  --orange-tint: oklch(0.76 0.1 55 / 0.11);
+  --yellow-tint: oklch(0.8 0.09 88 / 0.1);
+  --green-tint: oklch(0.77 0.1 158 / 0.1);
+  --blue-tint: oklch(0.77 0.07 205 / 0.1);
+  --purple-tint: oklch(0.76 0.09 295 / 0.11);
+  --gray-tint: oklch(1 0 0 / 0.06);
+  --red-edge: oklch(0.74 0.11 15 / 0.26);
+  --orange-edge: oklch(0.76 0.1 55 / 0.26);
+  --yellow-edge: oklch(0.8 0.09 88 / 0.24);
+  --green-edge: oklch(0.77 0.1 158 / 0.24);
+  --blue-edge: oklch(0.77 0.07 205 / 0.24);
+  --purple-edge: oklch(0.76 0.09 295 / 0.26);
+  --gray-edge: oklch(1 0 0 / 0.13);
+
+  --add-bg: oklch(0.77 0.1 158 / 0.09);
+  --add-ink: oklch(0.8 0.1 158);
+  --del-bg: oklch(0.74 0.11 15 / 0.09);
+  --del-ink: oklch(0.78 0.1 15);
+
+  /* Elevation: 1 sits in the page (pair with a border), 2 floats, 3 is modal. */
+  --shadow-1: inset 0 1px 0 var(--hl), 0 1px 2px oklch(0 0 0 / 0.35);
+  --shadow-2:
+    0 0 0 1px var(--line-strong), 0 2px 4px oklch(0 0 0 / 0.3), 0 12px 32px -8px oklch(0 0 0 / 0.6);
+  --shadow-3:
+    0 0 0 1px var(--line-strong), 0 8px 20px oklch(0 0 0 / 0.35),
+    0 32px 72px -16px oklch(0 0 0 / 0.75);
 }
 
 :root[data-theme="light"] {
@@ -99,122 +195,134 @@
 
 @media (prefers-color-scheme: light) {
   :root:not([data-theme="dark"]) {
-    --bg: #f7f7f6;
-    --sidebar: #f1f1ef;
-    --canvas: #f2f2f0;
-    --canvas-dot: rgba(20, 20, 30, 0.1);
-    --surface: #ffffff;
-    --surface-2: #fafafa;
-    --surface-3: #ffffff;
-    --surface-sunk: #f0f0ee;
-    --glass: rgba(255, 255, 255, 0.78);
-    --hover: rgba(20, 20, 30, 0.045);
-    --active: rgba(20, 20, 30, 0.08);
-    --line: rgba(20, 20, 30, 0.085);
-    --line-strong: rgba(20, 20, 30, 0.15);
-    --hl: rgba(255, 255, 255, 0.9);
-    --text: #17171b;
-    --text-2: #50505a;
-    --text-3: #696973;
-    --accent: #17171b;
-    --accent-2: #2a2a30;
-    --accent-soft: rgba(20, 20, 30, 0.05);
-    --accent-line: rgba(20, 20, 30, 0.3);
-    --accent-text: #17171b;
-    --on-accent: #ffffff;
-    --focus: #6b6b75;
-    --glow: transparent;
-    --ring: rgba(20, 20, 30, 0.45);
-    --vignette: rgba(20, 20, 30, 0.05);
-    --red-tint: #fdebef;
-    --red-ink: #c0284b;
-    --red-edge: #f4c3ce;
-    --orange-tint: #fdeee5;
-    --orange-ink: #b4430f;
-    --orange-edge: #f3ccb6;
-    --yellow-tint: #fcf2df;
-    --yellow-ink: #8a5a00;
-    --yellow-edge: #efd6a6;
-    --green-tint: #e6f6ed;
-    --green-ink: #19784a;
-    --green-edge: #bfe5cf;
-    --blue-tint: #e2f6f6;
-    --blue-ink: #0d7476;
-    --blue-edge: #b5e2e2;
-    --purple-tint: #f1ecfe;
-    --purple-ink: #6a43c9;
-    --purple-edge: #d8cbf8;
-    --gray-tint: #f0f0ee;
-    --gray-ink: #5d5d66;
-    --gray-edge: #dcdcd8;
-    --add-bg: #e8f6ee;
-    --add-ink: #17703f;
-    --del-bg: #fdecef;
-    --del-ink: #b0263f;
-    --shadow-1: 0 1px 2px rgba(20, 20, 30, 0.06);
-    --shadow-2: 0 1px 2px rgba(20, 20, 30, 0.05), 0 8px 24px -8px rgba(20, 20, 30, 0.14);
+    --g1: oklch(0.975 0.002 265);
+    --g2: oklch(0.99 0.001 265);
+    --g3: oklch(1 0 0);
+    --g4: oklch(0.965 0.002 265);
+    --g5: oklch(0.94 0.003 265);
+    --g6: oklch(0.91 0.004 265);
+    --g7: oklch(0.87 0.005 265);
+    --g8: oklch(0.78 0.006 265);
+    --g9: oklch(0.6 0.007 265);
+    --g10: oklch(0.52 0.008 265);
+    --g11: oklch(0.42 0.008 265);
+    --g12: oklch(0.2 0.006 265);
+    --canvas: oklch(0.965 0.002 265);
+    --canvas-dot: oklch(0.2 0.01 265 / 0.12);
+    --surface-sunk: oklch(0.97 0.002 265);
+    --surface-2: var(--g3);
+    --surface-3: var(--g4);
+    --field: oklch(1 0 0);
+    --hover: oklch(0.2 0.01 265 / 0.045);
+    --active: oklch(0.2 0.01 265 / 0.08);
+    --selected: oklch(0.2 0.01 265 / 0.065);
+    --line: oklch(0.2 0.01 265 / 0.09);
+    --line-strong: oklch(0.2 0.01 265 / 0.15);
+    --line-hover: oklch(0.2 0.01 265 / 0.26);
+    --hl: oklch(1 0 0 / 0.9);
+    --accent-2: oklch(0.32 0.006 265);
+    --accent-soft: oklch(0.2 0.01 265 / 0.05);
+    --accent-line: oklch(0.2 0.01 265 / 0.32);
+    --on-accent: oklch(1 0 0);
+    --focus: oklch(0.4 0.008 265);
+    --ring: 0 0 0 1px oklch(1 0 0), 0 0 0 3px oklch(0.4 0.008 265 / 0.45);
+    --vignette: oklch(0.2 0.01 265 / 0.05);
+    --red-ink: oklch(0.52 0.17 18);
+    --orange-ink: oklch(0.55 0.15 50);
+    --yellow-ink: oklch(0.52 0.11 80);
+    --green-ink: oklch(0.5 0.12 158);
+    --blue-ink: oklch(0.5 0.09 205);
+    --purple-ink: oklch(0.5 0.16 295);
+    --red-tint: oklch(0.96 0.025 18);
+    --orange-tint: oklch(0.96 0.025 55);
+    --yellow-tint: oklch(0.965 0.03 88);
+    --green-tint: oklch(0.96 0.025 158);
+    --blue-tint: oklch(0.96 0.02 205);
+    --purple-tint: oklch(0.96 0.025 295);
+    --gray-tint: oklch(0.2 0.01 265 / 0.05);
+    --red-edge: oklch(0.86 0.07 18);
+    --orange-edge: oklch(0.87 0.06 55);
+    --yellow-edge: oklch(0.87 0.07 88);
+    --green-edge: oklch(0.86 0.06 158);
+    --blue-edge: oklch(0.86 0.05 205);
+    --purple-edge: oklch(0.87 0.06 295);
+    --gray-edge: oklch(0.2 0.01 265 / 0.14);
+    --add-bg: oklch(0.96 0.03 158);
+    --add-ink: oklch(0.45 0.12 158);
+    --del-bg: oklch(0.96 0.025 18);
+    --del-ink: oklch(0.48 0.16 18);
+    --shadow-1: 0 1px 2px oklch(0.2 0.01 265 / 0.06);
+    --shadow-2:
+      0 0 0 1px var(--line), 0 2px 4px oklch(0.2 0.01 265 / 0.05),
+      0 12px 32px -8px oklch(0.2 0.01 265 / 0.16);
     --shadow-3:
-      0 0 0 1px var(--line), 0 24px 56px -12px rgba(20, 20, 30, 0.28),
-      0 6px 16px rgba(20, 20, 30, 0.08);
+      0 0 0 1px var(--line), 0 8px 20px oklch(0.2 0.01 265 / 0.08),
+      0 32px 72px -16px oklch(0.2 0.01 265 / 0.3);
   }
 }
 
 :root[data-theme="light"] {
-  --bg: #f7f7f6;
-  --sidebar: #f1f1ef;
-  --canvas: #f2f2f0;
-  --canvas-dot: rgba(20, 20, 30, 0.1);
-  --surface: #ffffff;
-  --surface-2: #fafafa;
-  --surface-3: #ffffff;
-  --surface-sunk: #f0f0ee;
-  --glass: rgba(255, 255, 255, 0.78);
-  --hover: rgba(20, 20, 30, 0.045);
-  --active: rgba(20, 20, 30, 0.08);
-  --line: rgba(20, 20, 30, 0.085);
-  --line-strong: rgba(20, 20, 30, 0.15);
-  --hl: rgba(255, 255, 255, 0.9);
-  --text: #17171b;
-  --text-2: #50505a;
-  --text-3: #696973;
-  --accent: #17171b;
-  --accent-2: #2a2a30;
-  --accent-soft: rgba(20, 20, 30, 0.05);
-  --accent-line: rgba(20, 20, 30, 0.3);
-  --accent-text: #17171b;
-  --on-accent: #ffffff;
-  --focus: #6b6b75;
-  --glow: transparent;
-  --ring: rgba(20, 20, 30, 0.45);
-  --vignette: rgba(20, 20, 30, 0.05);
-  --red-tint: #fdebef;
-  --red-ink: #c0284b;
-  --red-edge: #f4c3ce;
-  --orange-tint: #fdeee5;
-  --orange-ink: #b4430f;
-  --orange-edge: #f3ccb6;
-  --yellow-tint: #fcf2df;
-  --yellow-ink: #8a5a00;
-  --yellow-edge: #efd6a6;
-  --green-tint: #e6f6ed;
-  --green-ink: #19784a;
-  --green-edge: #bfe5cf;
-  --blue-tint: #e2f6f6;
-  --blue-ink: #0d7476;
-  --blue-edge: #b5e2e2;
-  --purple-tint: #f1ecfe;
-  --purple-ink: #6a43c9;
-  --purple-edge: #d8cbf8;
-  --gray-tint: #f0f0ee;
-  --gray-ink: #5d5d66;
-  --gray-edge: #dcdcd8;
-  --add-bg: #e8f6ee;
-  --add-ink: #17703f;
-  --del-bg: #fdecef;
-  --del-ink: #b0263f;
-  --shadow-1: 0 1px 2px rgba(20, 20, 30, 0.06);
-  --shadow-2: 0 1px 2px rgba(20, 20, 30, 0.05), 0 8px 24px -8px rgba(20, 20, 30, 0.14);
+  --g1: oklch(0.975 0.002 265);
+  --g2: oklch(0.99 0.001 265);
+  --g3: oklch(1 0 0);
+  --g4: oklch(0.965 0.002 265);
+  --g5: oklch(0.94 0.003 265);
+  --g6: oklch(0.91 0.004 265);
+  --g7: oklch(0.87 0.005 265);
+  --g8: oklch(0.78 0.006 265);
+  --g9: oklch(0.6 0.007 265);
+  --g10: oklch(0.52 0.008 265);
+  --g11: oklch(0.42 0.008 265);
+  --g12: oklch(0.2 0.006 265);
+  --canvas: oklch(0.965 0.002 265);
+  --canvas-dot: oklch(0.2 0.01 265 / 0.12);
+  --surface-sunk: oklch(0.97 0.002 265);
+  --surface-2: var(--g3);
+  --surface-3: var(--g4);
+  --field: oklch(1 0 0);
+  --hover: oklch(0.2 0.01 265 / 0.045);
+  --active: oklch(0.2 0.01 265 / 0.08);
+  --selected: oklch(0.2 0.01 265 / 0.065);
+  --line: oklch(0.2 0.01 265 / 0.09);
+  --line-strong: oklch(0.2 0.01 265 / 0.15);
+  --line-hover: oklch(0.2 0.01 265 / 0.26);
+  --hl: oklch(1 0 0 / 0.9);
+  --accent-2: oklch(0.32 0.006 265);
+  --accent-soft: oklch(0.2 0.01 265 / 0.05);
+  --accent-line: oklch(0.2 0.01 265 / 0.32);
+  --on-accent: oklch(1 0 0);
+  --focus: oklch(0.4 0.008 265);
+  --ring: 0 0 0 1px oklch(1 0 0), 0 0 0 3px oklch(0.4 0.008 265 / 0.45);
+  --vignette: oklch(0.2 0.01 265 / 0.05);
+  --red-ink: oklch(0.52 0.17 18);
+  --orange-ink: oklch(0.55 0.15 50);
+  --yellow-ink: oklch(0.52 0.11 80);
+  --green-ink: oklch(0.5 0.12 158);
+  --blue-ink: oklch(0.5 0.09 205);
+  --purple-ink: oklch(0.5 0.16 295);
+  --red-tint: oklch(0.96 0.025 18);
+  --orange-tint: oklch(0.96 0.025 55);
+  --yellow-tint: oklch(0.965 0.03 88);
+  --green-tint: oklch(0.96 0.025 158);
+  --blue-tint: oklch(0.96 0.02 205);
+  --purple-tint: oklch(0.96 0.025 295);
+  --gray-tint: oklch(0.2 0.01 265 / 0.05);
+  --red-edge: oklch(0.86 0.07 18);
+  --orange-edge: oklch(0.87 0.06 55);
+  --yellow-edge: oklch(0.87 0.07 88);
+  --green-edge: oklch(0.86 0.06 158);
+  --blue-edge: oklch(0.86 0.05 205);
+  --purple-edge: oklch(0.87 0.06 295);
+  --gray-edge: oklch(0.2 0.01 265 / 0.14);
+  --add-bg: oklch(0.96 0.03 158);
+  --add-ink: oklch(0.45 0.12 158);
+  --del-bg: oklch(0.96 0.025 18);
+  --del-ink: oklch(0.48 0.16 18);
+  --shadow-1: 0 1px 2px oklch(0.2 0.01 265 / 0.06);
+  --shadow-2:
+    0 0 0 1px var(--line), 0 2px 4px oklch(0.2 0.01 265 / 0.05),
+    0 12px 32px -8px oklch(0.2 0.01 265 / 0.16);
   --shadow-3:
-    0 0 0 1px var(--line), 0 24px 56px -12px rgba(20, 20, 30, 0.28),
-    0 6px 16px rgba(20, 20, 30, 0.08);
+    0 0 0 1px var(--line), 0 8px 20px oklch(0.2 0.01 265 / 0.08),
+    0 32px 72px -16px oklch(0.2 0.01 265 / 0.3);
 }

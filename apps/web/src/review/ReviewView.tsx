@@ -257,7 +257,7 @@ const ReviewHeader = ({
       </header>
       {historical && (
         <div className="banner is-info">
-          <Icon name="history" size={15} />
+          <Icon name="history" size={16} />
           <span>
             You’re viewing an older run. Its findings stay pinned to the code it saw. Decisions
             happen on the latest run.
@@ -291,7 +291,7 @@ const ReviewHeader = ({
       )}
       {session.error && (
         <div className="banner is-error" role="alert">
-          <Icon name="flag" size={15} />
+          <Icon name="flag" size={16} />
           <span>{session.error}</span>
           <Button size="sm" variant="ghost" onClick={() => select({ kind: 'activity' })}>
             See activity

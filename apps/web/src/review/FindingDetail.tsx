@@ -40,7 +40,7 @@ export const FindingDetail = ({ finding, compact }: { finding: Finding; compact?
           <Pill tint={statusMeta[current].tint}>{statusMeta[current].label}</Pill>
           {finding.verified && (
             <Pill tint="green">
-              <Icon name="shield" size={11} /> Verified
+              <Icon name="shield" size={12} /> Verified
             </Pill>
           )}
           {finding.confidence && <Pill tint="gray">{finding.confidence} confidence</Pill>}
@@ -52,7 +52,7 @@ export const FindingDetail = ({ finding, compact }: { finding: Finding; compact?
             className="loc-chip"
             onClick={() => select({ kind: 'file', path: finding.file, anchor })}
           >
-            <Icon name="file" size={13} />
+            <Icon name="file" size={12} />
             {finding.file}:{finding.line}
             {finding.side === 'old' ? ' (removed line)' : ''}
           </button>

@@ -128,7 +128,7 @@ const Thinking = ({
           </span>
           <strong>{model || 'Model'}</strong>
           <span className={`msg-dest ${local ? 'is-local' : 'is-cloud'}`}>
-            <Icon name={local ? 'lock' : 'cloud'} size={11} />
+            <Icon name={local ? 'lock' : 'cloud'} size={12} />
             {local ? 'local' : 'cloud'}
           </span>
           <time>{elapsed}s</time>
@@ -318,7 +318,7 @@ export const Thread = ({ findingId }: { findingId?: string }) => {
               className={`msg-dest ${entry.target.privacy === 'cloud-allowed' ? 'is-cloud' : 'is-local'}`}
               title={entry.target.endpoint}
             >
-              <Icon name={entry.target.privacy === 'cloud-allowed' ? 'cloud' : 'lock'} size={11} />
+              <Icon name={entry.target.privacy === 'cloud-allowed' ? 'cloud' : 'lock'} size={12} />
               {entry.target.privacy === 'cloud-allowed' ? 'cloud' : 'local'}
             </span>
           )}
@@ -442,9 +442,9 @@ export const Thread = ({ findingId }: { findingId?: string }) => {
                   input.current?.focus();
                 }}
               >
-                <Icon name="sparkle" size={13} />
+                <Icon name="sparkle" size={12} />
                 <span>{prompt}</span>
-                <Icon name="arrowRight" size={13} />
+                <Icon name="arrowRight" size={12} />
               </button>
             ))}
           </div>

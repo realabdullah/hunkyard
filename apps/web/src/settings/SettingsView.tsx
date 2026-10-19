@@ -196,7 +196,7 @@ const SettingsForm = ({ target }: { target: ModelTarget }) => {
           )}
           {hosted && draft.privacy === 'local-only' && (
             <p className="note is-warn">
-              <Icon name="lock" size={13} /> You picked a hosted model but privacy is Local only —
+              <Icon name="lock" size={12} /> You picked a hosted model but privacy is Local only —
               reviews will be blocked until you allow cloud.
             </p>
           )}

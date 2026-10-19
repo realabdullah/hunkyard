@@ -13,6 +13,7 @@ import { Connect } from './shell/Connect';
 import { Sidebar } from './shell/Sidebar';
 import { TabBar } from './shell/TabBar';
 import { ToastProvider } from './ui/primitives';
+import './styles/fonts.css';
 import './styles/tokens.css';
 import './styles/base.css';
 import './styles/shell.css';
