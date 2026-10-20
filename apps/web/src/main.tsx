@@ -1,6 +1,6 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { hasToken, setToken } from './api';
+import { hasToken, setToken, unauthorizedEvent } from './api';
 import { Launchpad } from './launch/Launchpad';
 import { useHotkeys, useStoredState } from './lib/hooks';
 import { sessionTitle } from './lib/meta';
@@ -111,6 +111,10 @@ const App = () => {
     setToken('');
     setConnected(false);
   }, []);
+  useEffect(() => {
+    window.addEventListener(unauthorizedEvent, disconnect);
+    return () => window.removeEventListener(unauthorizedEvent, disconnect);
+  }, [disconnect]);
   return (
     <ToastProvider>
       {connected ? (

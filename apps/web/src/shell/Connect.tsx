@@ -37,7 +37,8 @@ export const Connect = ({ connect }: { connect: (token: string) => void }) => {
           </Button>
         </form>
         <p className="connect-foot">
-          <Icon name="lock" size={14} /> The token stays in this tab’s memory and is never stored.
+          <Icon name="lock" size={14} /> The token stays in this tab only and is cleared when you
+          close it.
         </p>
       </section>
     </main>
