@@ -8,29 +8,49 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, eventStream, sseFrames } from '../api';
 import { isLive, runIdOf } from './meta';
 
-/** Loads a session, its runs and the chosen run; polls quickly while a review is running. */
+/**
+ * Loads a session, its runs and the chosen run; polls quickly while a review is running.
+ * Reloads are single-flight: a request asked for mid-flight runs once afterwards instead of
+ * discarding the response in progress, so a slow payload can never starve the view.
+ */
 export const useSession = (id: string) => {
   const [latest, setLatest] = useState<ReviewSession | null>(null);
   const [runs, setRuns] = useState<ReviewSession[]>([]);
   const [runId, setRunId] = useState<string | null>(null);
   const [error, setError] = useState('');
-  const version = useRef(0);
-  const reload = useCallback(async () => {
-    const current = ++version.current;
+  const flight = useRef<Promise<void> | null>(null);
+  const again = useRef(false);
+  // Runs repeat the frozen snapshot, so they are refetched only when the latest run changes.
+  const runsKey = useRef('');
+  const load = useCallback(async () => {
     try {
-      const [session, saved] = await Promise.all([
-        api<ReviewSession>(`/sessions/${id}`),
-        api<ReviewSession[]>(`/sessions/${id}/runs`),
-      ]);
-      if (current !== version.current) return;
+      const session = await api<ReviewSession>(`/sessions/${id}`);
+      const key = `${runIdOf(session)}:${session.status}`;
+      if (key !== runsKey.current) {
+        setRuns(await api<ReviewSession[]>(`/sessions/${id}/runs`));
+        runsKey.current = key;
+      }
       setLatest(session);
-      setRuns(saved);
       setError('');
     } catch (cause) {
-      if (current === version.current)
-        setError(cause instanceof Error ? cause.message : 'Could not load this review');
+      setError(cause instanceof Error ? cause.message : 'Could not load this review');
     }
   }, [id]);
+  const reload = useCallback((): Promise<void> => {
+    if (flight.current) {
+      again.current = true;
+      return flight.current;
+    }
+    const run = async () => {
+      do {
+        again.current = false;
+        await load();
+      } while (again.current);
+      flight.current = null;
+    };
+    flight.current = run();
+    return flight.current;
+  }, [load]);
   const live = latest ? isLive(latest.status) : true;
   useEffect(() => {
     void reload();

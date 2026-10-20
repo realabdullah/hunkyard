@@ -8,6 +8,8 @@ import { Button, Dialog, Field, Kbd, Menu, MenuItem, Segmented, Switch } from '.
 import { Board } from './Board';
 import { makeStatus, ReviewContext, type ReviewCtx, type Selection, useReview } from './context';
 import { SidePanel } from './panels/SidePanel';
+import { deriveProgress } from './progress';
+import { RunProgress } from './RunProgress';
 import { Triage } from './Triage';
 import { Walkthrough } from './Walkthrough';
 
@@ -56,6 +58,13 @@ export const ReviewView = ({ id }: { id: string }) => {
       <div className="review-loading">
         {error ? (
           <p className="note is-error">{error}</p>
+        ) : events.length && deriveProgress(events).outcome === 'running' ? (
+          <div className="review-loading-progress">
+            <RunProgress events={events} session={null} />
+            <p className="muted small">
+              <span className="loader small" /> Loading the frozen snapshot…
+            </p>
+          </div>
         ) : (
           <>
             <span className="loader" />
@@ -87,7 +96,7 @@ const ReviewHeader = ({
   setMode: (mode: Mode) => void;
   chooseRun: (id: string | null) => void;
 }) => {
-  const { session, latest, runs, historical, status, refresh, select } = useReview();
+  const { session, latest, runs, historical, events, status, refresh, select } = useReview();
   const { act, busy, go, closeTab, reload } = useWorkspace();
   const [dialog, setDialog] = useState<'rerun' | 'export' | 'delete' | null>(null);
   const settled = session.findings.filter((finding) => statusMeta[status(finding)].settled).length;
@@ -267,29 +276,31 @@ const ReviewHeader = ({
           </Button>
         </div>
       )}
-      {live && !historical && (
-        <div className="banner is-live">
-          <span className="loader small" />
-          <span>
-            <strong>{latest.status === 'queued' ? 'Queued' : 'Reviewing'}</strong> — your crew is
-            reading the frozen snapshot. Findings land on the board as soon as they’re validated.
-          </span>
-          <Button
-            size="sm"
-            variant="ghost"
-            disabled={busy}
-            onClick={() =>
-              void act(async () => {
-                await api(`/sessions/${latest.id}/cancel`, { method: 'POST' });
-                await refresh();
-              }, 'Review cancelled')
-            }
-          >
-            Cancel review
-          </Button>
-        </div>
+      {!historical && (live || latest.status === 'failed') && (
+        <RunProgress
+          events={events}
+          session={latest}
+          onSettings={() => go({ kind: 'settings' })}
+          actions={
+            live && (
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={busy}
+                onClick={() =>
+                  void act(async () => {
+                    await api(`/sessions/${latest.id}/cancel`, { method: 'POST' });
+                    await refresh();
+                  }, 'Review cancelled')
+                }
+              >
+                Cancel review
+              </Button>
+            )
+          }
+        />
       )}
-      {session.error && (
+      {session.error && (historical || latest.status !== 'failed') && (
         <div className="banner is-error" role="alert">
           <Icon name="flag" size={16} />
           <span>{session.error}</span>

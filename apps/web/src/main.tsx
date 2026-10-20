@@ -19,6 +19,7 @@ import './styles/base.css';
 import './styles/shell.css';
 import './styles/launch.css';
 import './styles/board.css';
+import './styles/progress.css';
 import './styles/panel.css';
 import './styles/triage.css';
 import './styles/walkthrough.css';

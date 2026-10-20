@@ -35,6 +35,7 @@ import {
   tileRect,
   worstSeverity,
 } from './layout';
+import { deriveProgress, stageText } from './progress';
 import type { Tile } from './treemap';
 
 type Offsets = Record<string, { dx: number; dy: number }>;
@@ -437,9 +438,9 @@ const CardBody = ({ card, finding }: { card: CardBox; finding: Finding | undefin
           : session.status === 'completed'
             ? 'completed'
             : 'queued');
-      const lastProgress = [...events]
-        .reverse()
-        .find((event) => event.data.agent === id && typeof event.data.message === 'string');
+      const progress = isLive(session.status)
+        ? deriveProgress(events).agents.find((entry) => entry.id === id)
+        : undefined;
       return (
         <button
           type="button"
@@ -453,8 +454,10 @@ const CardBody = ({ card, finding }: { card: CardBox; finding: Finding | undefin
             <span className="agent-text">
               <strong>{meta.name}</strong>
               <small>
-                {state === 'running' && lastProgress
-                  ? String(lastProgress.data.message)
+                {state === 'running' && progress
+                  ? progress.stage === 'waiting'
+                    ? `Waiting for ${route?.target.model ?? 'the model'}`
+                    : stageText[progress.stage]
                   : meta.role}
               </small>
             </span>
@@ -597,13 +600,25 @@ const CardBody = ({ card, finding }: { card: CardBox; finding: Finding | undefin
             You froze this snapshot to read yourself. Rerun it to have the crew review it.
           </small>
         </div>
+      ) : session.status === 'completed' && session.context?.files.length === 0 ? (
+        <div className="placeholder">
+          <strong>Nothing was reviewed</strong>
+          <small>
+            None of the {session.snapshot.files.length} files fit the review budget. Raise Total
+            review budget in Models & privacy, or narrow the scope, then rerun.
+          </small>
+        </div>
       ) : session.status === 'completed' ? (
         <div className="placeholder is-clean">
           <span className="clean-badge">
             <Icon name="check" size={18} />
           </span>
           <strong>All clear</strong>
-          <small>No actionable findings in the reviewed files. Nice work.</small>
+          <small>
+            {session.context && session.context.files.length < session.snapshot.files.length
+              ? `No actionable findings in the ${session.context.files.length} of ${session.snapshot.files.length} files that fit the review budget. The rest weren’t reviewed.`
+              : 'No actionable findings in the reviewed files. Nice work.'}
+          </small>
         </div>
       ) : (
         <div className="placeholder">
