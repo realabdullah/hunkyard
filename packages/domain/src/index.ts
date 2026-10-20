@@ -158,6 +158,17 @@ export const profileAgents: Record<'quick' | 'standard' | 'deep', AgentId[]> = {
   deep: ['correctness', 'security', 'frontend', 'architecture', 'testing'],
 };
 export const profileTokenBudgets = { quick: 40000, standard: 120000, deep: 240000 };
+/**
+ * Shared run budget: an explicit per-run budget wins (capped by the configured total), then the
+ * configured total review budget, then the crew profile's default.
+ */
+export const planTokenBudget = (
+  target: { maxReviewTokens?: number | undefined },
+  options: { profile: keyof typeof profileTokenBudgets; tokenBudget?: number | undefined },
+) =>
+  options.tokenBudget !== undefined
+    ? Math.min(target.maxReviewTokens ?? options.tokenBudget, options.tokenBudget)
+    : (target.maxReviewTokens ?? profileTokenBudgets[options.profile]);
 export { cancelAgentStates, findingKey, validateReviewProvenance } from './review-quality';
 export const WorkflowSchema = z
   .object({

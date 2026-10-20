@@ -6,6 +6,7 @@ import {
   diffSections,
   excludedPath,
   type ModelTarget,
+  pullRequestAdvisory,
   type ReviewPolicyBundle,
   type ReviewSnapshot,
   redactSecrets,
@@ -48,8 +49,12 @@ export const collectContext = async (
   );
   const omissions: NonNullable<ContextManifest['omissions']> = [...(snapshot.omissions ?? [])];
   const files: string[] = [];
+  // System/message framing + bounded repair reserve, global rules and the PR prose the reviewer
+  // also receives (all files admitted, an upper bound); actual transport rechecks.
   let promptBytes =
-    4096 + Buffer.byteLength(redactSecrets(scopedInstructions(policy, []).join('\n\n'))); // System/message framing + bounded repair reserve; actual transport rechecks.
+    4096 +
+    Buffer.byteLength(redactSecrets(scopedInstructions(policy, []).join('\n\n'))) +
+    Buffer.byteLength(redactSecrets(pullRequestAdvisory(snapshot, policy.exclusions)));
   for (const patch of diffSections(snapshot)) {
     const path = patch.newPath ?? patch.oldPath;
     if (

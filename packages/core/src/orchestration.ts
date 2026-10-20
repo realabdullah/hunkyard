@@ -6,8 +6,8 @@ import {
   type ModelTarget,
   ModelTargetSchema,
   type Orchestration,
+  planTokenBudget,
   profileAgents,
-  profileTokenBudgets,
   ReviewOptionsSchema,
   ReviewOutputSchema,
   type ReviewPlan,
@@ -31,10 +31,7 @@ export const createReviewPlan = (target: ModelTarget, options: unknown): ReviewP
   const plan: ReviewPlan = {
     options: parsed,
     baseTarget: target,
-    maxTokens: Math.min(
-      target.maxReviewTokens ?? 400000,
-      parsed.tokenBudget ?? profileTokenBudgets[parsed.profile],
-    ),
+    maxTokens: planTokenBudget(target, parsed),
     agents: ids.map((id) => ({
       id,
       target: ModelTargetSchema.parse({
@@ -148,7 +145,7 @@ export const runReviewPlan = async (input: {
                   : 0;
               if (state.reservedTokens + tokens + output > plan.maxTokens)
                 throw new Error(
-                  'Shared review token budget exhausted before another model request.',
+                  `Shared review token budget exhausted before another model request: it needs ${state.reservedTokens + tokens + output} of ${plan.maxTokens}. Raise Total review budget in Models & privacy.`,
                 );
               if (
                 plan.options.maxCostUsd !== undefined &&

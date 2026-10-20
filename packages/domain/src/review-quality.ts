@@ -2,6 +2,7 @@ import {
   excludedPath,
   type FindingDraft,
   ModelTargetSchema,
+  planTokenBudget,
   profileAgents,
   profileTokenBudgets,
   type ReviewSession,
@@ -36,13 +37,12 @@ export const validateReviewProvenance = (session: ReviewSession) => {
   const plan = session.plan;
   if (JSON.stringify(plan.baseTarget) !== JSON.stringify(session.target))
     throw new Error('Review plan base target mismatch.');
-  if (
-    plan.maxTokens !==
-    Math.min(
-      plan.baseTarget.maxReviewTokens ?? 400000,
-      plan.options.tokenBudget ?? profileTokenBudgets[plan.options.profile],
-    )
-  )
+  // Plans frozen before the configured total took precedence used the smaller of the two.
+  const legacyBudget = Math.min(
+    plan.baseTarget.maxReviewTokens ?? 400000,
+    plan.options.tokenBudget ?? profileTokenBudgets[plan.options.profile],
+  );
+  if (![planTokenBudget(plan.baseTarget, plan.options), legacyBudget].includes(plan.maxTokens))
     throw new Error('Review plan token budget mismatch.');
   if (
     plan.options.workflow &&
