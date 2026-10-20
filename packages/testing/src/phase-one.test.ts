@@ -143,6 +143,33 @@ test('bounded repair accepts a valid response and invalid output fails without f
   });
 });
 
+test('a failed repair names a generic rejection category without echoing model text', async () => {
+  await withSetup(async ({ snapshot, target }) => {
+    const input = {
+      snapshot,
+      target,
+      instructions: [],
+      exclusions: [],
+      signal: new AbortController().signal,
+    };
+    const cases: [string, string][] = [
+      ['SECRET-MODEL-TEXT not json', 'not valid findings JSON'],
+      [JSON.stringify({ findings: [{ ...draft, line: 99 }] }), 'outside the changed source'],
+      [
+        JSON.stringify({ findings: [{ ...draft, evidence: 'SECRET-MODEL-TEXT' }] }),
+        'not an exact excerpt',
+      ],
+    ];
+    for (const [content, reason] of cases) {
+      const reviewer = createCorrectnessReviewer(async () => ({ message: { content } }));
+      const error = await reviewer.review(input).catch((caught: Error) => caught);
+      expect(error).toBeInstanceOf(Error);
+      expect((error as Error).message).toContain(reason);
+      expect((error as Error).message).not.toContain('SECRET-MODEL-TEXT');
+    }
+  });
+});
+
 test('cancellation is persistent and late completion cannot overwrite it; repeat execute is idempotent', async () => {
   await withSetup(async ({ root, snapshot, target, policy }) => {
     let finish: ((value: (typeof draft)[]) => void) | undefined;

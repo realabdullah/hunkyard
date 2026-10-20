@@ -422,7 +422,9 @@ export {
   changedLines,
   diffSections,
   excludedPath,
+  FindingValidationError,
   matchesPath,
+  type OutputRejection,
   reviewRulePaths,
   validateFindings,
 } from './ranges';

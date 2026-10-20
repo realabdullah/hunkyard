@@ -163,6 +163,22 @@ const rangesFor = (snapshot: ReviewSnapshot) => {
   return ranges;
 };
 
+/** Bounded, model-text-free category for why a finding draft was rejected. */
+export type OutputRejection =
+  | 'schema'
+  | 'outside-changed-lines'
+  | 'evidence-mismatch'
+  | 'omitted-source';
+
+export class FindingValidationError extends Error {
+  constructor(
+    readonly rejection: OutputRejection,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
 export const validateFindings = (
   snapshot: ReviewSnapshot,
   findings: FindingDraft[],
@@ -171,19 +187,28 @@ export const validateFindings = (
   const ranges = rangesFor(snapshot);
   for (const finding of findings) {
     if (!ranges.get(`${finding.side}:${finding.file}`)?.has(finding.line))
-      throw new Error('Model output cites a file or line outside the frozen changed source.');
+      throw new FindingValidationError(
+        'outside-changed-lines',
+        'Model output cites a file or line outside the frozen changed source.',
+      );
     const change = snapshot.changes.find(
       (entry) => (finding.side === 'old' ? entry.oldPath : entry.newPath) === finding.file,
     );
     const sourceOid = finding.side === 'old' ? change?.oldOid : change?.newOid;
     const source = snapshot.sources.find((entry) => entry.oid === sourceOid);
     if (!source?.text || finding.line > source.text.split('\n').length || change?.binary)
-      throw new Error('Model output does not anchor to retained text source.');
+      throw new FindingValidationError(
+        'outside-changed-lines',
+        'Model output does not anchor to retained text source.',
+      );
     if (
       !finding.evidence.trim() ||
       !source.text.split('\n')[finding.line - 1]?.trim().includes(finding.evidence.trim())
     )
-      throw new Error('Model evidence is not an exact excerpt of its frozen source line.');
+      throw new FindingValidationError(
+        'evidence-mismatch',
+        'Model evidence is not an exact excerpt of its frozen source line.',
+      );
   }
   return findings;
 };

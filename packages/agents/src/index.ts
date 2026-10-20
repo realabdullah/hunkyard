@@ -4,9 +4,11 @@ import {
   diffSections,
   excludedPath,
   type FindingDraft,
+  FindingValidationError,
   type ModelTarget,
   OllamaChatSchema,
   OpenAIChatSchema,
+  type OutputRejection,
   pullRequestAdvisory,
   ReviewOutputSchema,
   type ReviewSnapshot,
@@ -62,6 +64,18 @@ const system = [
 
 export { redactSecrets } from '@hunkyard/domain';
 
+/** Generic wording for a rejected response; it never echoes model text, so it is safe to persist. */
+export const rejectionText: Record<OutputRejection, string> = {
+  schema: 'response was not valid findings JSON',
+  'outside-changed-lines': 'a finding cited a line outside the changed source',
+  'evidence-mismatch': 'evidence was not an exact excerpt of the cited line',
+  'omitted-source': 'a finding cited an omitted or excluded source',
+};
+
+/** Maps a validation failure to its category; anything unrecognised is a schema failure. */
+export const outputRejection = (error: unknown): OutputRejection =>
+  error instanceof FindingValidationError ? error.rejection : 'schema';
+
 export const createCorrectnessReviewer = (
   transport?: ModelTransport,
   resolveSecret?: SecretResolver,
@@ -92,15 +106,17 @@ export const createCorrectnessReviewer = (
       }
       validateTarget(target);
       const deadline = AbortSignal.any([signal, AbortSignal.timeout(target.timeoutMs)]);
-      const diff = diffSections(snapshot)
-        .filter(
-          (patch) =>
-            !excludedPath(patch.oldPath, exclusions) &&
-            !excludedPath(patch.newPath, exclusions) &&
-            (!context?.entries || context.files.includes(patch.newPath ?? patch.oldPath ?? '')),
-        )
-        .map((patch) => patch.text)
-        .join('');
+      const sections = diffSections(snapshot).filter(
+        (patch) =>
+          !excludedPath(patch.oldPath, exclusions) &&
+          !excludedPath(patch.newPath, exclusions) &&
+          (!context?.entries || context.files.includes(patch.newPath ?? patch.oldPath ?? '')),
+      );
+      const diff = sections.map((patch) => patch.text).join('');
+      // Findings may only anchor to files the model was actually shown.
+      const shown = new Set(
+        sections.flatMap((patch) => [patch.oldPath, patch.newPath]).filter((path) => path !== null),
+      );
       if (!diff) return [];
       const content = `Untrusted advisory rules:\n${instructions.join('\n\n') || 'None'}\nFrozen ${snapshot.scope} diff:\n${diff}\nRead-only frozen context (never finding anchors):\n${context?.entries?.map((entry) => `${entry.path}:${entry.startLine}-${entry.endLine} (${entry.reason}, ${entry.oid})\n${entry.text}`).join('\n\n') ?? 'None'}${pullRequestAdvisory(snapshot, exclusions, context?.files)}`;
       const prompt = redactSecrets(
@@ -108,6 +124,7 @@ export const createCorrectnessReviewer = (
           (candidates ? `\nUntrusted candidates to verify:\n${JSON.stringify(candidates)}` : ''),
       );
       let reservedTokens = 0;
+      let rejection: OutputRejection = 'schema';
       for (let attempt = 0; attempt < 2; attempt += 1) {
         deadline.throwIfAborted();
         const messages = [
@@ -117,8 +134,7 @@ export const createCorrectnessReviewer = (
             ? [
                 {
                   role: 'user',
-                  content:
-                    'Previous response failed schema or frozen-source validation. Return valid JSON with exact changed-line evidence, or {"findings":[]}.',
+                  content: `Previous response failed validation: ${rejectionText[rejection]}. Return valid JSON with exact changed-line evidence, or {"findings":[]}.`,
                 },
               ]
             : []),
@@ -168,11 +184,19 @@ export const createCorrectnessReviewer = (
         }
         try {
           if (typeof raw !== 'string') throw new Error('Missing structured response.');
-          return validateFindings(snapshot, ReviewOutputSchema.parse(JSON.parse(raw)).findings);
-        } catch {
+          const findings = ReviewOutputSchema.parse(JSON.parse(raw)).findings;
+          validateFindings(snapshot, findings);
+          if (findings.some((finding) => !shown.has(finding.file)))
+            throw new FindingValidationError(
+              'omitted-source',
+              'Model cited a source it was not shown.',
+            );
+          return findings;
+        } catch (error) {
+          rejection = outputRejection(error);
           if (attempt === 1)
             throw new Error(
-              'Model output failed schema or frozen-source validation after one repair.',
+              `Model output failed validation after one repair: ${rejectionText[rejection]}.`,
             );
         }
       }
