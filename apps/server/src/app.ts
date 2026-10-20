@@ -5,6 +5,7 @@ import {
   CaptureRequestSchema,
   ExportRequestSchema,
   ModelConfigSchema,
+  ModelListRequestSchema,
   PullRequestRefreshSchema,
   PullRequestRequestSchema,
   RetentionRequestSchema,
@@ -34,6 +35,10 @@ export const createApi = (deps: {
   configure: (model: unknown, allowCloud?: boolean) => Promise<ModelTarget>;
   probe: () => Promise<unknown>;
   probeCapabilities?: () => Promise<unknown>;
+  listModels?: (input: {
+    provider: ModelTarget['provider'];
+    endpoint: string;
+  }) => Promise<string[]>;
   secret?: (provider: ModelTarget['provider'], secret: string | null) => Promise<void>;
   /** Display-only folder name of the repository, shown in the workspace header. */
   workspaceName?: string;
@@ -375,6 +380,11 @@ export const createApi = (deps: {
   });
   app.get('/api/v1/models', async (c) => c.json({ target: await deps.target() }));
   app.post('/api/v1/models/probe', async (c) => c.json(await deps.probe()));
+  app.post('/api/v1/models/list', async (c) =>
+    deps.listModels
+      ? c.json({ models: await deps.listModels(ModelListRequestSchema.parse(await c.req.json())) })
+      : problem(c, 400, 'Model listing unavailable'),
+  );
   app.post('/api/v1/models/capabilities', async (c) =>
     deps.probeCapabilities
       ? c.json(await deps.probeCapabilities())

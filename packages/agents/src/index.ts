@@ -26,7 +26,7 @@ import {
 } from './transport';
 
 export type { ModelCapabilities } from './capabilities';
-export { probeModel, probeModelCapabilities } from './capabilities';
+export { listLocalModels, probeModel, probeModelCapabilities } from './capabilities';
 export type { ChatDelta } from './stream';
 export { chatDeltas } from './stream';
 export type { ModelStreamTransport, ModelTransport, SecretResolver } from './transport';

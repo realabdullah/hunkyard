@@ -258,3 +258,13 @@
     flex-wrap: wrap;
   }
 }
+
+.model-hint {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-3);
+}
+.model-hint .link {
+  font-size: inherit;
+}

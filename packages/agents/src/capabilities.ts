@@ -1,5 +1,7 @@
 import {
+  isHostedProvider,
   type ModelTarget,
+  ModelTargetSchema,
   OllamaChatSchema,
   OllamaModelsSchema,
   OpenAIChatSchema,
@@ -105,4 +107,23 @@ export const probeModel = async (
       ? OllamaModelsSchema.parse(response).models.map((model) => model.name)
       : OpenAIModelsSchema.parse(response).data.map((model) => model.id);
   return { ready: names.includes(target.model), models: names };
+};
+
+/**
+ * Lists the models a local runtime serves, for the settings picker. The endpoint is held to the
+ * same loopback policy as inference; hosted catalogues are refused because listing them would
+ * send the API key off-machine before the user has saved consent.
+ */
+export const listLocalModels = async (
+  base: ModelTarget,
+  provider: ModelTarget['provider'],
+  endpoint: string,
+  transport?: ModelTransport,
+  resolveSecret?: SecretResolver,
+) => {
+  if (isHostedProvider(provider))
+    throw new Error('Model listing is only available for local runtimes.');
+  const target = ModelTargetSchema.parse({ ...base, provider, endpoint, model: 'list' });
+  const { models } = await probeModel(target, undefined, transport, resolveSecret);
+  return [...new Set(models)].sort((a, b) => a.localeCompare(b));
 };

@@ -11,6 +11,7 @@ import { providerMeta } from '../lib/meta';
 import { useWorkspace } from '../lib/workspace';
 import { Icon } from '../ui/Icon';
 import { Button, Dialog, Field, Pill } from '../ui/primitives';
+import { ModelPicker } from './ModelPicker';
 
 type Draft = ModelTarget & { allowCloud: boolean };
 
@@ -163,9 +164,21 @@ const SettingsForm = ({ target }: { target: ModelTarget }) => {
             </div>
           </div>
           <div className="row-2">
-            <Field label="Model">
-              <input value={draft.model} onChange={(event) => set({ model: event.target.value })} />
-            </Field>
+            {hosted ? (
+              <Field label="Model">
+                <input
+                  value={draft.model}
+                  onChange={(event) => set({ model: event.target.value })}
+                />
+              </Field>
+            ) : (
+              <ModelPicker
+                provider={draft.provider}
+                endpoint={draft.endpoint}
+                model={draft.model}
+                onChange={(model) => set({ model })}
+              />
+            )}
             <Field
               label="Endpoint"
               hint={

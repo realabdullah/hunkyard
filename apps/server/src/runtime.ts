@@ -7,6 +7,7 @@ import {
   createConversationResponder,
   createCorrectnessReviewer,
   createLocalEmbedder,
+  listLocalModels,
   probeModel,
   probeModelCapabilities,
 } from '@hunkyard/agents';
@@ -178,6 +179,10 @@ export const startServer = async (cwd: string, port = 4317, options: RuntimeOpti
       updateConfig(root, { model, ...(allowCloud !== undefined ? { allowCloud } : {}) }),
     probe: async () =>
       probeModel(await loadTarget(root), undefined, undefined, (target) =>
+        loadAuthorizedProviderSecret(root, target),
+      ),
+    listModels: async ({ provider, endpoint }) =>
+      listLocalModels(await loadTarget(root), provider, endpoint, undefined, (target) =>
         loadAuthorizedProviderSecret(root, target),
       ),
     probeCapabilities: async () =>

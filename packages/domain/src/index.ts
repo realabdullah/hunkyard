@@ -501,6 +501,10 @@ export const SecretRequestSchema = z
     secret: z.string().min(1).max(4096).nullable(),
   })
   .strict();
+/** Lists the models a local runtime serves; the endpoint is still held to the loopback policy. */
+export const ModelListRequestSchema = z
+  .object({ provider: ProviderSchema, endpoint: z.string().url().max(200) })
+  .strict();
 
 export type {
   FindingStatus,
