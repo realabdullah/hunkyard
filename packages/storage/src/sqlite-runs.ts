@@ -1,6 +1,7 @@
 import type { DatabaseSync, SQLOutputValue } from 'node:sqlite';
-import { type ReviewSession, SessionSchema } from '@hunkyard/domain';
-import { validateSessionIntegrity } from './file-store';
+import type { ReviewSession } from '@hunkyard/domain';
+import { validateSessionIntegrity, validateSnapshot } from './file-store';
+import { parseSession, readTrustedSnapshot } from './snapshot-trust';
 
 export const readRun = (db: DatabaseSync, row: Record<string, SQLOutputValue>): ReviewSession => {
   const snapshot = db
@@ -14,9 +15,9 @@ export const readRun = (db: DatabaseSync, row: Record<string, SQLOutputValue>): 
   const data = JSON.parse(row.data);
   if ('snapshot' in data || 'policy' in data)
     throw new Error('Run payload contains unexpected inline input.');
-  const session = SessionSchema.parse({
+  const session = parseSession({
     ...data,
-    snapshot: JSON.parse(snapshot),
+    snapshot: readTrustedSnapshot(String(row.snapshot_id), snapshot, validateSnapshot),
     policy: JSON.parse(policy),
   });
   validateSessionIntegrity(session);

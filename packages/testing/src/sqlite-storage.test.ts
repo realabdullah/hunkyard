@@ -173,6 +173,28 @@ test('SQLite rejects symlink escapes, corrupt input and newer schemas without er
   }
 });
 
+test('cached snapshot verification is frozen and never masks retained-row tampering', async () => {
+  const fixture = await setup();
+  try {
+    const store = createSqliteSessionStore(fixture.root);
+    await store.save(fixture.session);
+    const saved = await store.get(fixture.session.id);
+    if (!saved) throw new Error('Missing history');
+    expect(() => {
+      (saved.snapshot.files as string[]).push('injected.ts');
+    }).toThrow(TypeError);
+    await store.save({ ...saved, revision: saved.revision + 1 });
+    const db = new DatabaseSync(fixture.path);
+    db.exec('DROP TRIGGER immutable_snapshot');
+    db.prepare("UPDATE snapshots SET data = json_set(data, '$.diff', 'tampered')").run();
+    db.close();
+    await expect(store.get(saved.id)).rejects.toThrow('integrity');
+    await expect(store.runs(saved.id)).rejects.toThrow('integrity');
+  } finally {
+    await fixture.dispose();
+  }
+});
+
 test('abrupt writer termination rolls back the incomplete transaction and releases SQLite locks', async () => {
   const fixture = await setup();
   try {

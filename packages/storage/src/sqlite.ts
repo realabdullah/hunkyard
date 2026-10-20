@@ -8,10 +8,10 @@ import {
   emptyInteraction,
   InteractionSchema,
   type ReviewSession,
-  SessionSchema,
 } from '@hunkyard/domain';
 import type { DurableStore } from './durable-types';
 import { createFileSessionStore, validateSessionIntegrity, validateSnapshot } from './file-store';
+import { parseSession } from './snapshot-trust';
 import { absent, getSession, transaction, withDatabase, writeSession } from './sqlite-database';
 import { alive, appendEvent, cleanup, journal, runKey, terminal } from './sqlite-journal';
 import { readRun } from './sqlite-runs';
@@ -32,7 +32,7 @@ export const createSqliteSessionStore = (root: string): DurableStore => {
         }),
     );
   const save = async (input: ReviewSession) => {
-    const session = SessionSchema.parse(input);
+    const session = parseSession(input);
     validateSessionIntegrity(session);
     await withDatabase(root, (db) =>
       transaction(db, () => {
@@ -48,11 +48,11 @@ export const createSqliteSessionStore = (root: string): DurableStore => {
         if (
           current &&
           runKey(current) === runKey(session) &&
-          (JSON.stringify(current.target) !== JSON.stringify(session.target) ||
-            JSON.stringify(current.policy) !== JSON.stringify(session.policy) ||
-            JSON.stringify(current.snapshot) !== JSON.stringify(session.snapshot) ||
-            JSON.stringify(current.context) !== JSON.stringify(session.context) ||
-            JSON.stringify(current.plan) !== JSON.stringify(session.plan))
+          (['target', 'policy', 'snapshot', 'context', 'plan'] as const).some(
+            (key) =>
+              current[key] !== session[key] &&
+              JSON.stringify(current[key]) !== JSON.stringify(session[key]),
+          )
         )
           throw new Error('Run input is immutable.');
         if (current && runKey(current) !== runKey(session) && !terminal(current))
@@ -222,7 +222,7 @@ export const createSqliteSessionStore = (root: string): DurableStore => {
             if (typeof row.id !== 'string') throw new Error('Invalid session ID.');
             const current = getSession(db, row.id);
             if (!current || terminal(current)) continue;
-            const session = SessionSchema.parse({
+            const session = parseSession({
               ...current,
               revision: current.revision + 1,
               status: 'cancelled',

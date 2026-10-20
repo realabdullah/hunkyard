@@ -12,6 +12,7 @@ import {
   validateReviewProvenance,
   validateTarget,
 } from '@hunkyard/domain';
+import { trustedText } from './snapshot-trust';
 
 export type SessionStore = {
   save(session: ReviewSession): Promise<void>;
@@ -49,6 +50,7 @@ const atomicWrite = async (path: string, data: string, immutable = false) => {
   }
 };
 export const validateSnapshot = (input: unknown): ReviewSnapshot => {
+  if (trustedText(input) !== undefined) return input as ReviewSnapshot;
   const snapshot = SnapshotSchema.parse(input);
   if (createHash('sha256').update(snapshot.diff).digest('hex') !== snapshot.diffHash)
     throw new Error('Snapshot diff integrity check failed.');

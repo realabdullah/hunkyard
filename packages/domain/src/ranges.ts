@@ -149,11 +149,26 @@ export const changedLines = (snapshot: ReviewSnapshot): Map<string, Set<number>>
   }
   return ranges;
 };
+// Changed lines depend only on the diff and change records; a deep-frozen snapshot cannot alter them.
+const frozenRanges = new WeakMap<ReviewSnapshot, Map<string, Set<number>>>();
+const rangesFor = (snapshot: ReviewSnapshot) => {
+  const frozen =
+    Object.isFrozen(snapshot) &&
+    Object.isFrozen(snapshot.changes) &&
+    snapshot.changes.every((change) => Object.isFrozen(change));
+  const cached = frozen ? frozenRanges.get(snapshot) : undefined;
+  if (cached) return cached;
+  const ranges = changedLines(snapshot);
+  if (frozen) frozenRanges.set(snapshot, ranges);
+  return ranges;
+};
+
 export const validateFindings = (
   snapshot: ReviewSnapshot,
   findings: FindingDraft[],
 ): FindingDraft[] => {
-  const ranges = changedLines(snapshot);
+  if (!findings.length) return findings;
+  const ranges = rangesFor(snapshot);
   for (const finding of findings) {
     if (!ranges.get(`${finding.side}:${finding.file}`)?.has(finding.line))
       throw new Error('Model output cites a file or line outside the frozen changed source.');

@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { type ReviewSession, SessionSchema } from '@hunkyard/domain';
 import { validateSessionIntegrity, validateSnapshot } from './file-store';
+import { parseSession, readTrustedSnapshot, trustedText } from './snapshot-trust';
 import { journal, runKey } from './sqlite-journal';
 
 const schemaVersion = 9;
@@ -247,9 +248,9 @@ export const getSession = (db: DatabaseSync, id: string): ReviewSession | null =
     typeof policy?.data !== 'string'
   )
     throw new Error('Immutable snapshot or policy is missing; history cannot be verified.');
-  const session = SessionSchema.parse({
+  const session = parseSession({
     ...JSON.parse(row.data),
-    snapshot: validateSnapshot(JSON.parse(snapshot.data)),
+    snapshot: readTrustedSnapshot(String(row.snapshot_id), snapshot.data, validateSnapshot),
     policy: JSON.parse(policy.data),
   });
   validateSessionIntegrity(session);
@@ -264,7 +265,7 @@ export const getSession = (db: DatabaseSync, id: string): ReviewSession | null =
   return session;
 };
 const retain = (db: DatabaseSync, session: ReviewSession) => {
-  const snapshot = JSON.stringify(session.snapshot);
+  const snapshot = trustedText(session.snapshot) ?? JSON.stringify(session.snapshot);
   const policy = JSON.stringify(session.policy);
   const savedSnapshot = db
     .prepare('SELECT data FROM snapshots WHERE id = ?')
