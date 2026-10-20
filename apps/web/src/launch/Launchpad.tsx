@@ -56,6 +56,12 @@ export const Launchpad = () => {
   const [tune, setTune] = useState(false);
   const [pr, setPr] = useState('');
   const [githubConsent, setGithubConsent] = useState(false);
+  // Capture runs before the session exists, so the launchpad owns the wait until it returns.
+  const [pending, setPending] = useState<'review' | 'walk' | null>(null);
+  const capture = (kind: 'review' | 'walk', operation: () => Promise<void>) => {
+    setPending(kind);
+    void act(operation).finally(() => setPending(null));
+  };
   const local = target?.privacy !== 'cloud-allowed';
   const githubBlocked = source === 'github' && local;
   const opened = (session: ReviewSession) => {
@@ -83,7 +89,7 @@ export const Launchpad = () => {
     if (busy || source === 'github') return;
     const scope = parseScope();
     if (!scope) return;
-    void act(async () => {
+    capture('walk', async () => {
       opened(
         await api<ReviewSession>('/sessions/walkthrough', {
           method: 'POST',
@@ -98,7 +104,7 @@ export const Launchpad = () => {
       if (githubBlocked)
         return toast('GitHub access is off while Hunkyard is local-only.', 'error');
       if (!githubConsent) return toast('Allow GitHub read access for this capture first.', 'error');
-      void act(async () => {
+      capture('review', async () => {
         const { repository } = await api<{ repository: string }>('/github/repository');
         const request = parsePullRequest(pr.trim(), repository);
         opened(
@@ -112,7 +118,7 @@ export const Launchpad = () => {
     }
     const scope = parseScope();
     if (!scope) return;
-    void act(async () => {
+    capture('review', async () => {
       opened(
         await api<ReviewSession>('/sessions', {
           method: 'POST',
@@ -125,11 +131,15 @@ export const Launchpad = () => {
   const crew = draftPlan?.agents ?? [];
   const recent = sessions.slice(0, 4);
   const startLabel =
-    source === 'github'
-      ? 'Capture PR & review'
-      : source === 'staged'
-        ? 'Review staged changes'
-        : 'Review selected scope';
+    pending === 'review'
+      ? source === 'github'
+        ? 'Capturing PR…'
+        : 'Freezing changes…'
+      : source === 'github'
+        ? 'Capture PR & review'
+        : source === 'staged'
+          ? 'Review staged changes'
+          : 'Review selected scope';
   const profile = profiles.find((entry) => entry.id === options?.profile);
   const sourceOptions = sources.map((entry) => ({
     id: entry.id,
@@ -332,8 +342,13 @@ export const Launchpad = () => {
               (source === 'github' && (githubBlocked || !githubConsent || !pr.trim()))
             }
             onClick={start}
+            aria-busy={pending === 'review'}
           >
-            <Icon name="play" size={14} />
+            {pending === 'review' ? (
+              <span className="loader small" aria-hidden="true" />
+            ) : (
+              <Icon name="play" size={14} />
+            )}
             {startLabel}
             <Kbd>⌘↵</Kbd>
           </Button>
@@ -347,12 +362,26 @@ export const Launchpad = () => {
                 : 'Freeze this scope and read it yourself; no reviewer or model runs'
             }
           >
-            <Icon name="eye" size={14} />
-            Walk through it myself
+            {pending === 'walk' ? (
+              <span className="loader small" aria-hidden="true" />
+            ) : (
+              <Icon name="eye" size={14} />
+            )}
+            {pending === 'walk' ? 'Freezing changes…' : 'Walk through it myself'}
           </Button>
-          <span className="launch-hint">
-            Nothing touches your files without your say. {crew.length || '…'} reviewer
-            {crew.length === 1 ? '' : 's'} ready.
+          <span className="launch-hint" aria-live="polite">
+            {pending ? (
+              source === 'github' ? (
+                'Fetching the pull request and freezing its diff. Large PRs can take a minute.'
+              ) : (
+                'Freezing a snapshot of these changes. Large scopes can take a moment.'
+              )
+            ) : (
+              <>
+                Nothing touches your files without your say. {crew.length || '…'} reviewer
+                {crew.length === 1 ? '' : 's'} ready.
+              </>
+            )}
           </span>
         </div>
         {error && (

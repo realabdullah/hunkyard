@@ -297,6 +297,12 @@ input[type="radio"] {
 .btn-ghost:disabled {
   background: none;
 }
+/* Busy is disabled for input but still the chosen action, so it keeps its colour. */
+.btn-primary[aria-busy="true"]:disabled {
+  color: var(--on-accent);
+  background: var(--accent);
+  cursor: progress;
+}
 .btn .kbd {
   margin-right: -4px;
 }

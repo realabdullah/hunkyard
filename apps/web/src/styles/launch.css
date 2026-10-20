@@ -309,6 +309,10 @@
   height: 44px;
   padding: 0 var(--sp-5);
 }
+.launch-go .loader {
+  border-color: color-mix(in oklch, currentColor 30%, transparent);
+  border-top-color: currentColor;
+}
 .launch-hint {
   color: var(--text-3);
   font-size: var(--fs-ui);
