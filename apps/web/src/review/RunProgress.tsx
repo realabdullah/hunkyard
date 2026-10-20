@@ -3,7 +3,15 @@ import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { agentMeta, providerMeta } from '../lib/meta';
 import { Icon } from '../ui/Icon';
 import { Avatar } from '../ui/primitives';
-import { type AgentProgress, deriveProgress, elapsed, type PhaseId, stageText } from './progress';
+import {
+  type AgentProgress,
+  deriveProgress,
+  elapsed,
+  type OmissionKind,
+  omittedGroups,
+  type PhaseId,
+  stageText,
+} from './progress';
 
 const phaseLabel: Record<PhaseId, string> = {
   frozen: 'Frozen',
@@ -15,6 +23,16 @@ const phaseLabel: Record<PhaseId, string> = {
 const count = (value: number) => new Intl.NumberFormat().format(value);
 const compact = (value: number) =>
   new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 }).format(value);
+
+/** Why files were left out; only the token budget can be raised from settings. */
+const omissionText = (kind: OmissionKind, files: number) => {
+  const one = files === 1;
+  const noun = `${count(files)} ${one ? 'file' : 'files'}`;
+  if (kind === 'budget') return `${noun} didn’t fit the token budget and won’t be reviewed`;
+  if (kind === 'snapshot')
+    return `${noun} ${one ? 'exceeds' : 'exceed'} the snapshot size limit and won’t be reviewed. Review fewer paths to include ${one ? 'it' : 'them'}.`;
+  return `${noun} skipped: excluded, binary or not readable text`;
+};
 
 /** Errors the user can fix from Models & privacy: budgets, context hints and timeouts. */
 const fixable = (error: string) => /budget|token|context.window|timed out/i.test(error);
@@ -63,6 +81,16 @@ export const RunProgress = ({
   const total = session?.snapshot.files.length;
   const kept = session?.context?.files.length;
   const left = total !== undefined && kept !== undefined ? total - kept : 0;
+  const omitted = useMemo(
+    () =>
+      session?.context
+        ? omittedGroups(session.snapshot.files, session.context.files, [
+            ...(session.snapshot.omissions ?? []),
+            ...(session.context.omissions ?? []),
+          ])
+        : [],
+    [session?.snapshot, session?.context],
+  );
   const orchestration = session?.orchestration;
   // A single failing reviewer already shows its error on its row; don't repeat it below.
   const agentErrorShown = Boolean(
@@ -93,7 +121,7 @@ export const RunProgress = ({
     context:
       total !== undefined && kept !== undefined
         ? left > 0
-          ? `${count(kept)} of ${count(total)} fit`
+          ? `${count(kept)} of ${count(total)} included`
           : 'Every file fits'
         : undefined,
     crew: planned.length
@@ -201,15 +229,19 @@ export const RunProgress = ({
               ) : (
                 <span />
               )}
-              {left > 0 && total !== undefined && (
-                <span className="rp-omitted">
-                  <Icon name="flag" size={12} />
-                  {count(left)} of {count(total)} files didn’t fit the budget and won’t be reviewed
-                  {onSettings && (
-                    <button type="button" className="link" onClick={onSettings}>
-                      Adjust budget
-                    </button>
-                  )}
+              {left > 0 && (
+                <span className="rp-omissions">
+                  {omitted.map((group) => (
+                    <span key={group.kind} className="rp-omitted">
+                      <Icon name="flag" size={12} />
+                      {omissionText(group.kind, group.count)}
+                      {group.kind === 'budget' && onSettings && (
+                        <button type="button" className="link" onClick={onSettings}>
+                          Adjust budget
+                        </button>
+                      )}
+                    </span>
+                  ))}
                 </span>
               )}
             </footer>

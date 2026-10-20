@@ -1,6 +1,6 @@
 import type { DomainEvent } from '@hunkyard/domain';
 import { expect, test } from 'vitest';
-import { deriveProgress } from './progress';
+import { deriveProgress, omittedGroups } from './progress';
 
 const SESSION = '388c17dd-88bc-4033-b0ec-cb09a4f8ed9c';
 const FIRST = '5f8496af-76f1-4417-8309-d00754695217';
@@ -89,4 +89,26 @@ test('a failed run marks the phase it died in, and unrecognised reviewer text is
     ['correctness', 'failed'],
   ]);
   expect(phaseStates(events)).toMatchObject({ queue: 'done', crew: 'failed', result: 'failed' });
+});
+
+test('omitted files group by reason so only token-budget omissions point at the budget', () => {
+  const groups = omittedGroups(
+    ['a.ts', 'b.ts', 'c.ts', 'd.ts', 'e.png', 'f.ts'],
+    ['f.ts'],
+    [
+      { path: 'a.ts', reason: 'Diff budget (350 KB/snapshot)' },
+      { path: 'b.ts', reason: 'Source retention budget (1 MB/file, 8 MiB/snapshot)' },
+      { path: 'c.ts', reason: 'Reviewer input budget: whole file diff omitted' },
+      // A later context reason for the same path doesn't recount it.
+      { path: 'a.ts', reason: 'Reviewer input budget: whole file diff omitted' },
+      { path: 'e.png', reason: 'Binary source; no text review' },
+      // Context excerpt trimming on a kept file isn't a file omission.
+      { path: 'f.ts', reason: 'Surrounding/symbol/test context budget' },
+    ],
+  );
+  expect(groups).toEqual([
+    { kind: 'budget', count: 1 },
+    { kind: 'snapshot', count: 2 },
+    { kind: 'other', count: 2 },
+  ]);
 });

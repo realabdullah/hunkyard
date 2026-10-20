@@ -142,3 +142,39 @@ export const elapsed = (from: string | undefined, to: number) => {
     ? `${hours}:${String(minutes).padStart(2, '0')}:${seconds}`
     : `${minutes}:${seconds}`;
 };
+
+export type OmissionKind = 'budget' | 'snapshot' | 'other';
+export type OmissionGroup = { kind: OmissionKind; count: number };
+
+/**
+ * Only the reviewer token budget is tunable from settings; snapshot capture limits are fixed, so
+ * their files can only come back by reviewing fewer paths.
+ */
+export const omissionKind = (reason: string): OmissionKind =>
+  /^Reviewer input budget/.test(reason)
+    ? 'budget'
+    : /^(Diff budget|Source retention budget)/.test(reason)
+      ? 'snapshot'
+      : 'other';
+
+/** Counts changed files left out of review, by the first recorded reason for each path. */
+export const omittedGroups = (
+  files: string[],
+  kept: string[],
+  omissions: { path: string; reason: string }[],
+): OmissionGroup[] => {
+  const included = new Set(kept);
+  const reasons = new Map<string, string>();
+  for (const entry of omissions)
+    if (!reasons.has(entry.path)) reasons.set(entry.path, entry.reason);
+  const counts = new Map<OmissionKind, number>();
+  for (const path of new Set(files)) {
+    if (included.has(path)) continue;
+    const reason = reasons.get(path);
+    const kind = reason ? omissionKind(reason) : 'other';
+    counts.set(kind, (counts.get(kind) ?? 0) + 1);
+  }
+  return (['budget', 'snapshot', 'other'] as const)
+    .filter((kind) => counts.has(kind))
+    .map((kind) => ({ kind, count: counts.get(kind) ?? 0 }));
+};

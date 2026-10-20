@@ -253,6 +253,12 @@
   font-variant-numeric: tabular-nums;
 }
 .rp-budget,
+.rp-omissions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--sp-1);
+}
 .rp-omitted {
   display: inline-flex;
   align-items: center;
