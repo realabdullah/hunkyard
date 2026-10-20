@@ -57,6 +57,9 @@ export const RunProgress = ({
       : progress.outcome;
   const live = outcome === 'running';
   const now = useNow(live);
+  // A finished run folds to one line so it doesn't crowd the board; live runs start open.
+  const [open, setOpen] = useState<boolean | null>(null);
+  const expanded = open ?? live;
   const total = session?.snapshot.files.length;
   const kept = session?.context?.files.length;
   const left = total !== undefined && kept !== undefined ? total - kept : 0;
@@ -78,6 +81,13 @@ export const RunProgress = ({
           : progress.phases.find((phase) => phase.id === 'queue')?.state === 'active'
             ? 'Queued'
             : 'Reviewing';
+  const failedAgent = orchestration?.agents.find((entry) => entry.error);
+  const summary =
+    outcome === 'failed'
+      ? (failedAgent?.error ?? session?.error)
+      : left > 0
+        ? `${count(left)} of ${count(total ?? 0)} files not reviewed`
+        : undefined;
   const detail: Partial<Record<PhaseId, string | undefined>> = {
     frozen: total !== undefined ? `${count(total)} files` : undefined,
     context:
@@ -117,89 +127,105 @@ export const RunProgress = ({
             {providerMeta[session.target.provider].name} · {session.target.model}
           </span>
         )}
-        {actions && <span className="rp-actions">{actions}</span>}
+        {!expanded && summary && <span className="rp-summary">{summary}</span>}
+        <span className="rp-actions">
+          {actions}
+          <button
+            type="button"
+            className="icon-btn"
+            aria-expanded={expanded}
+            aria-label={expanded ? 'Collapse progress' : 'Expand progress'}
+            onClick={() => setOpen(!expanded)}
+          >
+            <Icon name={expanded ? 'chevronDown' : 'chevronRight'} size={14} />
+          </button>
+        </span>
       </header>
 
-      <ol className="rp-phases">
-        {progress.phases.map((phase) => (
-          <li key={phase.id} className={`rp-phase is-${phase.state}`}>
-            <span className="rp-node" aria-hidden="true">
-              {phase.state === 'done' ? (
-                <Icon name="check" size={12} />
-              ) : phase.state === 'failed' ? (
-                <Icon name="close" size={12} />
-              ) : null}
-            </span>
-            <span className="rp-label">
-              {phaseLabel[phase.id]}
-              <small>{detail[phase.id] ?? ' '}</small>
-            </span>
-          </li>
-        ))}
-      </ol>
+      {expanded && (
+        <>
+          <ol className="rp-phases">
+            {progress.phases.map((phase) => (
+              <li key={phase.id} className={`rp-phase is-${phase.state}`}>
+                <span className="rp-node" aria-hidden="true">
+                  {phase.state === 'done' ? (
+                    <Icon name="check" size={12} />
+                  ) : phase.state === 'failed' ? (
+                    <Icon name="close" size={12} />
+                  ) : null}
+                </span>
+                <span className="rp-label">
+                  {phaseLabel[phase.id]}
+                  <small>{detail[phase.id] ?? ' '}</small>
+                </span>
+              </li>
+            ))}
+          </ol>
 
-      {progress.agents.length > 0 && (
-        <ul className="rp-agents">
-          {progress.agents.map((agent) => (
-            <AgentRow
-              key={agent.id}
-              agent={agent}
-              now={now}
-              live={live}
-              timeoutMs={session?.target.timeoutMs}
-              model={session?.plan?.agents.find((route) => route.id === agent.id)?.target.model}
-              findings={
-                orchestration?.agents.find((entry) => entry.id === agent.id)?.findings.length
-              }
-              error={orchestration?.agents.find((entry) => entry.id === agent.id)?.error}
-              onSettings={onSettings}
-            />
-          ))}
-        </ul>
-      )}
-
-      {(left > 0 || (orchestration && budget)) && (
-        <footer className="rp-foot">
-          {orchestration && budget ? (
-            <span
-              className="rp-budget"
-              title="Tokens reserved for model requests out of the run budget"
-            >
-              <span className="rp-meter" aria-hidden="true">
-                <i
-                  style={{
-                    width: `${Math.min(100, (orchestration.reservedTokens / budget) * 100)}%`,
-                  }}
+          {progress.agents.length > 0 && (
+            <ul className="rp-agents">
+              {progress.agents.map((agent) => (
+                <AgentRow
+                  key={agent.id}
+                  agent={agent}
+                  now={now}
+                  live={live}
+                  timeoutMs={session?.target.timeoutMs}
+                  model={session?.plan?.agents.find((route) => route.id === agent.id)?.target.model}
+                  findings={
+                    orchestration?.agents.find((entry) => entry.id === agent.id)?.findings.length
+                  }
+                  error={orchestration?.agents.find((entry) => entry.id === agent.id)?.error}
+                  onSettings={onSettings}
                 />
-              </span>
-              {compact(orchestration.reservedTokens)} of {compact(budget)} tokens reserved
-            </span>
-          ) : (
-            <span />
+              ))}
+            </ul>
           )}
-          {left > 0 && total !== undefined && (
-            <span className="rp-omitted">
-              <Icon name="flag" size={12} />
-              {count(left)} of {count(total)} files didn’t fit the budget and won’t be reviewed
-              {onSettings && (
+
+          {(left > 0 || (orchestration && budget)) && (
+            <footer className="rp-foot">
+              {orchestration && budget ? (
+                <span
+                  className="rp-budget"
+                  title="Tokens reserved for model requests out of the run budget"
+                >
+                  <span className="rp-meter" aria-hidden="true">
+                    <i
+                      style={{
+                        width: `${Math.min(100, (orchestration.reservedTokens / budget) * 100)}%`,
+                      }}
+                    />
+                  </span>
+                  {compact(orchestration.reservedTokens)} of {compact(budget)} tokens reserved
+                </span>
+              ) : (
+                <span />
+              )}
+              {left > 0 && total !== undefined && (
+                <span className="rp-omitted">
+                  <Icon name="flag" size={12} />
+                  {count(left)} of {count(total)} files didn’t fit the budget and won’t be reviewed
+                  {onSettings && (
+                    <button type="button" className="link" onClick={onSettings}>
+                      Adjust budget
+                    </button>
+                  )}
+                </span>
+              )}
+            </footer>
+          )}
+
+          {outcome === 'failed' && session?.error && !agentErrorShown && (
+            <p className="rp-error" role="alert">
+              {session.error}
+              {fixable(session.error) && onSettings && (
                 <button type="button" className="link" onClick={onSettings}>
-                  Adjust budget
+                  Open Models & privacy
                 </button>
               )}
-            </span>
+            </p>
           )}
-        </footer>
-      )}
-
-      {outcome === 'failed' && session?.error && !agentErrorShown && (
-        <p className="rp-error" role="alert">
-          {session.error}
-          {fixable(session.error) && onSettings && (
-            <button type="button" className="link" onClick={onSettings}>
-              Open Models & privacy
-            </button>
-          )}
-        </p>
+        </>
       )}
     </section>
   );

@@ -34,11 +34,13 @@
   min-width: 0;
 }
 .rp-status {
+  flex: none;
   display: inline-flex;
   align-items: center;
   gap: var(--sp-2);
 }
 .rp-status strong {
+  white-space: nowrap;
   font-size: var(--fs-title);
   font-weight: var(--fw-semibold);
 }
@@ -63,6 +65,23 @@
 .rp-actions {
   margin-left: auto;
   flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+}
+.rp-summary {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--text-2);
+  font-size: var(--fs-meta);
+}
+.run-progress.is-failed .rp-summary {
+  color: var(--red-ink);
+}
+.run-progress:not(:has(.rp-phases)) {
+  padding-bottom: var(--sp-3);
 }
 .rp-glyph {
   display: inline-grid;
@@ -301,13 +320,20 @@
   }
 }
 @media (max-width: 720px) {
-  .rp-phases {
-    grid-template-columns: 1fr;
-    gap: var(--sp-2);
+  .run-progress {
+    padding-inline: var(--sp-4);
   }
-  .rp-phase::after {
+  .rp-phase {
+    gap: var(--sp-1);
+    padding-right: var(--sp-1);
+  }
+  .rp-phase:not(:last-child)::after {
     display: none;
   }
+  .rp-label {
+    font-size: var(--fs-micro);
+  }
+  .rp-label small,
   .rp-target {
     display: none;
   }
