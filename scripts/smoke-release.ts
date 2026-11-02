@@ -124,19 +124,38 @@ try {
       ),
       [],
     );
-    await assert.rejects(
-      execute(process.execPath, [cli, '--no-browser', '--port', String(port)], {
-        env,
-        cwd: temporary,
-      }),
-      /not a git repository/i,
-    );
+    // Outside any repository the same command serves the token-protected launcher instead.
+    const hub = spawn(process.execPath, [cli, '--no-browser'], {
+      env,
+      cwd: temporary,
+    });
+    let hubOutput = '';
+    hub.stdout.on('data', (data) => {
+      hubOutput += String(data);
+    });
+    const hubExited = new Promise<void>((resolve) => hub.once('exit', () => resolve()));
+    try {
+      const hubDeadline = Date.now() + 15000;
+      while (
+        !hubOutput.includes('API connection token') &&
+        Date.now() < hubDeadline &&
+        hub.exitCode === null
+      )
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      const hubOrigin = hubOutput.match(/Workspace: (http:\/\/127\.0\.0\.1:\d+)/)?.[1];
+      assert.ok(hubOrigin, 'Launcher did not start outside a repository.');
+      assert.equal((await fetch(hubOrigin)).status, 200);
+      assert.equal((await fetch(`${hubOrigin}/api/hub/recent`)).status, 401);
+    } finally {
+      hub.kill('SIGTERM');
+      await hubExited;
+    }
   } finally {
     child.kill('SIGTERM');
     await exited;
   }
   console.log(
-    `Release tarball installed offline and CLI default launch/cwd discovery/config/history/static-UI/auth smoke passed: ${process.platform}/${process.arch}, ${process.version}.`,
+    `Release tarball installed offline and CLI default launch/cwd discovery/launcher outside a repo/config/history/static-UI/auth smoke passed: ${process.platform}/${process.arch}, ${process.version}.`,
   );
 } finally {
   await fixture.dispose();

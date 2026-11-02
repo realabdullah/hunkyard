@@ -559,3 +559,4 @@ export const ShareablePolicySchema = shareablePolicySchema(ReviewOptionsSchema, 
 export type ShareablePolicy = z.infer<typeof ShareablePolicySchema>;
 export type { BenchmarkReport } from './power-user';
 export { BenchmarkReportSchema } from './power-user';
+export * from './workspaces';

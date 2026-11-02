@@ -6,7 +6,7 @@ import {
   type ReviewSession,
 } from '@hunkyard/domain';
 import { useState } from 'react';
-import { api } from '../api';
+import { api, launchPullRequest } from '../api';
 import { useHotkeys } from '../lib/hooks';
 import { agentMeta, ago, isLive, profiles, scopeMeta, sessionTitle } from '../lib/meta';
 import { useWorkspace } from '../lib/workspace';
@@ -46,7 +46,7 @@ export const Launchpad = () => {
   const { target, name, sessions, busy, act, go, reload } = useWorkspace();
   const toast = useToast();
   const { options, setOptions, plan, draftPlan, error, checking } = usePlan();
-  const [source, setSource] = useState<Source>('staged');
+  const [source, setSource] = useState<Source>(launchPullRequest ? 'github' : 'staged');
   const [untracked, setUntracked] = useState(false);
   const [base, setBase] = useState('main');
   const [from, setFrom] = useState('HEAD~1');
@@ -54,7 +54,7 @@ export const Launchpad = () => {
   const [paths, setPaths] = useState('');
   const [narrow, setNarrow] = useState(false);
   const [tune, setTune] = useState(false);
-  const [pr, setPr] = useState('');
+  const [pr, setPr] = useState(launchPullRequest ?? '');
   const [githubConsent, setGithubConsent] = useState(false);
   // Capture runs before the session exists, so the launchpad owns the wait until it returns.
   const [pending, setPending] = useState<'review' | 'walk' | null>(null);

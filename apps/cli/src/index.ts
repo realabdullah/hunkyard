@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process';
 import { lstat } from 'node:fs/promises';
+import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { probeModel, validateTarget } from '@hunkyard/agents';
 import {
@@ -7,6 +8,7 @@ import {
   loadAuthorizedProviderSecret,
   loadTarget,
   readJson,
+  recordWorkspace,
   saveProviderSecret,
   updateConfig,
 } from '@hunkyard/context';
@@ -20,7 +22,8 @@ import {
   RetentionRequestSchema,
   RevisionRequestSchema,
 } from '@hunkyard/domain';
-import { ensureLocalExcludes, getRepoRoot } from '@hunkyard/git';
+import { ensureLocalExcludes, getRepoRoot, githubRepository } from '@hunkyard/git';
+import { startHub } from '@hunkyard/server/hub';
 import { createRuntime, startServer } from '@hunkyard/server/runtime';
 import { backupHistory, migrateFileHistory, restoreHistory } from '@hunkyard/storage';
 
@@ -45,14 +48,13 @@ const value = (flag: string) => {
   const index = args.indexOf(flag);
   return index >= 0 ? args[index + 1] : undefined;
 };
-const help = `Hunkyard — read-only Git reviews\n\nUsage: hunkyard [command] [options]\nRun hunkyard inside a Git repository to open its browser workspace. Subfolders are detected automatically; --repo PATH overrides the repository. No review starts until requested.\n\nPower users: plan (destination preview/fingerprint) | analytics | policy-inspect --file POLICY | presets --file BENCHMARK_JSON\nReview opt-ins: --policy POLICY --allow-policy | --semantic-model NAME --allow-local-embeddings [--semantic-endpoint LOOPBACK_URL]\nWorkflow: --review-options JSON accepts workflow version 1 (read-only specialist DAG). Omit workflow to disable.\nCommands: backup --file PATH, restore --file PATH, policy-lint --file MANIFEST, doctor, review --staged, review --staged --walkthrough (read it yourself, no model), sessions, open, config, migrate-history, rerun, export, delete, retain, storage\nGitHub: pr review NUMBER_OR_URL --allow-github | review --pr URL --allow-github (requires cloud-allowed privacy and gh auth login)\nPR refresh: rerun --session UUID --revision N --recapture --allow-github\nScopes: --staged | --unstaged | --working-tree | --branch REF | --from REF --to REF\n        --include-untracked (local scopes), --path GLOB (repeatable), --rename-threshold 1–100\nOptions: --repo PATH, --json, --no-browser (open), --port PORT (open), --no-probe (doctor)\nPlugins: review --plugin MANIFEST (grants snapshot read); --allow-plugin-context grants frozen context\nReview: --profile quick|standard|deep --verify --agent-model AGENT=MODEL (repeatable)\n        --agent-concurrency N --retries 0–2 --priority interactive|background\n        --token-budget N --max-cost-usd N --review-options JSON (routes/prices and advanced options)\nConfig: --provider ollama|openai|deepseek|agentrouter|lm-studio|llama-cpp|compatible --endpoint URL --model NAME --privacy local-only|cloud-allowed\n        --allow-cloud or --revoke-cloud (consent for selected diff, related source context and rules)\nHistory: --session UUID --revision N (rerun/delete), --recapture (rerun), --include-source (export)\nRetention: --before ISO_DATE --keep-latest N\nBudgets: --max-tokens N --max-review-tokens N --context-window N --max-concurrency N\nSampling: --temperature N --top-p N --structured-output json|schema|text\nKeys: config --store-key reads stdin; --clear-key removes stored key. OPENAI_API_KEY, DEEPSEEK_API_KEY and AGENTROUTER_API_KEY override their respective provider storage. No automatic cloud fallback.\n`;
-// Serves the workspace until Ctrl+C; sessionId opens that session's tab on first load.
-const openWorkspace = async (root: string, sessionId?: string) => {
-  const port = Number(value('--port') ?? 4317);
-  if (!Number.isInteger(port) || port < 1024 || port > 65535)
-    throw new Error('Port must be an integer from 1024 to 65535.');
-  const server = await startServer(root, port);
-  const url = `${server.origin}/#token=${server.token}${sessionId ? `&session=${sessionId}` : ''}`;
+const help = `Hunkyard — read-only Git reviews\n\nUsage: hunkyard [command] [options]\nRun hunkyard inside a Git repository to open its browser workspace; run it anywhere else (or with --hub) to pick a PR link or folder in the browser. Subfolders are detected automatically; --repo PATH overrides the repository. No review starts until requested.\n\nPower users: plan (destination preview/fingerprint) | analytics | policy-inspect --file POLICY | presets --file BENCHMARK_JSON\nReview opt-ins: --policy POLICY --allow-policy | --semantic-model NAME --allow-local-embeddings [--semantic-endpoint LOOPBACK_URL]\nWorkflow: --review-options JSON accepts workflow version 1 (read-only specialist DAG). Omit workflow to disable.\nCommands: backup --file PATH, restore --file PATH, policy-lint --file MANIFEST, doctor, review --staged, review --staged --walkthrough (read it yourself, no model), sessions, open, config, migrate-history, rerun, export, delete, retain, storage\nGitHub: pr review NUMBER_OR_URL --allow-github | review --pr URL --allow-github (requires cloud-allowed privacy and gh auth login)\nPR refresh: rerun --session UUID --revision N --recapture --allow-github\nScopes: --staged | --unstaged | --working-tree | --branch REF | --from REF --to REF\n        --include-untracked (local scopes), --path GLOB (repeatable), --rename-threshold 1–100\nOptions: --hub, --repo PATH, --json, --no-browser (open), --port PORT (open), --no-probe (doctor)\nPlugins: review --plugin MANIFEST (grants snapshot read); --allow-plugin-context grants frozen context\nReview: --profile quick|standard|deep --verify --agent-model AGENT=MODEL (repeatable)\n        --agent-concurrency N --retries 0–2 --priority interactive|background\n        --token-budget N --max-cost-usd N --review-options JSON (routes/prices and advanced options)\nConfig: --provider ollama|openai|deepseek|agentrouter|lm-studio|llama-cpp|compatible --endpoint URL --model NAME --privacy local-only|cloud-allowed\n        --allow-cloud or --revoke-cloud (consent for selected diff, related source context and rules)\nHistory: --session UUID --revision N (rerun/delete), --recapture (rerun), --include-source (export)\nRetention: --before ISO_DATE --keep-latest N\nBudgets: --max-tokens N --max-review-tokens N --context-window N --max-concurrency N\nSampling: --temperature N --top-p N --structured-output json|schema|text\nKeys: config --store-key reads stdin; --clear-key removes stored key. OPENAI_API_KEY, DEEPSEEK_API_KEY and AGENTROUTER_API_KEY override their respective provider storage. No automatic cloud fallback.\n`;
+// Opens the URL in the default browser, or prints the credentials with --no-browser.
+const present = async (
+  server: { origin: string; token: string; close: () => Promise<void> },
+  fragment = '',
+) => {
+  const url = `${server.origin}/#token=${server.token}${fragment}`;
   if (has('--no-browser')) {
     // Explicit interactive credential delivery; never includes a provider key.
     console.log(
@@ -83,6 +85,40 @@ const openWorkspace = async (root: string, sessionId?: string) => {
   process.once('SIGINT', () => void stop());
   process.once('SIGTERM', () => void stop());
 };
+const portFree = (port: number) =>
+  new Promise<boolean>((resolve) => {
+    const probe = createServer();
+    probe.once('error', () => resolve(false));
+    probe.listen(port, '127.0.0.1', () => probe.close(() => resolve(true)));
+  });
+// An explicit --port is used as given; otherwise take the first free port from 4317.
+const serverPort = async () => {
+  const requested = value('--port');
+  const port = Number(requested ?? 4317);
+  if (!Number.isInteger(port) || port < 1024 || port > 65535)
+    throw new Error('Port must be an integer from 1024 to 65535.');
+  if (requested !== undefined) return port;
+  for (let candidate = port; candidate < port + 20; candidate += 1)
+    if (await portFree(candidate)) return candidate;
+  throw new Error('Ports 4317–4336 are all in use. Pass --port PORT.');
+};
+// Serves the workspace until Ctrl+C; sessionId opens that session's tab on first load.
+const openWorkspace = async (root: string, sessionId?: string) => {
+  const server = await startServer(root, await serverPort());
+  await recordWorkspace(root, await githubRepository(root).catch(() => undefined));
+  await present(server, sessionId ? `&session=${sessionId}` : '');
+};
+// Starts without a repository: pick a PR link or folder in the browser.
+const openHub = async () => present(await startHub(await serverPort()));
+// True when no repository was named and the current folder is not inside one.
+const needsHub = async () => {
+  if (has('--hub')) return true;
+  if (value('--repo') || process.env.HUNKYARD_REPO) return false;
+  return !(await getRepoRoot(process.cwd()).then(
+    () => true,
+    () => false,
+  ));
+};
 const main = async () => {
   if (has('--help')) {
     console.log(help);
@@ -90,6 +126,7 @@ const main = async () => {
   }
   const allowed = new Set([
     '--walkthrough',
+    '--hub',
     '--allow-policy',
     '--allow-local-embeddings',
     '--expected-plan',
@@ -195,6 +232,7 @@ const main = async () => {
     }
   }
   if (await handlePowerUserFileCommand(command, value('--file'))) return;
+  if (command === 'open' && (await needsHub())) return openHub();
   const root = await getRepoRoot(value('--repo') || process.env.HUNKYARD_REPO || process.cwd());
   await ensureLocalExcludes(root);
   const advanced = await powerUserRuntimeOptions(args, command);

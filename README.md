@@ -43,6 +43,8 @@ Open the review workspace from inside a Git repository:
 hunkyard
 ```
 
+Run it anywhere else (or `hunkyard --hub`) and paste a GitHub PR link or a folder in the browser. A PR link opens in your local clone of that repository; if you haven't opened it before, Hunkyard asks where the clone is.
+
 Or review from the command line:
 
 ```sh
