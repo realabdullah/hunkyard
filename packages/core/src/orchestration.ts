@@ -227,7 +227,7 @@ export const runReviewPlan = async (input: {
       const attribution = {
         agent: route.id,
         target: route.target,
-        promptVersion: 'specialists-v1' as const,
+        promptVersion: 'specialists-v2' as const,
       };
       if (!previous) findings.set(key, { ...finding, attributions: [attribution] });
       else {

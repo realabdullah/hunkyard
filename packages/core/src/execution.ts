@@ -135,7 +135,7 @@ export const createReviewExecutor = (
           model: finding.attributions?.[0]?.target.model ?? session.target.model,
           provider: finding.attributions?.[0]?.target.provider ?? session.target.provider,
           policyHash: session.policy.hash,
-          promptVersion: session.plan ? 'specialists-v1' : 'correctness-v1',
+          promptVersion: session.plan ? 'specialists-v2' : 'correctness-v2',
           ruleRefs:
             session.policy.fileRules?.find((rule) => rule.path === finding.file)?.sourcePaths ??
             session.policy.sources.map((source) => source.path),

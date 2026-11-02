@@ -43,6 +43,7 @@ import { createGitHubProvider, ghTransport } from '@hunkyard/providers';
 import { createSqliteSessionStore } from '@hunkyard/storage';
 import { createApi, problem } from './app';
 import { buildFrozenContext, withSessionRules } from './context';
+import { reviewDiagnosticWriter } from './review-diagnostics';
 
 type RuntimeOptions = {
   writer?: boolean;
@@ -86,7 +87,11 @@ export const createRuntime = async (cwd: string, options: RuntimeOptions = {}) =
     await authorizeGitHub();
     return ghTransport(method, path, body);
   });
-  const reviewer = createCorrectnessReviewer(undefined, resolveSecret);
+  const reviewer = createCorrectnessReviewer(
+    undefined,
+    resolveSecret,
+    process.env.HUNKYARD_REVIEW_DIAGNOSTICS === '1' ? reviewDiagnosticWriter(root) : undefined,
+  );
   const service = createReviewService({
     github: options.github ?? {
       repository: () => githubRepository(root),

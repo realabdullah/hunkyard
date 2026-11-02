@@ -129,7 +129,7 @@ export const createReviewService = (deps: ReviewServiceDependencies) => {
             id: globalThis.crypto.randomUUID(),
             snapshotId: frozen.id,
             policyHash: policy.hash,
-            promptVersion: 'correctness-v1' as const,
+            promptVersion: 'correctness-v2' as const,
             files: frozen.files.filter((file) => !excludedFiles.includes(file)),
             excludedFiles,
             redacted: true as const,

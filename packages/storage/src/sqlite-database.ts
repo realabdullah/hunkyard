@@ -6,7 +6,7 @@ import { validateSessionIntegrity, validateSnapshot } from './file-store';
 import { parseSession, readTrustedSnapshot, trustedText } from './snapshot-trust';
 import { journal, runKey } from './sqlite-journal';
 
-const schemaVersion = 9;
+const schemaVersion = 11;
 const schema = `
   CREATE TABLE migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL) STRICT;
   CREATE TABLE snapshots (id TEXT PRIMARY KEY, data TEXT NOT NULL CHECK(json_valid(data))) STRICT;
@@ -215,6 +215,22 @@ export const withDatabase = async <T>(
         if (db.prepare('PRAGMA user_version').get()?.user_version !== 8) return;
         db.exec('PRAGMA user_version = 9');
         db.prepare('INSERT INTO migrations VALUES (?, ?)').run(9, new Date().toISOString());
+      });
+    }
+    if (db.prepare('PRAGMA user_version').get()?.user_version === 9) {
+      transaction(db, () => {
+        if (db.prepare('PRAGMA user_version').get()?.user_version !== 9) return;
+        // Older readers cannot preserve version 2 review prompt provenance.
+        db.exec('PRAGMA user_version = 10');
+        db.prepare('INSERT INTO migrations VALUES (?, ?)').run(10, new Date().toISOString());
+      });
+    }
+    if (db.prepare('PRAGMA user_version').get()?.user_version === 10) {
+      transaction(db, () => {
+        if (db.prepare('PRAGMA user_version').get()?.user_version !== 10) return;
+        // Require readers that preserve exact-match citation correction provenance.
+        db.exec('PRAGMA user_version = 11');
+        db.prepare('INSERT INTO migrations VALUES (?, ?)').run(11, new Date().toISOString());
       });
     }
     if (db.prepare('PRAGMA quick_check').get()?.quick_check !== 'ok')

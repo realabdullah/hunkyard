@@ -5,6 +5,7 @@ dist
 .hunkyard/sessions-v2
 .hunkyard/snapshots-v2
 .hunkyard/sqlite
+.hunkyard/diagnostics
 
 # Local credentials
 .env.*

@@ -6,6 +6,7 @@ import {
   diffSections,
   excludedPath,
   type ModelTarget,
+  numberedReviewDiff,
   pullRequestAdvisory,
   type ReviewPolicyBundle,
   type ReviewSnapshot,
@@ -49,10 +50,10 @@ export const collectContext = async (
   );
   const omissions: NonNullable<ContextManifest['omissions']> = [...(snapshot.omissions ?? [])];
   const files: string[] = [];
-  // System/message framing + bounded repair reserve, global rules and the PR prose the reviewer
+  // 4 KB framing + up to 4 KB each for the rejected reply and repair diagnostics, rules and PR prose
   // also receives (all files admitted, an upper bound); actual transport rechecks.
   let promptBytes =
-    4096 +
+    12288 +
     Buffer.byteLength(redactSecrets(scopedInstructions(policy, []).join('\n\n'))) +
     Buffer.byteLength(redactSecrets(pullRequestAdvisory(snapshot, policy.exclusions)));
   for (const patch of diffSections(snapshot)) {
@@ -67,7 +68,7 @@ export const collectContext = async (
     }
     const instructions = scopedInstructions(policy, reviewRulePaths(snapshot, [...files, path]));
     const required =
-      Buffer.byteLength(redactSecrets(patch.text)) +
+      Buffer.byteLength(redactSecrets(numberedReviewDiff(patch.text))) +
       Buffer.byteLength(redactSecrets(instructions.join('\n\n')));
     const previousRules = Buffer.byteLength(
       redactSecrets(scopedInstructions(policy, reviewRulePaths(snapshot, files)).join('\n\n')),
@@ -248,7 +249,7 @@ export const collectContext = async (
     id: randomUUID(),
     snapshotId: snapshot.id,
     policyHash: policy.hash,
-    promptVersion: 'correctness-v1',
+    promptVersion: 'correctness-v2',
     files,
     excludedFiles,
     redacted: true,

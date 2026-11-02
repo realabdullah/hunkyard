@@ -170,6 +170,37 @@ test('a failed repair names a generic rejection category without echoing model t
   });
 });
 
+test('citation repair receives the rejected finding and exact numbered source instead of repeating a blind review', async () => {
+  await withSetup(async ({ snapshot, target }) => {
+    let calls = 0;
+    const rejected = { ...draft, evidence: '+export const value = 2;' };
+    const reviewer = createCorrectnessReviewer(async (_url, body) => {
+      const messages = (body as { messages: { role: string; content: string }[] }).messages;
+      calls += 1;
+      if (calls === 1) {
+        expect(messages[1]?.content).toContain('+1|export const value = 2;');
+        return { message: { content: JSON.stringify({ findings: [rejected] }) } };
+      }
+      expect(messages.find((message) => message.role === 'assistant')?.content).toBe(
+        JSON.stringify({ findings: [rejected] }),
+      );
+      expect(messages.at(-1)?.content).toContain('findings[0]');
+      expect(messages.at(-1)?.content).toContain('export const value = 2;');
+      return { message: { content: JSON.stringify({ findings: [draft] }) } };
+    });
+    expect(
+      await reviewer.review({
+        snapshot,
+        target,
+        instructions: [],
+        exclusions: [],
+        signal: new AbortController().signal,
+      }),
+    ).toEqual([draft]);
+    expect(calls).toBe(2);
+  });
+});
+
 test('cancellation is persistent and late completion cannot overwrite it; repeat execute is idempotent', async () => {
   await withSetup(async ({ root, snapshot, target, policy }) => {
     let finish: ((value: (typeof draft)[]) => void) | undefined;

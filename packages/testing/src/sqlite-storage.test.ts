@@ -88,7 +88,7 @@ test('SQLite retains provenance across reopen, enforces writer revisions and rol
         db.prepare('SELECT snapshot_id,policy_hash FROM runs WHERE session_id = ?').get(created.id),
       ).toMatchObject({ snapshot_id: saved.snapshot.id, policy_hash: saved.policy.hash });
       expect(db.prepare('SELECT count(*) AS count FROM snapshots').get()?.count).toBe(1);
-      expect(db.prepare('SELECT count(*) AS count FROM migrations').get()?.count).toBe(9);
+      expect(db.prepare('SELECT count(*) AS count FROM migrations').get()?.count).toBe(11);
       expect(() => db.prepare('UPDATE snapshots SET data = data').run()).toThrow('immutable');
       db.exec('BEGIN IMMEDIATE');
       await expect(store.save({ ...saved, revision: saved.revision + 2 })).rejects.toThrow('busy');
@@ -473,7 +473,7 @@ test('schema3 inline run migration preserves history and stores immutable input 
     expect(await store.runs(fixture.session.id)).toEqual([{ ...completed, runId: completed.id }]);
     const check = new DatabaseSync(fixture.path);
     try {
-      expect(check.prepare('PRAGMA user_version').get()?.user_version).toBe(9);
+      expect(check.prepare('PRAGMA user_version').get()?.user_version).toBe(11);
       const data = check.prepare('SELECT data FROM runs').get()?.data;
       expect(typeof data === 'string' && JSON.parse(data)).not.toHaveProperty('snapshot');
       expect(() => check.prepare('UPDATE runs SET snapshot_id = NULL').run()).toThrow('immutable');

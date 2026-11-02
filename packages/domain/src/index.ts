@@ -96,6 +96,12 @@ export type ReviewSnapshot = z.infer<typeof SnapshotSchema>;
 export const FindingSchema = z.object({
   file: safePath,
   line: z.number().int().positive(),
+  citationCorrection: z
+    .object({
+      reportedLine: z.number().int().positive(),
+      method: z.literal('unique-exact-changed-line'),
+    })
+    .optional(),
   side: z.enum(['old', 'new']).default('new'),
   severity: z.enum(['critical', 'high', 'medium', 'low', 'info', 'major', 'minor']),
   confidence: z.enum(['low', 'medium', 'high']).optional(),
@@ -291,7 +297,7 @@ export type ReviewPlan = z.infer<typeof ReviewPlanSchema>;
 export const AgentAttributionSchema = z.object({
   agent: AgentIdSchema,
   target: ModelTargetSchema,
-  promptVersion: z.literal('specialists-v1'),
+  promptVersion: z.enum(['specialists-v1', 'specialists-v2']),
 });
 export const OrchestrationSchema = z.object({
   reservedTokens: z.number().int().nonnegative(),
@@ -321,7 +327,7 @@ export const ContextManifestSchema = z.object({
   id: z.string().uuid(),
   snapshotId: z.string().uuid(),
   policyHash: z.string(),
-  promptVersion: z.literal('correctness-v1'),
+  promptVersion: z.enum(['correctness-v1', 'correctness-v2']),
   files: z.array(safePath),
   excludedFiles: z.array(safePath),
   redacted: z.literal(true),
@@ -405,7 +411,12 @@ export const SessionSchema = z.object({
       model: z.string(),
       provider: ProviderSchema,
       policyHash: z.string(),
-      promptVersion: z.enum(['correctness-v1', 'specialists-v1']),
+      promptVersion: z.enum([
+        'correctness-v1',
+        'specialists-v1',
+        'correctness-v2',
+        'specialists-v2',
+      ]),
       attributions: z.array(AgentAttributionSchema).min(1).max(6).optional(),
       verified: z.boolean().optional(),
     }),
@@ -424,10 +435,12 @@ export {
   excludedPath,
   FindingValidationError,
   matchesPath,
+  matchingChangedEvidenceLines,
   type OutputRejection,
   reviewRulePaths,
   validateFindings,
 } from './ranges';
+export { numberedReviewDiff } from './review-diff';
 
 export type SessionSummary = Pick<
   ReviewSession,

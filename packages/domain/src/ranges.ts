@@ -179,6 +179,24 @@ export class FindingValidationError extends Error {
   }
 }
 
+export const matchingChangedEvidenceLines = (
+  snapshot: ReviewSnapshot,
+  finding: FindingDraft,
+): number[] => {
+  const evidence = finding.evidence.trim();
+  if (!evidence) return [];
+  const change = snapshot.changes.find(
+    (entry) => (finding.side === 'old' ? entry.oldPath : entry.newPath) === finding.file,
+  );
+  if (!change || change.binary) return [];
+  const oid = finding.side === 'old' ? change.oldOid : change.newOid;
+  const lines = snapshot.sources.find((source) => source.oid === oid)?.text?.split('\n');
+  if (!lines) return [];
+  return [...(rangesFor(snapshot).get(`${finding.side}:${finding.file}`) ?? [])].filter((line) =>
+    lines[line - 1]?.trim().includes(evidence),
+  );
+};
+
 export const validateFindings = (
   snapshot: ReviewSnapshot,
   findings: FindingDraft[],
@@ -209,6 +227,21 @@ export const validateFindings = (
         'evidence-mismatch',
         'Model evidence is not an exact excerpt of its frozen source line.',
       );
+    if (finding.citationCorrection) {
+      const matches = matchingChangedEvidenceLines(snapshot, finding);
+      const reportedLine = finding.citationCorrection.reportedLine;
+      if (
+        reportedLine === finding.line ||
+        !ranges.get(`${finding.side}:${finding.file}`)?.has(reportedLine) ||
+        source.text.split('\n')[reportedLine - 1]?.trim().includes(finding.evidence.trim()) ||
+        matches.length !== 1 ||
+        matches[0] !== finding.line
+      )
+        throw new FindingValidationError(
+          'evidence-mismatch',
+          'Citation correction does not identify a unique exact changed source line.',
+        );
+    }
   }
   return findings;
 };
