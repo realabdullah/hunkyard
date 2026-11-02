@@ -127,7 +127,7 @@ export const InteractionSchema = z.object({
   version: z.literal(1),
   revision: z.number().int().nonnegative(),
   sessionId: z.string().uuid(),
-  walkthrough: WalkthroughSchema.default({}),
+  walkthrough: WalkthroughSchema.prefault({}),
   comparisons: z
     .array(
       z.object({

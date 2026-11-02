@@ -238,10 +238,10 @@ export const ReviewOptionsSchema = z
     tokenBudget: z.number().int().min(512).max(4000000).optional(),
     maxCostUsd: z.number().finite().nonnegative().optional(),
     agentModels: z
-      .record(AgentIdSchema, ModelConfigSchema.partial().omit({ privacy: true }).strict())
+      .partialRecord(AgentIdSchema, ModelConfigSchema.partial().omit({ privacy: true }).strict())
       .default({}),
     prices: z
-      .record(
+      .partialRecord(
         AgentIdSchema,
         z
           .object({
@@ -257,12 +257,12 @@ export type ReviewOptions = z.infer<typeof ReviewOptionsSchema>;
 export const UserConfigSchema = z
   .object({
     version: z.literal(1).default(1),
-    model: ModelConfigSchema.default({}),
+    model: ModelConfigSchema.prefault({}),
     review: ReviewOptionsSchema.optional(),
     rules: z.array(z.string().max(4000)).max(100).default([]),
-    cloudConsent: z.record(z.boolean()).default({}),
-    contextCloudConsent: z.record(z.boolean()).optional(),
-    cloudDestinations: z.record(z.array(z.string().url()).max(10)).optional(),
+    cloudConsent: z.record(z.string(), z.boolean()).default({}),
+    contextCloudConsent: z.record(z.string(), z.boolean()).optional(),
+    cloudDestinations: z.record(z.string(), z.array(z.string().url()).max(10)).optional(),
   })
   .strict();
 export const ProjectConfigSchema = z
@@ -381,7 +381,7 @@ export const DomainEventSchema = z.object({
     'run.cancelled',
   ]),
   createdAt: z.string().datetime(),
-  data: z.record(z.union([z.string(), z.number(), z.boolean()])),
+  data: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])),
 });
 export type DomainEvent = z.infer<typeof DomainEventSchema>;
 export const SessionSchema = z.object({
