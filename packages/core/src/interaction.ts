@@ -224,7 +224,11 @@ export const createInteractionService = (deps: ReviewServiceDependencies, writab
     if (!deps.patch) throw new Error('Patch adapter unavailable.');
     const session = await run(id, input.runId);
     const source = deps.patch.source(session, input.file);
-    const finding = session.findings.find((entry) => entry.file === input.file);
+    const finding = session.findings.find(
+      (entry) => entry.file === input.file && (!input.findingId || entry.id === input.findingId),
+    );
+    if (input.findingId && !finding)
+      throw new Error('Finding does not belong to this file and run.');
     const state = await message(id, {
       revision: input.revision,
       runId: input.runId,

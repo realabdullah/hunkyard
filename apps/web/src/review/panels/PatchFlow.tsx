@@ -30,6 +30,7 @@ export const PatchFlow = ({ file, findingId }: { file: string; findingId?: strin
   const original =
     session.snapshot.sources.find((entry) => entry.oid === change?.newOid)?.text ?? '';
   const [editing, setEditing] = useState(false);
+  const [drafting, setDrafting] = useState(false);
   const [replacement, setReplacement] = useState(original);
   const runId = runIdOf(session);
   const patches =
@@ -48,24 +49,41 @@ export const PatchFlow = ({ file, findingId }: { file: string; findingId?: strin
         <Button
           variant="primary"
           size="sm"
-          icon="sparkle"
-          disabled={busy}
+          {...(!drafting ? { icon: 'sparkle' as const } : {})}
+          aria-busy={drafting}
+          disabled={busy || drafting}
           onClick={() =>
             void act(async () => {
-              await api(`/sessions/${session.id}/patches/draft`, {
-                method: 'POST',
-                body: JSON.stringify({ revision: await revision(), runId, file }),
-              });
-              await refresh();
+              setDrafting(true);
+              try {
+                await api(`/sessions/${session.id}/patches/draft`, {
+                  method: 'POST',
+                  body: JSON.stringify({
+                    revision: await revision(),
+                    runId,
+                    file,
+                    ...(findingId ? { findingId } : {}),
+                  }),
+                });
+                await refresh();
+              } finally {
+                setDrafting(false);
+              }
             }, 'Draft ready — preview it below')
           }
         >
-          Draft a fix with AI
+          {drafting && <span className="loader" aria-hidden="true" />}
+          {drafting ? 'Drafting fix…' : 'Draft a fix with AI'}
         </Button>
         <Button size="sm" variant="ghost" icon="wrench" onClick={() => setEditing(!editing)}>
           {editing ? 'Close editor' : 'Write it myself'}
         </Button>
       </div>
+      {drafting && (
+        <p className="note" role="status">
+          The model is preparing a patch. You can review the exact changes here when it finishes.
+        </p>
+      )}
       <p className="muted small">
         <Icon name={target?.privacy === 'cloud-allowed' ? 'cloud' : 'lock'} size={12} /> AI drafts
         go to {target?.endpoint}. Every patch is previewed against the frozen snapshot and needs

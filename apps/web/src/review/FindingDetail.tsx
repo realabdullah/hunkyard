@@ -114,6 +114,13 @@ export const FindingDetail = ({ finding, compact }: { finding: Finding; compact?
                 Evidence quoted by the reviewer:{' '}
                 <code className="inline-code">{finding.evidence}</code>
               </p>
+              {finding.citationCorrection && (
+                <p className="muted small">
+                  The reviewer reported line {finding.citationCorrection.reportedLine}. Its exact
+                  quote uniquely matches changed line {finding.line}; Hunkyard corrected the
+                  coordinate without changing the quote.
+                </p>
+              )}
             </section>
             <section className="fd-section fd-fix">
               <h3>

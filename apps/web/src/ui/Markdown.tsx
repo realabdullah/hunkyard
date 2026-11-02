@@ -141,12 +141,17 @@ const inline = (text: string, key = ''): ReactNode[] => {
 
 export const copyText = (text: string) => navigator.clipboard?.writeText(text);
 
-const CodeBlock = ({ lang, text }: { lang: string; text: string }) => {
+export const CodeBlock = ({ lang, text }: { lang: string; text: string }) => {
   const [copied, setCopied] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const lineCount = text.split('\n').length;
+  const long = lineCount > 12;
   return (
-    <figure className="md-code">
+    <figure className={`md-code ${long && !expanded ? 'is-collapsed' : ''}`}>
       <figcaption>
-        <span>{lang || 'code'}</span>
+        <span>
+          {lang || 'Code'} · {lineCount} lines
+        </span>
         <button
           type="button"
           className={copied ? 'is-done' : ''}
@@ -161,9 +166,19 @@ const CodeBlock = ({ lang, text }: { lang: string; text: string }) => {
           {copied ? 'Copied' : 'Copy'}
         </button>
       </figcaption>
-      <pre>
-        <code>{text}</code>
+      <pre tabIndex={0} aria-label={`${lang || 'Code'} snippet`}>
+        <code>{long && !expanded ? text.split('\n').slice(0, 12).join('\n') : text}</code>
       </pre>
+      {long && (
+        <button
+          type="button"
+          className="code-expand"
+          aria-expanded={expanded}
+          onClick={() => setExpanded(!expanded)}
+        >
+          {expanded ? 'Collapse code' : `Show all ${lineCount} lines`}
+        </button>
+      )}
     </figure>
   );
 };

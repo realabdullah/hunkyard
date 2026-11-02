@@ -437,7 +437,7 @@ test('rule consent changes only future frozen inputs and targeted recapture neve
 });
 
 test('model drafting persists provenance and proposes without approval or source writes', async () => {
-  const f = await setup();
+  const f = await setup(true);
   try {
     const before = await readFile(join(f.root, 'example.ts'), 'utf8');
     const state = await f.service.interaction.draftPatch(f.session.id, {
@@ -445,10 +445,20 @@ test('model drafting persists provenance and proposes without approval or source
       runId: f.session.runId,
       file: 'example.ts',
       model: 'chosen-model',
+      findingId: f.session.findings[1]!.id,
     });
     expect(state.messages.at(-1)?.actor).toBe('assistant');
     expect(state.messages.at(-1)?.snapshotId).toBe(f.session.snapshot.id);
     expect(state.patches[0]?.status).toBe('proposed');
+    expect(state.patches[0]?.findingId).toBe(f.session.findings[1]?.id);
+    await expect(
+      f.service.interaction.draftPatch(f.session.id, {
+        revision: state.revision,
+        runId: f.session.runId,
+        file: 'example.ts',
+        findingId: crypto.randomUUID(),
+      }),
+    ).rejects.toThrow('Finding does not belong');
     expect(state.patches[0]?.approvalToken).toBeUndefined();
     expect(await readFile(join(f.root, 'example.ts'), 'utf8')).toBe(before);
   } finally {

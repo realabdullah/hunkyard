@@ -5,7 +5,12 @@ export type GitRunner = (cwd: string, ...args: string[]) => Promise<string>;
 export const runBytes = (
   cwd: string,
   args: string[],
-  options: { index?: string; input?: Buffer | Readable; maxBuffer?: number } = {},
+  options: {
+    index?: string;
+    input?: Buffer | Readable;
+    maxBuffer?: number;
+    expectedExitCodes?: number[];
+  } = {},
 ): Promise<Buffer> =>
   new Promise((resolve, reject) => {
     const child = execFile(
@@ -25,7 +30,14 @@ export const runBytes = (
           ...(options.index ? { GIT_INDEX_FILE: options.index } : {}),
         },
       },
-      (error, stdout) => (error ? reject(error) : resolve(stdout)),
+      (error, stdout) => {
+        if (
+          error &&
+          !(typeof error.code === 'number' && options.expectedExitCodes?.includes(error.code))
+        )
+          reject(error);
+        else resolve(stdout);
+      },
     );
     child.stdin?.on('error', () => {});
     if (options.input instanceof Readable) {

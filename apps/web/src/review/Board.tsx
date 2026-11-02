@@ -29,6 +29,7 @@ import { decide, useReview } from './context';
 import {
   boundsOf,
   type CardBox,
+  findingActivity,
   layoutBoard,
   mapInset,
   type Stats,
@@ -47,7 +48,10 @@ export const Board = () => {
   const [offsets, setOffsets] = useStoredState<Offsets>(`hunkyard.board.${session.id}`, {});
   const [hover, setHover] = useState<string | null>(null);
   const stats = useMemo(() => diffStats(session.snapshot), [session.snapshot]);
-  const layout = useMemo(() => layoutBoard(session, stats), [session, stats]);
+  const layout = useMemo(
+    () => layoutBoard(session, stats, interaction),
+    [session, stats, interaction],
+  );
   const cards = useMemo(
     () =>
       layout.cards.map((card) => {
@@ -83,7 +87,10 @@ export const Board = () => {
   const cleared = useJustCleared(interaction ? settled : null, session.findings.length);
 
   const drag = (card: CardBox, event: ReactPointerEvent) => {
-    if ((event.target as HTMLElement).closest('.card-actions, .menu, .tile')) return;
+    if (
+      (event.target as HTMLElement).closest('.card-actions, .menu, .tile, .map-head, .file-browser')
+    )
+      return;
     if (event.button !== 0) return;
     const start = { x: event.clientX, y: event.clientY };
     const base = offsets[card.id] ?? { dx: 0, dy: 0 };
@@ -223,6 +230,18 @@ export const Board = () => {
                   />
                 );
               })}
+          {cards
+            .filter((card) => card.kind === 'outcome')
+            .map((card) => {
+              const from = byId.get(`finding:${card.ref}`);
+              return from ? (
+                <path
+                  key={`outcome-edge:${card.id}`}
+                  d={edge(from, card)}
+                  className="edge edge-read"
+                />
+              ) : null;
+            })}
           {map &&
             [...ports].map(([path, y]) => (
               <circle
@@ -291,6 +310,10 @@ const ChangeMap = ({
   setHover: (id: string | null) => void;
 }) => {
   const { session, select, status, selection } = useReview();
+  const [view, setView] = useState<'map' | 'list'>(
+    session.snapshot.files.length > 20 ? 'list' : 'map',
+  );
+  const [query, setQuery] = useState('');
   const totals = [...stats.values()].reduce(
     (sum, stat) => ({ added: sum.added + stat.added, removed: sum.removed + stat.removed }),
     { added: 0, removed: 0 },
@@ -301,67 +324,118 @@ const ChangeMap = ({
         <span className="card-kicker">
           <Icon name="layers" size={12} /> {session.snapshot.files.length} files
         </span>
+        <div className="map-view" role="group" aria-label="Changed files view">
+          <button type="button" aria-pressed={view === 'map'} onClick={() => setView('map')}>
+            Map
+          </button>
+          <button type="button" aria-pressed={view === 'list'} onClick={() => setView('list')}>
+            List
+          </button>
+        </div>
         <span className="map-churn">
           <span className="add">+{totals.added}</span>
           <span className="del">−{totals.removed}</span>
         </span>
       </header>
-      <div
-        className="map-field"
-        style={{
-          top: mapInset.top,
-          left: mapInset.side,
-          right: mapInset.side,
-          bottom: mapInset.bottom,
-        }}
-      >
-        {tiles.map((tile) => {
-          const path = tile.item;
-          const change = session.snapshot.changes.find(
-            (entry) => entry.newPath === path || entry.oldPath === path,
-          );
-          const stat = stats.get(path) ?? { added: 0, removed: 0 };
-          const fileFindings = session.findings.filter((entry) => entry.file === path);
-          const open = fileFindings.filter((entry) => !statusMeta[status(entry)].settled);
-          const worst = worstSeverity(open);
-          const total = Math.max(1, stat.added + stat.removed);
-          const roomy = tile.w > 70 && tile.h > 34;
-          const selected = selection?.kind === 'file' && selection.path === path;
-          return (
-            <button
-              key={path}
-              type="button"
-              className={`tile ${worst ? `tint-${severityMeta[worst].tint} has-findings` : ''} ${fileFindings.length && !open.length ? 'is-cleared' : ''} ${hotFile === path ? 'is-hot' : ''} ${selected ? 'is-selected' : ''}`}
-              style={{
-                left: tile.x + gutter,
-                top: tile.y + gutter,
-                width: tile.w - gutter * 2,
-                height: tile.h - gutter * 2,
-              }}
-              title={`${path} · +${stat.added} −${stat.removed}${fileFindings.length ? ` · ${fileFindings.length} finding${fileFindings.length === 1 ? '' : 's'}` : ''}`}
-              aria-label={`${path}, ${stat.added} added, ${stat.removed} removed, ${fileFindings.length} findings`}
-              onClick={() => select({ kind: 'file', path })}
-              onPointerEnter={() => setHover(`file:${path}`)}
-              onPointerLeave={() => setHover(null)}
-            >
-              {roomy && (
-                <span className="tile-text">
-                  <strong>{fileName(path)}</strong>
-                  {tile.h > 54 && <small>{dirName(path) || './'}</small>}
+      {view === 'list' ? (
+        <div className="file-browser no-canvas-scroll">
+          <input
+            type="search"
+            aria-label="Filter changed files"
+            placeholder="Filter by file or folder…"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+          <div className="file-browser-list">
+            {session.snapshot.files
+              .filter((path) => path.toLowerCase().includes(query.toLowerCase()))
+              .map((path) => {
+                const stat = stats.get(path);
+                const count = session.findings.filter((entry) => entry.file === path).length;
+                return (
+                  <button
+                    type="button"
+                    key={path}
+                    aria-pressed={selection?.kind === 'file' && selection.path === path}
+                    onClick={() => select({ kind: 'file', path })}
+                  >
+                    <span>
+                      <strong>{fileName(path)}</strong>
+                      <small>{dirName(path) || './'}</small>
+                    </span>
+                    <span className="file-browser-stats">
+                      <span className="add">+{stat?.added ?? 0}</span>
+                      <span className="del">−{stat?.removed ?? 0}</span>
+                      {count > 0 && <small>{count} findings</small>}
+                    </span>
+                  </button>
+                );
+              })}
+            {!session.snapshot.files.some((path) =>
+              path.toLowerCase().includes(query.toLowerCase()),
+            ) && <p className="muted small">No matching files.</p>}
+          </div>
+        </div>
+      ) : (
+        <div
+          className="map-field"
+          style={{
+            top: mapInset.top,
+            left: mapInset.side,
+            right: mapInset.side,
+            bottom: mapInset.bottom,
+          }}
+        >
+          {tiles.map((tile) => {
+            const path = tile.item;
+            const change = session.snapshot.changes.find(
+              (entry) => entry.newPath === path || entry.oldPath === path,
+            );
+            const stat = stats.get(path) ?? { added: 0, removed: 0 };
+            const fileFindings = session.findings.filter((entry) => entry.file === path);
+            const open = fileFindings.filter((entry) => !statusMeta[status(entry)].settled);
+            const worst = worstSeverity(open);
+            const total = Math.max(1, stat.added + stat.removed);
+            const roomy = tile.w > 70 && tile.h > 34;
+            const selected = selection?.kind === 'file' && selection.path === path;
+            return (
+              <button
+                key={path}
+                type="button"
+                className={`tile ${worst ? `tint-${severityMeta[worst].tint} has-findings` : ''} ${fileFindings.length && !open.length ? 'is-cleared' : ''} ${hotFile === path ? 'is-hot' : ''} ${selected ? 'is-selected' : ''}`}
+                style={{
+                  left: tile.x + gutter,
+                  top: tile.y + gutter,
+                  width: tile.w - gutter * 2,
+                  height: tile.h - gutter * 2,
+                }}
+                title={`${path} · +${stat.added} −${stat.removed}${fileFindings.length ? ` · ${fileFindings.length} finding${fileFindings.length === 1 ? '' : 's'}` : ''}`}
+                aria-label={`${path}, ${stat.added} added, ${stat.removed} removed, ${fileFindings.length} findings`}
+                onClick={() => select({ kind: 'file', path })}
+                onPointerEnter={() => setHover(`file:${path}`)}
+                onPointerLeave={() => setHover(null)}
+              >
+                {roomy && (
+                  <span className="tile-text">
+                    <strong>{fileName(path)}</strong>
+                    {tile.h > 54 && <small>{dirName(path) || './'}</small>}
+                  </span>
+                )}
+                {fileFindings.length > 0 && (
+                  <span className="tile-count">{fileFindings.length}</span>
+                )}
+                {change && change.status !== 'M' && tile.w > 40 && (
+                  <span className={`tile-status st-${change.status}`}>{change.status}</span>
+                )}
+                <span className="tile-churn" aria-hidden="true">
+                  <i className="add" style={{ width: `${(stat.added / total) * 100}%` }} />
+                  <i className="del" style={{ width: `${(stat.removed / total) * 100}%` }} />
                 </span>
-              )}
-              {fileFindings.length > 0 && <span className="tile-count">{fileFindings.length}</span>}
-              {change && change.status !== 'M' && tile.w > 40 && (
-                <span className={`tile-status st-${change.status}`}>{change.status}</span>
-              )}
-              <span className="tile-churn" aria-hidden="true">
-                <i className="add" style={{ width: `${(stat.added / total) * 100}%` }} />
-                <i className="del" style={{ width: `${(stat.removed / total) * 100}%` }} />
-              </span>
-            </button>
-          );
-        })}
-      </div>
+              </button>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 };
@@ -371,6 +445,46 @@ const CardBody = ({ card, finding }: { card: CardBox; finding: Finding | undefin
   const { act, busy } = useWorkspace();
   const snapshot = session.snapshot;
   switch (card.kind) {
+    case 'outcome': {
+      if (!finding) return null;
+      const activity = findingActivity(session, interaction, finding.id);
+      if (!activity) return null;
+      const patch = activity.patches.at(-1);
+      const current = status(finding);
+      return (
+        <button
+          type="button"
+          className="card-hit outcome-summary"
+          onClick={() => select({ kind: 'finding', id: finding.id })}
+        >
+          <span className="card-meta">
+            <Pill tint={statusMeta[current].tint}>{statusMeta[current].label}</Pill>
+            <small>
+              {activity.messageCount} {activity.messageCount === 1 ? 'message' : 'messages'}
+            </small>
+          </span>
+          <strong>
+            {patch
+              ? `Patch ${patch.status}`
+              : (activity.transition?.reason?.replaceAll('-', ' ') ??
+                (activity.transition ? 'Decision recorded' : 'Discussion recorded'))}
+          </strong>
+          <span className="clamp-2">
+            {activity.transition?.note ||
+              activity.note?.text ||
+              (patch?.status === 'applied'
+                ? 'Applied with approval. Re-review to verify the fix.'
+                : patch
+                  ? 'Exact changes available for review.'
+                  : 'Open the finding to read the discussion.')}
+          </span>
+          <small>
+            {activity.patches.length > 0 ? `${activity.patches.length} patch proposals · ` : ''}View
+            finding →
+          </small>
+        </button>
+      );
+    }
     case 'snapshot':
       return (
         <button type="button" className="card-hit" onClick={() => select({ kind: 'evidence' })}>

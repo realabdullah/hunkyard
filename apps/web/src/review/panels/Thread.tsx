@@ -4,7 +4,7 @@ import { api, eventStream, sseFrames } from '../../api';
 import { runIdOf } from '../../lib/meta';
 import { useWorkspace } from '../../lib/workspace';
 import { Icon, type IconName } from '../../ui/Icon';
-import { copyText, Markdown } from '../../ui/Markdown';
+import { CodeBlock, copyText, Markdown } from '../../ui/Markdown';
 import { Kbd } from '../../ui/primitives';
 import { useReview } from '../context';
 
@@ -324,7 +324,18 @@ export const Thread = ({ findingId }: { findingId?: string }) => {
           )}
           <time dateTime={entry.createdAt}>{clock(entry.createdAt)}</time>
         </div>
-        {entry.actor === 'assistant' ? (
+        {entry.actor === 'assistant' &&
+        messages.some(
+          (message) =>
+            message.id === entry.parentId && message.text.startsWith('Draft a suggested fix for '),
+        ) ? (
+          <CodeBlock lang="Suggested replacement" text={entry.text} />
+        ) : entry.actor === 'user' && entry.text.startsWith('Draft a suggested fix for ') ? (
+          <details className="message-disclosure">
+            <summary>AI patch request · frozen source included</summary>
+            <pre>{entry.text}</pre>
+          </details>
+        ) : entry.actor === 'assistant' ? (
           <Answer text={entry.text} reveal={!initial.current?.has(entry.id)} onTick={follow} />
         ) : (
           <p className="msg-text">{entry.text}</p>
@@ -513,13 +524,19 @@ export const Thread = ({ findingId }: { findingId?: string }) => {
           {kind === 'question' ? (
             <label className="composer-model" title={target?.endpoint}>
               <Icon name={local ? 'lock' : 'cloud'} size={12} />
-              <span>{target?.endpoint ?? 'configured model'}</span>
+              <span className="composer-model-label">Answer model · editable</span>
               <input
                 value={model}
                 aria-label="Answer model"
+                maxLength={200}
+                required
+                disabled={Boolean(sending)}
                 onChange={(event) => setModel(event.target.value)}
-                style={{ width: `${Math.max(8, model.length + 1)}ch` }}
               />
+              <small>
+                <Icon name={local ? 'lock' : 'cloud'} size={12} />{' '}
+                {target?.endpoint ?? 'Configured destination'}
+              </small>
             </label>
           ) : (
             <small className="composer-local">
@@ -540,7 +557,9 @@ export const Thread = ({ findingId }: { findingId?: string }) => {
             <button
               type="submit"
               className={`composer-send ${sending ? 'is-busy' : ''}`}
-              disabled={busy || Boolean(sending) || !text.trim()}
+              disabled={
+                busy || Boolean(sending) || !text.trim() || (kind === 'question' && !model.trim())
+              }
               aria-label={sending ? 'Saving' : undefined}
             >
               {sending ? (

@@ -5,6 +5,8 @@ import { snapshotTrees } from './snapshot';
 
 export type { GitRunner } from './commands';
 export { getRepoRoot, runBytes, treeEntries } from './commands';
+export { ensureLocalExcludes } from './local-excludes';
+export { patchPreview } from './patch-preview';
 
 export const createStagedCapture =
   (run: GitRunner) =>

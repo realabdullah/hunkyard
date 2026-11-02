@@ -36,6 +36,7 @@ import {
   captureSnapshot,
   captureStaged,
   createPatchAdapter,
+  ensureLocalExcludes,
   getRepoRoot,
   githubRepository,
 } from '@hunkyard/git';
@@ -66,6 +67,7 @@ export const createRuntime = async (cwd: string, options: RuntimeOptions = {}) =
         throw new Error(`Plugin requires ${permission}.`);
   }
   const root = await getRepoRoot(cwd);
+  if (options.writer !== false) await ensureLocalExcludes(root);
   const store = createSqliteSessionStore(root);
   await store.assertHistoryMigrated();
   const writer = options.writer !== false;

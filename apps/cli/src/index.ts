@@ -20,7 +20,7 @@ import {
   RetentionRequestSchema,
   RevisionRequestSchema,
 } from '@hunkyard/domain';
-import { getRepoRoot } from '@hunkyard/git';
+import { ensureLocalExcludes, getRepoRoot } from '@hunkyard/git';
 import { createRuntime, startServer } from '@hunkyard/server/runtime';
 import { backupHistory, migrateFileHistory, restoreHistory } from '@hunkyard/storage';
 
@@ -196,6 +196,7 @@ const main = async () => {
   }
   if (await handlePowerUserFileCommand(command, value('--file'))) return;
   const root = await getRepoRoot(value('--repo') || process.env.HUNKYARD_REPO || process.cwd());
+  await ensureLocalExcludes(root);
   const advanced = await powerUserRuntimeOptions(args, command);
   if (['backup', 'restore', 'policy-lint'].includes(command)) {
     const file = value('--file');

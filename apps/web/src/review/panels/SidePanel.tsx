@@ -87,6 +87,19 @@ const FilePanel = ({ path, anchor }: { path: string; anchor: string | null }) =>
   const findings = sortFindings(session.findings.filter((entry) => entry.file === path));
   return (
     <div className="file-panel">
+      <label className="file-switcher">
+        Changed file · {session.snapshot.files.indexOf(path) + 1} of {session.snapshot.files.length}
+        <select
+          value={path}
+          onChange={(event) => select({ kind: 'file', path: event.target.value })}
+        >
+          {session.snapshot.files.map((file) => (
+            <option key={file} value={file}>
+              {file}
+            </option>
+          ))}
+        </select>
+      </label>
       <div className="fp-head">
         <span className={`file-status st-${change?.status ?? 'M'}`}>{change?.status ?? 'M'}</span>
         <div className="fp-name">

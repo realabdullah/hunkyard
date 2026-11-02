@@ -98,6 +98,12 @@ export const EvidencePanel = () => {
   const { snapshot, context, policy, plan, orchestration } = session;
   const included = context?.files.length ?? 0;
   const omissions = [...(snapshot.omissions ?? []), ...(context?.omissions ?? [])];
+  const omissionGroups = new Map<string, string[]>();
+  for (const entry of omissions) {
+    const paths = omissionGroups.get(entry.reason) ?? [];
+    paths.push(entry.path);
+    omissionGroups.set(entry.reason, paths);
+  }
   const diagnostics = [...(snapshot.diagnostics ?? []), ...(policy.diagnostics ?? [])];
   const reserved = orchestration?.reservedTokens ?? 0;
   const budget = plan?.maxTokens ?? 0;
@@ -192,14 +198,29 @@ export const EvidencePanel = () => {
             </div>
           </div>
           {omissions.length > 0 ? (
-            <ul className="omissions">
-              {omissions.map((entry, index) => (
-                <li key={`${index}:${entry.path}`}>
-                  <code>{entry.path}</code>
-                  <span>{entry.reason}</span>
-                </li>
+            <div className="context-limits">
+              <p className="muted small">
+                Coverage counts changed-file diffs. These limits also include related-code search
+                and shortened excerpts.
+              </p>
+              {[...omissionGroups].map(([reason, paths]) => (
+                <details key={reason} className="omission-group" open={paths.length <= 3}>
+                  <summary>
+                    <span>{reason}</span>
+                    <small>
+                      {paths.length} {paths.length === 1 ? 'file' : 'files'}
+                    </small>
+                  </summary>
+                  <ul className="omissions">
+                    {paths.map((path, index) => (
+                      <li key={`${index}:${path}`}>
+                        <code>{path}</code>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
               ))}
-            </ul>
+            </div>
           ) : (
             <p className="evidence-ok">
               <Icon name="check" size={12} /> Nothing omitted.

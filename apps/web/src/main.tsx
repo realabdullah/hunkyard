@@ -24,6 +24,7 @@ import './styles/panel.css';
 import './styles/triage.css';
 import './styles/walkthrough.css';
 import './styles/settings.css';
+import './styles/review-responsive.css';
 
 const Shell = () => {
   const { view, go, sessions, disconnect } = useWorkspace();

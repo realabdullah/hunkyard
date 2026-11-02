@@ -67,6 +67,7 @@ export const RuleDecisionSchema = z
 
 export const PatchDraftRequestSchema = z
   .object({
+    findingId: z.string().uuid().optional(),
     revision: z.number().int().nonnegative(),
     runId: z.string().uuid(),
     file: path,

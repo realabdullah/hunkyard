@@ -4,6 +4,7 @@ import { link, lstat, mkdir, open, readFile, realpath, rename, unlink } from 'no
 import { dirname, join, resolve, sep } from 'node:path';
 import { type PatchProposal, type ReviewSession } from '@hunkyard/domain';
 import { git } from './commands';
+import { patchPreview } from './patch-preview';
 
 const digest = (bytes: Uint8Array | string) => createHash('sha256').update(bytes).digest('hex');
 const safeFile = async (root: string, file: string) => {
@@ -55,18 +56,9 @@ export const createPatchAdapter = (root: string) => ({
     if (replacement.includes('\0') || Buffer.byteLength(replacement) > 50000)
       throw new Error('Replacement must be UTF-8 text under 50 KB without NUL bytes.');
     if (replacement === before.toString()) throw new Error('Patch makes no change.');
-    // An exact full-file hunk deliberately avoids fuzzy application or hidden context.
-    const oldLines = before.toString().split('\n');
-    const newLines = replacement.split('\n');
-    const lines = (values: string[], prefix: string) =>
-      values
-        .map((line, index) =>
-          index === values.length - 1 && line === '' ? '' : `${prefix}${line}\n`,
-        )
-        .join('') + (values[values.length - 1] === '' ? '' : '\\ No newline at end of file\n');
     return {
       baseHash: digest(before),
-      preview: `--- a/${file}\n+++ b/${file}\n@@ -1,${oldLines.length - (oldLines[oldLines.length - 1] === '' ? 1 : 0)} +1,${newLines.length - (newLines[newLines.length - 1] === '' ? 1 : 0)} @@\n${lines(oldLines, '-')}${lines(newLines, '+')}`,
+      preview: await patchPreview(root, file, before.toString(), replacement),
     };
   },
   describe: (session: ReviewSession, proposal: PatchProposal, isolated: boolean) =>
