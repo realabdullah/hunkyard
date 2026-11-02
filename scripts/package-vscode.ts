@@ -29,9 +29,9 @@ await writeFile(
 );
 await writeFile(
   `${root}/extension.vsixmanifest`,
-  `<?xml version="1.0"?><PackageManifest Version="2.0.0" xmlns="http://schemas.microsoft.com/developer/vsx-schema/2011"><Metadata><Identity Language="en-US" Id="hunkyard-vscode" Version="0.1.1" Publisher="hunkyard"/><DisplayName>Hunkyard</DisplayName><Description xml:space="preserve">Local-first explicit Git reviews</Description><Tags>review</Tags><Categories>Other</Categories><GalleryFlags>Public</GalleryFlags><Properties><Property Id="Microsoft.VisualStudio.Code.Engine" Value="^1.95.0"/><Property Id="Microsoft.VisualStudio.Code.ExtensionKind" Value="workspace"/></Properties></Metadata><Installation><InstallationTarget Id="Microsoft.VisualStudio.Code"/></Installation><Dependencies/><Assets><Asset Type="Microsoft.VisualStudio.Code.Manifest" Path="extension/package.json" Addressable="true"/></Assets></PackageManifest>`,
+  `<?xml version="1.0"?><PackageManifest Version="2.0.0" xmlns="http://schemas.microsoft.com/developer/vsx-schema/2011"><Metadata><Identity Language="en-US" Id="hunkyard-vscode" Version="0.2.0" Publisher="hunkyard"/><DisplayName>Hunkyard</DisplayName><Description xml:space="preserve">Local-first explicit Git reviews</Description><Tags>review</Tags><Categories>Other</Categories><GalleryFlags>Public</GalleryFlags><Properties><Property Id="Microsoft.VisualStudio.Code.Engine" Value="^1.95.0"/><Property Id="Microsoft.VisualStudio.Code.ExtensionKind" Value="workspace"/></Properties></Metadata><Installation><InstallationTarget Id="Microsoft.VisualStudio.Code"/></Installation><Dependencies/><Assets><Asset Type="Microsoft.VisualStudio.Code.Manifest" Path="extension/package.json" Addressable="true"/></Assets></PackageManifest>`,
 );
-const archive = resolve('dist/hunkyard-vscode-0.1.1.zip');
+const archive = resolve('dist/hunkyard-vscode-0.2.0.zip');
 await rm(archive, { force: true });
 if (process.platform === 'win32') {
   execFileSync(
@@ -50,7 +50,7 @@ if (process.platform === 'win32') {
     ['-q', '-r', archive, 'extension', '[Content_Types].xml', 'extension.vsixmanifest'],
     { cwd: root },
   );
-const destination = resolve('dist/hunkyard-vscode-0.1.1.vsix');
+const destination = resolve('dist/hunkyard-vscode-0.2.0.vsix');
 await rm(destination, { force: true });
 await rename(archive, destination);
 console.log(

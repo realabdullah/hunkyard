@@ -4,16 +4,30 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
-### Added
+## [0.2.0] - 2026-11-02
 
-- Walkthrough mode: read a change yourself in dependency order, mark files read, leave line notes, then approve or request changes with a ready-to-paste message for your coding agent.
-- Walkthrough-only sessions: `hunkyard review <scope> --walkthrough` or **Walk through it myself** on Home freezes the snapshot and opens it in Walkthrough mode without running reviewers, so no model is needed and nothing leaves your machine. Rerun one later to add an AI review.
+### Security
 
-## [0.1.1] - 2026-10-17
+- Updated zod to 4.x, `@hono/node-server` to 2.x and vite to 6.4.5 to clear the advisories reported by `pnpm audit`.
+
+### Fixed
+
+- Evidence inspector: long omission paths and expanded provenance lists wrap within shrinkable grid tracks; repeated limits group into expandable file lists, with changed-diff coverage distinguished from related-code limits. Long finding titles also fit the file inspector at intermediate widths. Removed clipping and negative horizontal gutters that masked overflow.
+- Review workspace: visible AI patch drafting progress; responsive finding/file inspectors; searchable changed-file list and in-panel file navigation; explicit discussion model field; collapsible code with full-content copy; connected finding decision/fix summaries.
+- Patch previews now show precise contextual Git hunks instead of a whole-file removal/addition. Finding-specific drafting targets the selected finding, including when a file has several findings.
+- Generated history, diagnostics and patch backups receive repository-local Git exclusions automatically at CLI/writer startup. Existing tracked files and shared configuration are preserved.
+- Review citation failures: changed lines carry explicit coordinates, repair receives targeted diagnostics, and an exact quote uniquely matching another changed line in the same file/side can correct a mistaken coordinate. The original line is retained and the correction is disclosed in finding details. Ambiguous, invented, context-only and cross-side evidence remains rejected. Prompt provenance v2 / SQLite schema 11 preserve earlier history; older backups require their matching release.
+- Opt-in local rejection diagnostics: launch with `HUNKYARD_REVIEW_DIAGNOSTICS=1 hunkyard` to capture bounded redacted responses and expected-source feedback under ignored `.hunkyard/diagnostics/`. No extra model requests; diagnostic files require manual cleanup and may contain source or secrets missed by redaction.
 
 ### Changed
 
 - Releases are now published from GitHub Actions with npm trusted publishing and provenance.
+
+### Added
+
+- `hunkyard` takes the next free port from 4317 when none is given. Start it outside a repository (or with `--hub`) and paste a PR link or folder in the browser. Hunkyard finds the local clone of a PR's repository from the repositories you've opened, asks for the folder the first time, and opens that repository's workspace with the PR prefilled. Nothing is cloned or fetched, and GitHub consent and local-only mode apply as before.
+- Walkthrough mode: read a change yourself in dependency order, mark files read, leave line notes, then approve or request changes with a ready-to-paste message for your coding agent.
+- Walkthrough-only sessions: `hunkyard review <scope> --walkthrough` or **Walk through it myself** on Home freezes the snapshot and opens it in Walkthrough mode without running reviewers, so no model is needed and nothing leaves your machine. Rerun one later to add an AI review.
 
 ## [0.1.0] - 2026-10-17
 
@@ -37,6 +51,6 @@ First public release, published to npm as `@hunkyard/cli`.
 - `hunkyard doctor`, `config`, `review`, `sessions` and other commands for working from the terminal.
 - VS Code extension that runs reviews and opens findings next to your code.
 
-[Unreleased]: https://github.com/realabdullah/hunkyard/compare/v0.1.1...HEAD
-[0.1.1]: https://github.com/realabdullah/hunkyard/compare/v0.1.0...v0.1.1
+[Unreleased]: https://github.com/realabdullah/hunkyard/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/realabdullah/hunkyard/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/realabdullah/hunkyard/releases/tag/v0.1.0

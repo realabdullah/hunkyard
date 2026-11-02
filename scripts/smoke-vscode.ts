@@ -16,7 +16,7 @@ try {
   const code = process.env.HUNKYARD_VSCODE_EXECUTABLE ?? 'code';
   const installed = await execute(
     code,
-    [...flags, '--install-extension', resolve('dist/hunkyard-vscode-0.1.1.vsix')],
+    [...flags, '--install-extension', resolve('dist/hunkyard-vscode-0.2.0.vsix')],
     { timeout: 60000 },
   );
   if (!installed.stdout.includes('successfully installed'))
@@ -24,7 +24,7 @@ try {
   const listed = await execute(code, [...flags, '--list-extensions', '--show-versions'], {
     timeout: 60000,
   });
-  if (!listed.stdout.includes('hunkyard.hunkyard-vscode@0.1.1'))
+  if (!listed.stdout.includes('hunkyard.hunkyard-vscode@0.2.0'))
     throw new Error('Installed extension is missing from the isolated profile.');
   await execute(code, [...flags, '--uninstall-extension', 'hunkyard.hunkyard-vscode'], {
     timeout: 60000,
