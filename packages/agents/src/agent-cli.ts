@@ -14,6 +14,9 @@ import {
 type Message = { role: string; content: string };
 type RunDirectory = { root: string; cwd: string; home: string; temp: string };
 type CliReply = { text: string; inputTokens?: number; outputTokens?: number };
+type Run = (args: string[]) => Promise<{ code: number | null; stdout: string; stderr: string }>;
+type Login = { ready: boolean; detail: string; origin?: string };
+export type AgentCliStatus = { executable: string; version: string; login: Login };
 type Adapter = {
   label: string;
   binary: string;
@@ -22,7 +25,10 @@ type Adapter = {
   input: (system: string, conversation: string) => string;
   env: (run: RunDirectory, token: string | undefined) => Record<string, string>;
   parse: (stdout: string) => CliReply;
+  login: (token: string | undefined, run: Run) => Promise<Login>;
 };
+const missingToken =
+  'Claude Code needs a token: run `claude setup-token`, then store it with `hunkyard config --provider claude-code --store-key`.';
 
 const outputLimit = 2 * 1024 * 1024;
 const errorLimit = 16 * 1024;
@@ -114,19 +120,17 @@ const adapters: Partial<Record<Provider, Adapter>> = {
     ],
     input: (_system, conversation) => conversation,
     // A throwaway home and config folder keep every file Claude Code writes inside the run folder.
-    env: (run, token) => {
-      if (!token)
-        throw new Error(
-          'Claude Code needs a token: run `claude setup-token`, then store it with `hunkyard config --provider claude-code --store-key`.',
-        );
-      return {
-        HOME: run.home,
-        CLAUDE_CONFIG_DIR: join(run.home, '.claude'),
-        CLAUDE_CODE_OAUTH_TOKEN: token,
-        CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
-      };
-    },
+    env: (run, token) => ({
+      HOME: run.home,
+      CLAUDE_CONFIG_DIR: join(run.home, '.claude'),
+      CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
+      ...(token ? { CLAUDE_CODE_OAUTH_TOKEN: token } : {}),
+    }),
     parse: parseClaude,
+    login: async (token) =>
+      token
+        ? { ready: true, detail: 'Token available.', origin: 'https://api.anthropic.com' }
+        : { ready: false, detail: missingToken },
   },
   codex: {
     label: 'Codex',
@@ -157,6 +161,16 @@ const adapters: Partial<Record<Provider, Adapter>> = {
       };
     },
     parse: parseCodex,
+    login: async (_token, run) => {
+      const { code, stdout, stderr } = await run(['login', 'status']);
+      const status = `${stdout}${stderr}`.trim().split('\n')[0] ?? '';
+      if (code !== 0) return { ready: false, detail: 'Not logged in: run `codex login`.' };
+      if (/chatgpt/i.test(status))
+        return { ready: true, detail: status, origin: 'https://chatgpt.com' };
+      if (/api key/i.test(status))
+        return { ready: true, detail: status, origin: 'https://api.openai.com' };
+      return { ready: true, detail: status };
+    },
   },
 };
 
@@ -266,6 +280,27 @@ const conversationText = (messages: Message[]) =>
     ? (messages[0]?.content ?? '')
     : messages.map((message) => `## ${message.role}\n${message.content}`).join('\n\n');
 
+/** Claude Code's token comes from Hunkyard's environment or the stored provider secret. */
+export const agentCliToken = async (
+  target: ModelTarget,
+  resolveSecret?: (target: ModelTarget) => Promise<string | undefined>,
+) =>
+  target.provider === 'claude-code'
+    ? (process.env.CLAUDE_CODE_OAUTH_TOKEN ?? (await resolveSecret?.(target)))
+    : undefined;
+
+const childEnv = (adapter: Adapter, run: RunDirectory, token: string | undefined) => ({
+  ...Object.fromEntries(
+    passthroughEnv.flatMap((key) => {
+      const value = process.env[key];
+      return value === undefined ? [] : [[key, value]];
+    }),
+  ),
+  TERM: 'dumb',
+  TMPDIR: run.temp,
+  ...adapter.env(run, token),
+});
+
 /** Answers one chat request through the user's coding-agent CLI, with no tools and no repository access. */
 export const runAgentCli = async (
   target: ModelTarget,
@@ -274,6 +309,7 @@ export const runAgentCli = async (
   token: string | undefined,
 ) => {
   const adapter = adapterFor(target);
+  if (target.provider === 'claude-code' && !token) throw new Error(missingToken);
   const executable = await resolveExecutable(adapter);
   const { messages } = AgentCliChatBodySchema.parse(body);
   const system = messages
@@ -282,22 +318,11 @@ export const runAgentCli = async (
     .join('\n\n');
   const conversation = conversationText(messages.filter((message) => message.role !== 'system'));
   return withRunDirectory(async (run) => {
-    const env = {
-      ...Object.fromEntries(
-        passthroughEnv.flatMap((key) => {
-          const value = process.env[key];
-          return value === undefined ? [] : [[key, value]];
-        }),
-      ),
-      TERM: 'dumb',
-      TMPDIR: run.temp,
-      ...adapter.env(run, token),
-    };
     const result = await execute(
       executable,
       adapter.args(target, system, run),
       adapter.input(system, conversation),
-      env,
+      childEnv(adapter, run, token),
       run.cwd,
       signal,
     );
@@ -317,8 +342,18 @@ export const runAgentCli = async (
   });
 };
 
-/** Confirms the CLI is installed; a CLI cannot list models, so the configured one is reported. */
-export const probeAgentCli = async (target: ModelTarget) => {
-  await resolveExecutable(adapterFor(target));
-  return { data: [{ id: target.model }] };
+/** Reports the installed CLI, its version and whether Hunkyard can use its login. Sends no prompt. */
+export const inspectAgentCli = async (
+  target: ModelTarget,
+  token: string | undefined,
+  signal: AbortSignal = AbortSignal.timeout(10_000),
+): Promise<AgentCliStatus> => {
+  const adapter = adapterFor(target);
+  const executable = await resolveExecutable(adapter);
+  return withRunDirectory(async (run) => {
+    const exec: Run = (args) =>
+      execute(executable, args, '', childEnv(adapter, run, token), run.cwd, signal);
+    const version = (await exec(['--version'])).stdout.trim().split('\n')[0] ?? '';
+    return { executable, version, login: await adapter.login(token, exec) };
+  });
 };

@@ -1,4 +1,9 @@
-import { type AgentId, isHostedProvider, type ReviewPlan } from '@hunkyard/domain';
+import {
+  type AgentId,
+  isAgentCliProvider,
+  isHostedProvider,
+  type ReviewPlan,
+} from '@hunkyard/domain';
 import { agentMeta, providerMeta } from '../lib/meta';
 import { Icon } from '../ui/Icon';
 import { Avatar } from '../ui/primitives';
@@ -90,9 +95,11 @@ export const FlightPlan = ({ plan, scope }: { plan: ReviewPlan | null; scope: st
                 <em>
                   {blocked
                     ? 'needs cloud consent'
-                    : hosted
-                      ? 'leaves this machine'
-                      : 'stays on this machine'}
+                    : isAgentCliProvider(target.provider)
+                      ? 'leaves via your CLI login'
+                      : hosted
+                        ? 'leaves this machine'
+                        : 'stays on this machine'}
                 </em>
               </span>
             </div>

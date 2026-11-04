@@ -1,4 +1,5 @@
 import {
+  isAgentCliProvider,
   isHostedProvider,
   type ModelTarget,
   type Provider,
@@ -38,6 +39,7 @@ const SettingsForm = ({ target }: { target: ModelTarget }) => {
   const [probe, setProbe] = useState<{ tone: 'ok' | 'warn' | 'error'; text: string } | null>(null);
   const set = (patch: Partial<Draft>) => setDraft((current) => ({ ...current, ...patch }));
   const hosted = isHostedProvider(draft.provider);
+  const viaCli = isAgentCliProvider(draft.provider);
   const dirty =
     JSON.stringify({ ...target, allowCloud: target.cloudConsent }) !== JSON.stringify(draft);
   const pick = (provider: Provider) =>
@@ -80,7 +82,12 @@ const SettingsForm = ({ target }: { target: ModelTarget }) => {
                   ? `Structured output works: ${result.structuredOutput}. ${result.limitation ?? ''}`
                   : 'Connected — the model is ready.',
               }
-            : { tone: 'warn', text: 'The endpoint answered, but this model isn’t listed there.' },
+            : {
+                tone: 'warn',
+                text:
+                  (viaCli && cliLoginHelp[draft.provider]) ||
+                  'The endpoint answered, but this model isn’t listed there.',
+              },
         );
       } catch (error) {
         setProbe({ tone: 'error', text: error instanceof Error ? error.message : 'Test failed' });
@@ -204,6 +211,7 @@ const SettingsForm = ({ target }: { target: ModelTarget }) => {
                 <code>{draft.endpoint}</code> when cloud mode is on.
                 {draft.provider === 'agentrouter' &&
                   ' AgentRouter forwards requests to its upstream model providers.'}
+                {viaCli && cliConsentNote[draft.provider]}
               </span>
             </label>
           )}
@@ -229,7 +237,9 @@ const SettingsForm = ({ target }: { target: ModelTarget }) => {
           </p>
         </section>
 
-        <SecretCard provider={draft.provider} secret={secret} setSecret={setSecret} />
+        {draft.provider !== 'codex' && (
+          <SecretCard provider={draft.provider} secret={secret} setSecret={setSecret} />
+        )}
 
         <details className="set-card tuning-card">
           <summary>
@@ -278,6 +288,12 @@ const SettingsForm = ({ target }: { target: ModelTarget }) => {
               </Field>
             ))}
           </div>
+          {viaCli && (
+            <p className="note">
+              {providerMeta[draft.provider].name} ignores temperature, top P and the output-token
+              limit. Budgets and the timeout still apply.
+            </p>
+          )}
           <p className="muted small">
             Budgets use a conservative UTF-8 byte bound. Source is never silently truncated; one
             repair request may use the remaining budget.
@@ -305,6 +321,18 @@ const SettingsForm = ({ target }: { target: ModelTarget }) => {
       )}
     </div>
   );
+};
+
+const cliConsentNote: Partial<Record<Provider, string>> = {
+  'claude-code':
+    ' Hunkyard runs your installed Claude Code CLI with its tools off, in a temporary home folder that is deleted afterwards.',
+  codex:
+    ' Hunkyard runs your installed Codex CLI read-only with your Codex login and asks it not to save the session. Codex still keeps its usual logs and caches in ~/.codex.',
+};
+
+const cliLoginHelp: Partial<Record<Provider, string>> = {
+  'claude-code': 'Claude Code is installed. Save a token below to let Hunkyard use it.',
+  codex: 'Codex is installed but not logged in. Run `codex login` in a terminal.',
 };
 
 const ProviderTile = ({
@@ -354,9 +382,15 @@ const SecretCard = ({
   return (
     <section className="set-card" aria-labelledby="set-key">
       <h2 id="set-key">
-        <Icon name="key" /> API key for {providerMeta[provider].name}
+        <Icon name="key" /> {provider === 'claude-code' ? 'Token' : 'API key'} for{' '}
+        {providerMeta[provider].name}
       </h2>
       <p className="muted small">
+        {provider === 'claude-code' && (
+          <>
+            Run <code>claude setup-token</code> in a terminal and paste the token it prints.{' '}
+          </>
+        )}
         Stored by the local server outside your repository. The API never sends it back. Environment
         variables work too.
       </p>
@@ -364,7 +398,7 @@ const SecretCard = ({
         <input
           type="password"
           autoComplete="new-password"
-          placeholder="Paste key"
+          placeholder={provider === 'claude-code' ? 'Paste token' : 'Paste key'}
           aria-label="Provider secret"
           value={secret}
           onChange={(event) => setSecret(event.target.value)}

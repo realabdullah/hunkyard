@@ -7,7 +7,7 @@ import {
   OpenAIChatSchema,
   validateTarget,
 } from '@hunkyard/domain';
-import { probeAgentCli, runAgentCli } from './agent-cli';
+import { agentCliToken, inspectAgentCli, runAgentCli } from './agent-cli';
 
 export type ModelTransport = (
   url: URL,
@@ -151,12 +151,15 @@ export const createModelGateway = (
     signal: AbortSignal,
   ) => {
     validateTarget(target);
-    if (path === '/v1/models') return probeAgentCli(target);
+    const token = await agentCliToken(target, resolveSecret);
+    // A CLI cannot list models: a usable login reports the configured model as available.
+    if (path === '/v1/models')
+      return {
+        data: (await inspectAgentCli(target, token, signal)).login.ready
+          ? [{ id: target.model }]
+          : [],
+      };
     if (path !== '/v1/chat/completions') throw new Error('Undeclared model operation.');
-    const token =
-      target.provider === 'claude-code'
-        ? (process.env.CLAUDE_CODE_OAUTH_TOKEN ?? (await resolveSecret?.(target)))
-        : undefined;
     return runAgentCli(target, body, signal, token);
   };
   return {

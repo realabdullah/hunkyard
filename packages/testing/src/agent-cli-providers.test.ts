@@ -1,7 +1,7 @@
 import { chmod, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createCorrectnessReviewer, createModelGateway } from '@hunkyard/agents';
+import { createCorrectnessReviewer, createModelGateway, inspectAgentCli } from '@hunkyard/agents';
 import { updateConfig } from '@hunkyard/context';
 import { ModelTargetSchema, providerDefaults, validateTarget } from '@hunkyard/domain';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
@@ -208,6 +208,23 @@ test('a Codex review goes through the ordinary reviewer and reports Codex failur
       new AbortController().signal,
     ),
   ).rejects.toThrow(/usage limit reached/);
+});
+
+test('inspecting a CLI reports its login and destination without sending a prompt', async () => {
+  vi.stubEnv(
+    'HUNKYARD_CODEX_BIN',
+    await fakeCli(
+      'codex',
+      `process.stdout.write(process.argv[2] === '--version' ? 'codex-cli 9.9.9\\n' : 'Logged in using an API key\\n');`,
+    ),
+  );
+  expect(await inspectAgentCli(cliTarget('codex'), undefined)).toMatchObject({
+    version: 'codex-cli 9.9.9',
+    login: { ready: true, origin: 'https://api.openai.com' },
+  });
+  expect((await readRecord()).stdin).toBe('');
+  vi.stubEnv('HUNKYARD_CODEX_BIN', await fakeCli('codex-out', 'process.exitCode = 1;'));
+  expect((await inspectAgentCli(cliTarget('codex'), undefined)).login.ready).toBe(false);
 });
 
 test('cancelling a CLI request kills it and removes its run folder', async () => {

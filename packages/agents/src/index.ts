@@ -30,12 +30,13 @@ import {
   validateTarget,
 } from './transport';
 
+export type { AgentCliStatus } from './agent-cli';
+export { agentCliToken, inspectAgentCli } from './agent-cli';
 export type { ModelCapabilities } from './capabilities';
 export { listLocalModels, probeModel, probeModelCapabilities } from './capabilities';
 export type { ChatDelta } from './stream';
 export { chatDeltas } from './stream';
 export type { ModelStreamTransport, ModelTransport, SecretResolver } from './transport';
-
 export { createModelGateway, validateTarget } from './transport';
 
 export type ReviewProgress = { stage: 'request' | 'response' | 'repair'; attempt: number };
