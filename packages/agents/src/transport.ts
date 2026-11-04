@@ -1,6 +1,11 @@
 import { request as httpRequest, type IncomingMessage } from 'node:http';
 import { request as httpsRequest } from 'node:https';
-import { isHostedProvider, type ModelTarget, validateTarget } from '@hunkyard/domain';
+import {
+  isAgentCliProvider,
+  isHostedProvider,
+  type ModelTarget,
+  validateTarget,
+} from '@hunkyard/domain';
 
 export type ModelTransport = (
   url: URL,
@@ -110,6 +115,8 @@ export const createModelGateway = (
   // Every operation, streaming or not, passes the same destination and key checks first.
   const resolve = async (target: ModelTarget, path: string) => {
     const base = validateTarget(target);
+    if (isAgentCliProvider(target.provider))
+      throw new Error('This provider runs through its installed CLI, not an HTTP endpoint.');
     const allowed =
       target.provider === 'ollama'
         ? ['/api/chat', '/api/tags', '/api/embed']

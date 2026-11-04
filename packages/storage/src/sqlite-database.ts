@@ -6,7 +6,7 @@ import { validateSessionIntegrity, validateSnapshot } from './file-store';
 import { parseSession, readTrustedSnapshot, trustedText } from './snapshot-trust';
 import { journal, runKey } from './sqlite-journal';
 
-const schemaVersion = 11;
+const schemaVersion = 12;
 const schema = `
   CREATE TABLE migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL) STRICT;
   CREATE TABLE snapshots (id TEXT PRIMARY KEY, data TEXT NOT NULL CHECK(json_valid(data))) STRICT;
@@ -231,6 +231,14 @@ export const withDatabase = async <T>(
         // Require readers that preserve exact-match citation correction provenance.
         db.exec('PRAGMA user_version = 11');
         db.prepare('INSERT INTO migrations VALUES (?, ?)').run(11, new Date().toISOString());
+      });
+    }
+    if (db.prepare('PRAGMA user_version').get()?.user_version === 11) {
+      transaction(db, () => {
+        if (db.prepare('PRAGMA user_version').get()?.user_version !== 11) return;
+        // Older readers reject sessions reviewed through the Claude Code and Codex providers.
+        db.exec('PRAGMA user_version = 12');
+        db.prepare('INSERT INTO migrations VALUES (?, ?)').run(12, new Date().toISOString());
       });
     }
     if (db.prepare('PRAGMA quick_check').get()?.quick_check !== 'ok')

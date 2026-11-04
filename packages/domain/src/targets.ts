@@ -1,5 +1,5 @@
 import type { ModelTarget } from './index';
-import { hostedProviderOrigins, isHostedProvider } from './providers';
+import { hostedProviderOrigins, isAgentCliProvider, isHostedProvider } from './providers';
 
 export const validateTarget = (target: ModelTarget): URL => {
   const url = new URL(target.endpoint);
@@ -29,7 +29,9 @@ export const validateTarget = (target: ModelTarget): URL => {
     if (
       !hostedProviderOrigins[target.provider]?.includes(url.origin) ||
       !(
-        target.provider === 'openai' || target.provider === 'deepseek'
+        target.provider === 'openai' ||
+        target.provider === 'deepseek' ||
+        isAgentCliProvider(target.provider)
           ? ['/']
           : ['/', '/v1', '/v1/']
       ).includes(url.pathname)

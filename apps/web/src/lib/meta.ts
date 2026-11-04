@@ -84,6 +84,8 @@ export const providerMeta: Record<Provider, { name: string; hosted: boolean; blu
   openai: { name: 'OpenAI', hosted: true, blurb: 'Hosted · api.openai.com' },
   deepseek: { name: 'DeepSeek', hosted: true, blurb: 'Hosted · api.deepseek.com' },
   agentrouter: { name: 'AgentRouter', hosted: true, blurb: 'Hosted gateway to many models' },
+  'claude-code': { name: 'Claude Code', hosted: true, blurb: 'Your Claude Code login · Anthropic' },
+  codex: { name: 'Codex', hosted: true, blurb: 'Your Codex login · OpenAI' },
 };
 
 export const runIdOf = (session: Pick<ReviewSession, 'id' | 'runId'>) =>

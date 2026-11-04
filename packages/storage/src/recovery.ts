@@ -9,9 +9,9 @@ import { absent, getSession, withDatabase } from './sqlite-database';
 import { readRun } from './sqlite-runs';
 
 const verify = (db: DatabaseSync, root: string) => {
-  if (db.prepare('PRAGMA user_version').get()?.user_version !== 11)
+  if (db.prepare('PRAGMA user_version').get()?.user_version !== 12)
     throw new Error(
-      'Recovery requires a schema 11 backup. Preserve older backups and use their matching release.',
+      'Recovery requires a schema 12 backup. Preserve older backups and use their matching release.',
     );
   if (
     db.prepare('PRAGMA quick_check').get()?.quick_check !== 'ok' ||

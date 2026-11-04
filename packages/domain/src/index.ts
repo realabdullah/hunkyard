@@ -3,7 +3,9 @@ import { ProviderSchema } from './providers';
 
 export type { Provider } from './providers';
 export {
+  agentCliProviders,
   hostedProviderOrigins,
+  isAgentCliProvider,
   isHostedProvider,
   ProviderSchema,
   providerDefaults,
