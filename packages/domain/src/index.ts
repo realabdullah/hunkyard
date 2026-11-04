@@ -7,6 +7,7 @@ export {
   agentCliProviders,
   ClaudeCliResultSchema,
   CodexCliEventSchema,
+  CodexCliModelCatalogSchema,
   hostedProviderOrigins,
   isAgentCliProvider,
   isHostedProvider,

@@ -7,6 +7,7 @@ All notable changes to this project are documented in this file. The format is b
 ### Added
 
 - Review with your Claude Code or Codex plan: `--provider claude-code` or `--provider codex` runs the installed CLI with its tools off, from a temporary folder outside your repository that is removed afterwards, with a minimal environment. Both need cloud mode and repository consent. Claude Code uses a token from `claude setup-token` and a temporary home folder. Codex uses your `codex login`. `doctor` shows the CLI, its version and whether its login is usable.
+- The model field in **Models & privacy** is a dropdown for every provider. Local runtimes list what they serve. OpenAI, DeepSeek and AgentRouter list their models once the repository has cloud consent for them. Codex lists the models it ships with, or your account's current list after consent. Claude Code offers its `sonnet`, `opus` and `haiku` aliases. **Other…** still accepts any name.
 
 ### Changed
 

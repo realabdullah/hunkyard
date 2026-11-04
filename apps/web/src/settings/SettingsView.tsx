@@ -26,7 +26,7 @@ export const SettingsView = () => {
     );
   return (
     <SettingsForm
-      key={`${target.repository}:${target.provider}:${target.model}:${target.privacy}`}
+      key={`${target.repository}:${target.provider}:${target.model}:${target.privacy}:${target.cloudConsent}`}
       target={target}
     />
   );
@@ -171,21 +171,12 @@ const SettingsForm = ({ target }: { target: ModelTarget }) => {
             </div>
           </div>
           <div className="row-2">
-            {hosted ? (
-              <Field label="Model">
-                <input
-                  value={draft.model}
-                  onChange={(event) => set({ model: event.target.value })}
-                />
-              </Field>
-            ) : (
-              <ModelPicker
-                provider={draft.provider}
-                endpoint={draft.endpoint}
-                model={draft.model}
-                onChange={(model) => set({ model })}
-              />
-            )}
+            <ModelPicker
+              provider={draft.provider}
+              endpoint={draft.endpoint}
+              model={draft.model}
+              onChange={(model) => set({ model })}
+            />
             <Field
               label="Endpoint"
               hint={

@@ -33,7 +33,7 @@ import {
 export type { AgentCliStatus } from './agent-cli';
 export { agentCliToken, inspectAgentCli } from './agent-cli';
 export type { ModelCapabilities } from './capabilities';
-export { listLocalModels, probeModel, probeModelCapabilities } from './capabilities';
+export { listModels, probeModel, probeModelCapabilities } from './capabilities';
 export type { ChatDelta } from './stream';
 export { chatDeltas } from './stream';
 export type { ModelStreamTransport, ModelTransport, SecretResolver } from './transport';

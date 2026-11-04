@@ -7,7 +7,7 @@ import {
   createConversationResponder,
   createCorrectnessReviewer,
   createLocalEmbedder,
-  listLocalModels,
+  listModels,
   probeModel,
   probeModelCapabilities,
 } from '@hunkyard/agents';
@@ -189,7 +189,7 @@ export const startServer = async (cwd: string, port = 4317, options: RuntimeOpti
         loadAuthorizedProviderSecret(root, target),
       ),
     listModels: async ({ provider, endpoint }) =>
-      listLocalModels(await loadTarget(root), provider, endpoint, undefined, (target) =>
+      listModels(await loadTarget(root), provider, endpoint, undefined, (target) =>
         loadAuthorizedProviderSecret(root, target),
       ),
     probeCapabilities: async () =>

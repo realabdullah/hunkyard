@@ -1,6 +1,7 @@
-import type { Provider } from '@hunkyard/domain';
+import { isAgentCliProvider, isHostedProvider, type Provider } from '@hunkyard/domain';
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api';
+import { providerMeta } from '../lib/meta';
 import { Icon } from '../ui/Icon';
 import { Field } from '../ui/primitives';
 
@@ -11,8 +12,9 @@ type Listing =
 const OTHER = '\u0000other';
 
 /**
- * Model field for local runtimes: lists what the runtime at the draft endpoint actually serves,
- * with a free-form escape hatch. Listing goes through the server, which holds it to loopback.
+ * Model field: lists what the selected provider offers, with a free-form escape hatch. Listing
+ * goes through the server, which holds local runtimes to loopback and asks a hosted provider
+ * only once this repository has saved consent for it.
  */
 export const ModelPicker = ({
   provider,
@@ -57,16 +59,35 @@ export const ModelPicker = ({
   const listed = models.includes(model);
   const freeForm =
     custom || listing.state === 'error' || (listing.state === 'ready' && !models.length);
+  const name = providerMeta[provider].name;
+  const kind = isAgentCliProvider(provider)
+    ? 'cli'
+    : isHostedProvider(provider)
+      ? 'hosted'
+      : 'local';
+  const count = `${models.length} model${models.length === 1 ? '' : 's'}`;
+  const readyHint = {
+    local: `${count} served at this endpoint.`,
+    hosted: `${count} available to your ${name} key.`,
+    cli:
+      provider === 'claude-code'
+        ? 'Each alias picks the latest version of that model.'
+        : `${count} offered by ${name}.`,
+  }[kind];
   const hint =
     listing.state === 'loading'
-      ? 'Looking for installed models…'
+      ? kind === 'local'
+        ? 'Looking for installed models…'
+        : `Loading ${name} models…`
       : listing.state === 'error'
-        ? /unavailable/i.test(listing.message)
+        ? /unavailable/i.test(listing.message) && kind === 'local'
           ? 'Nothing answered at this endpoint. Start the runtime and refresh, or type a name.'
-          : `Couldn’t list models: ${listing.message}`
+          : /consent|local-only/i.test(listing.message)
+            ? `Save cloud consent for ${name} to see its models, or type a name.`
+            : `Couldn’t list models: ${listing.message}`
         : models.length
-          ? `${models.length} model${models.length === 1 ? '' : 's'} served at this endpoint.`
-          : 'The runtime is up but serves no models yet. Type a name.';
+          ? readyHint
+          : 'No models listed yet. Type a name.';
   return (
     <Field
       label="Model"
@@ -102,10 +123,15 @@ export const ModelPicker = ({
             else onChange(event.target.value);
           }}
         >
-          {listing.state === 'loading' && <option value="">Looking for models…</option>}
+          {listing.state === 'loading' && <option value="">Loading models…</option>}
+          {listing.state === 'ready' && !model && (
+            <option value="" disabled>
+              Choose a model
+            </option>
+          )}
           {listing.state === 'ready' && !listed && model && (
             <option value={'\u0000missing'} disabled>
-              {model} (not served here)
+              {model} (not listed)
             </option>
           )}
           {models.map((name) => (

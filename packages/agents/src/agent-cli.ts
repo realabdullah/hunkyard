@@ -7,6 +7,7 @@ import {
   AgentCliChatBodySchema,
   ClaudeCliResultSchema,
   CodexCliEventSchema,
+  CodexCliModelCatalogSchema,
   type ModelTarget,
   type Provider,
 } from '@hunkyard/domain';
@@ -26,6 +27,7 @@ type Adapter = {
   env: (run: RunDirectory, token: string | undefined) => Record<string, string>;
   parse: (stdout: string) => CliReply;
   login: (token: string | undefined, run: Run) => Promise<Login>;
+  models: (run: Run, live: boolean) => Promise<string[]>;
 };
 const missingToken =
   'Claude Code needs a token: run `claude setup-token`, then store it with `hunkyard config --provider claude-code --store-key`.';
@@ -131,6 +133,8 @@ const adapters: Partial<Record<Provider, Adapter>> = {
       token
         ? { ready: true, detail: 'Token available.', origin: 'https://api.anthropic.com' }
         : { ready: false, detail: missingToken },
+    // Claude Code has no model listing; these aliases always select the latest of each model.
+    models: async () => ['sonnet', 'opus', 'haiku'],
   },
   codex: {
     label: 'Codex',
@@ -170,6 +174,14 @@ const adapters: Partial<Record<Provider, Adapter>> = {
       if (/api key/i.test(status))
         return { ready: true, detail: status, origin: 'https://api.openai.com' };
       return { ready: true, detail: status };
+    },
+    models: async (run, live) => {
+      const { code, stdout } = await run(['debug', 'models', ...(live ? [] : ['--bundled'])]);
+      if (code !== 0) throw new Error('Codex could not list its models.');
+      return CodexCliModelCatalogSchema.parse(parseJson(stdout, 'Codex'))
+        .models.filter((model) => model.visibility === 'list')
+        .sort((a, b) => a.priority - b.priority)
+        .map((model) => model.slug);
     },
   },
 };
@@ -356,4 +368,23 @@ export const inspectAgentCli = async (
     const version = (await exec(['--version'])).stdout.trim().split('\n')[0] ?? '';
     return { executable, version, login: await adapter.login(token, exec) };
   });
+};
+
+/**
+ * Lists the models a CLI offers. `live` asks the vendor for the account's current catalogue and
+ * is only set once the destination has consent; otherwise the list shipped with the CLI is used.
+ */
+export const listAgentCliModels = async (
+  target: ModelTarget,
+  live: boolean,
+  signal: AbortSignal = AbortSignal.timeout(15_000),
+) => {
+  const adapter = adapterFor(target);
+  const executable = await resolveExecutable(adapter);
+  return withRunDirectory(async (run) =>
+    adapter.models(
+      (args) => execute(executable, args, '', childEnv(adapter, run, undefined), run.cwd, signal),
+      live,
+    ),
+  );
 };

@@ -1,7 +1,12 @@
 import { chmod, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createCorrectnessReviewer, createModelGateway, inspectAgentCli } from '@hunkyard/agents';
+import {
+  createCorrectnessReviewer,
+  createModelGateway,
+  inspectAgentCli,
+  listModels,
+} from '@hunkyard/agents';
 import { updateConfig } from '@hunkyard/context';
 import { ModelTargetSchema, providerDefaults, validateTarget } from '@hunkyard/domain';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
@@ -225,6 +230,37 @@ test('inspecting a CLI reports its login and destination without sending a promp
   expect((await readRecord()).stdin).toBe('');
   vi.stubEnv('HUNKYARD_CODEX_BIN', await fakeCli('codex-out', 'process.exitCode = 1;'));
   expect((await inspectAgentCli(cliTarget('codex'), undefined)).login.ready).toBe(false);
+});
+
+test('Codex lists its bundled models until its destination has consent, then the live catalogue', async () => {
+  const catalog = (slugs: string[]) =>
+    JSON.stringify({
+      models: [
+        ...slugs.map((slug, index) => ({
+          slug,
+          visibility: 'list',
+          priority: slugs.length - index,
+        })),
+        { slug: 'hidden-model', visibility: 'hide', priority: 0 },
+      ],
+    });
+  vi.stubEnv(
+    'HUNKYARD_CODEX_BIN',
+    await fakeCli(
+      'codex',
+      `process.stdout.write(process.argv.includes('--bundled') ? ${JSON.stringify(catalog(['bundled-b', 'bundled-a']))} : ${JSON.stringify(catalog(['live-b', 'live-a']))});`,
+    ),
+  );
+  const target = cliTarget('codex');
+  expect(await listModels({ ...target, cloudConsent: false }, 'codex', target.endpoint)).toEqual([
+    'bundled-a',
+    'bundled-b',
+  ]);
+  expect(await listModels(target, 'codex', target.endpoint)).toEqual(['live-a', 'live-b']);
+  vi.stubEnv('HUNKYARD_CLAUDE_CODE_BIN', await fakeCli('claude', ''));
+  expect(await listModels(target, 'claude-code', providerDefaults['claude-code'].endpoint)).toEqual(
+    ['sonnet', 'opus', 'haiku'],
+  );
 });
 
 test('cancelling a CLI request kills it and removes its run folder', async () => {

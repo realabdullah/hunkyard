@@ -1,5 +1,5 @@
 import {
-  isHostedProvider,
+  isAgentCliProvider,
   type ModelTarget,
   ModelTargetSchema,
   OllamaChatSchema,
@@ -7,6 +7,7 @@ import {
   OpenAIChatSchema,
   OpenAIModelsSchema,
 } from '@hunkyard/domain';
+import { listAgentCliModels } from './agent-cli';
 import { chatBody } from './requests';
 import {
   createModelGateway,
@@ -110,20 +111,28 @@ export const probeModel = async (
 };
 
 /**
- * Lists the models a local runtime serves, for the settings picker. The endpoint is held to the
- * same loopback policy as inference; hosted catalogues are refused because listing them would
- * send the API key off-machine before the user has saved consent.
+ * Lists the models a provider offers, for the settings picker. Every listing passes the same
+ * destination checks as inference, so a hosted catalogue (and the API key it needs) is only
+ * requested once this repository has consent for that destination. Coding-agent CLIs list
+ * locally until then.
  */
-export const listLocalModels = async (
+export const listModels = async (
   base: ModelTarget,
   provider: ModelTarget['provider'],
   endpoint: string,
   transport?: ModelTransport,
   resolveSecret?: SecretResolver,
 ) => {
-  if (isHostedProvider(provider))
-    throw new Error('Model listing is only available for local runtimes.');
   const target = ModelTargetSchema.parse({ ...base, provider, endpoint, model: 'list' });
+  if (isAgentCliProvider(provider)) {
+    let consented = true;
+    try {
+      validateTarget(target);
+    } catch {
+      consented = false;
+    }
+    return listAgentCliModels(target, consented);
+  }
   const { models } = await probeModel(target, undefined, transport, resolveSecret);
   return [...new Set(models)].sort((a, b) => a.localeCompare(b));
 };

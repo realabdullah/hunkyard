@@ -69,3 +69,7 @@ export const CodexCliEventSchema = z.union([
   z.object({ type: z.literal('turn.failed'), error: z.object({ message: z.string() }) }),
   z.object({ type: z.literal('error'), message: z.string() }),
 ]);
+/** The fields Hunkyard reads from `codex debug models`. */
+export const CodexCliModelCatalogSchema = z.object({
+  models: z.array(z.object({ slug: z.string(), visibility: z.string(), priority: z.number() })),
+});
