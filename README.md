@@ -1,82 +1,122 @@
 # Hunkyard
 
-Local-first AI code review for Git.
+AI code review for Git that runs on your machine.
 
-Hunkyard takes a read-only snapshot of your changes, reviews it with the model of your choice, and opens a browser workspace where you triage findings, discuss them and approve fixes.
+Hunkyard freezes a read-only snapshot of your changes, reviews it with the model you choose, and opens a browser workspace where you work through the findings, discuss them and approve fixes.
 
 ## Features
 
-- **Local by default.** Runs against Ollama, LM Studio, llama.cpp or any OpenAI-compatible server. Hosted providers (OpenAI, DeepSeek, AgentRouter) require explicit per-repository consent. There is no automatic cloud fallback.
-- **Any Git scope.** Staged changes (including partial staging), unstaged or working-tree changes, a branch, a commit range or a GitHub pull request.
+- **Local by default.** Works with Ollama, LM Studio, llama.cpp or any OpenAI-compatible server on your machine. Hosted models (OpenAI, DeepSeek, AgentRouter, Claude Code, Codex) only run with your consent for that repository.
+- **Any change.** Staged, unstaged or working-tree changes, a branch, a commit range or a GitHub pull request.
 - **Specialist reviewers.** Correctness, security, frontend and accessibility, architecture and performance, and testing, with an optional verification pass.
-- **Project-aware.** Follows the rules in `AGENTS.md`, `CLAUDE.md`, and Copilot, Cursor and Qodo instruction files.
-- **You stay in control.** Hunkyard never stages, commits or pushes. A fix is applied only after you preview and approve it.
-- **Review it yourself.** Walkthrough mode lists a change in reading order, tracks which files you've read and turns your line notes into a message for your coding agent. Use `hunkyard review --staged --walkthrough` or **Walk through it myself** on Home to skip the AI review: no model needed, nothing sent anywhere.
-- **Persistent history.** Sessions, findings and decisions are stored locally.
+- **Follows your project rules.** Reads `AGENTS.md`, `CLAUDE.md`, and Copilot, Cursor and Qodo instruction files.
+- **Nothing changes without you.** Hunkyard never stages, commits or pushes. A fix is applied only after you preview and approve it.
+- **Review it yourself.** Walkthrough mode lists a change in reading order, tracks what you've read and turns your notes into a message for your coding agent. No model needed.
+- **History.** Reviews, findings and decisions are saved locally.
 
 ## Requirements
 
 - Node.js 22.22 or later
 - Git
-- A local model runtime such as [Ollama](https://ollama.com), or an API key for a hosted provider
+- One of: a local model runtime such as [Ollama](https://ollama.com), an API key for a hosted provider, or a Claude Code or Codex subscription
 
-## Installation
+## Install
 
 ```sh
 npm install --global @hunkyard/cli
 ```
 
-## Usage
+## Quick start
 
-Configure a model and check the setup:
+Pick a model and check that it answers:
 
 ```sh
-hunkyard config --provider ollama --endpoint http://127.0.0.1:11434 --model qwen2.5-coder:7b --privacy local-only
+hunkyard config --provider ollama --model qwen2.5-coder:7b
 hunkyard doctor
 ```
 
-Other local providers are `lm-studio`, `llama-cpp` and `compatible`, each with its own `--endpoint`.
-
-Open the review workspace from inside a Git repository:
+Then open the workspace from inside a Git repository:
 
 ```sh
 hunkyard
 ```
 
-Run it anywhere else (or `hunkyard --hub`) and paste a GitHub PR link or a folder in the browser. A PR link opens in your local clone of that repository; if you haven't opened it before, Hunkyard asks where the clone is.
+Choose what to review, start the review and work through the findings in the browser.
 
-Or review from the command line:
+## Usage
+
+### From the command line
 
 ```sh
 hunkyard review --staged
 hunkyard review --branch main --profile standard
-hunkyard review --staged --walkthrough   # freeze and read it yourself, no model
+hunkyard review --staged --walkthrough   # read it yourself, no model
 hunkyard sessions
 ```
 
-Run `hunkyard --help` for all commands and options.
+Run `hunkyard --help` for every command and option.
 
-### Hosted providers
+### Outside a repository
 
-Set `OPENAI_API_KEY`, `DEEPSEEK_API_KEY` or `AGENTROUTER_API_KEY`, then grant consent for the repository:
+Run `hunkyard` anywhere else and paste a GitHub PR link or a folder path in the browser. A PR link opens in your local clone of that repository. The first time, Hunkyard asks where the clone is.
+
+### GitHub pull requests
+
+Install the [GitHub CLI](https://cli.github.com), run `gh auth login`, then:
+
+```sh
+hunkyard config --privacy cloud-allowed
+hunkyard pr review 123 --allow-github
+```
+
+## Models
+
+You can change all of these in **Models & privacy** in the workspace, too.
+
+### Local
+
+```sh
+hunkyard config --provider ollama --endpoint http://127.0.0.1:11434 --model qwen2.5-coder:7b
+```
+
+Other local providers are `lm-studio`, `llama-cpp` and `compatible`. Each takes its own `--endpoint`, which must be a loopback address.
+
+### Hosted
+
+Set `OPENAI_API_KEY`, `DEEPSEEK_API_KEY` or `AGENTROUTER_API_KEY`, then allow cloud review for the repository:
 
 ```sh
 hunkyard config --provider deepseek --model <model> --privacy cloud-allowed --allow-cloud
 ```
 
-Revoke consent with `hunkyard config --revoke-cloud`.
+### Claude Code and Codex
 
-### GitHub pull requests
+Review with your Claude Code or Codex subscription instead of an API key. The CLI must be installed.
 
-Requires the [GitHub CLI](https://cli.github.com) (`gh auth login`) and `cloud-allowed` privacy:
+Claude Code: run `claude setup-token`, set `CLAUDE_CODE_OAUTH_TOKEN` to the token it prints, then:
 
 ```sh
-hunkyard pr review 123 --allow-github
+hunkyard config --provider claude-code --model sonnet --privacy cloud-allowed --allow-cloud
 ```
 
-### VS Code
+Codex: log in with `codex login`, then:
 
-A companion extension is available in [`apps/vscode`](apps/vscode/README.md).
+```sh
+hunkyard config --provider codex --model <model> --privacy cloud-allowed --allow-cloud
+```
+
+Run `hunkyard doctor` to check that the CLI is ready.
+
+### Going back to local only
+
+```sh
+hunkyard config --revoke-cloud
+hunkyard config --privacy local-only
+```
+
+## VS Code
+
+A companion extension lives in [`apps/vscode`](apps/vscode/README.md).
 
 ## Development
 
