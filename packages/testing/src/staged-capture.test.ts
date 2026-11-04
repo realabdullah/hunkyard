@@ -170,3 +170,23 @@ test('capture reports oversized changed files without silently dropping metadata
     ]);
   });
 });
+
+test('images and media, including text-based SVG, are listed but not sent for review', async () => {
+  await withFixture(async ({ root, git }) => {
+    await writeFile(
+      join(root, 'logo.svg'),
+      '<svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0h1"/></svg>\n',
+    );
+    await writeFile(join(root, 'photo.PNG'), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 1, 2]));
+    await writeFile(join(root, 'example.ts'), 'export const value = 2;\n');
+    await git('add', '.');
+    const snapshot = await captureStaged(root);
+    expect(snapshot.files).toEqual(['example.ts', 'logo.svg', 'photo.PNG']);
+    expect(snapshot.diff).toContain('example.ts');
+    expect(snapshot.diff).not.toContain('logo.svg');
+    expect(snapshot.omissions).toEqual([
+      { path: 'logo.svg', reason: 'Image or media file; not reviewed' },
+      { path: 'photo.PNG', reason: 'Image or media file; not reviewed' },
+    ]);
+  });
+});

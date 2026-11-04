@@ -8,6 +8,9 @@ import {
 import { type GitRunner, runBytes } from './commands';
 import { parseChanges } from './manifest';
 
+const mediaFile =
+  /\.(?:svg|png|jpe?g|gif|webp|avif|ico|bmp|tiff?|heic|mp4|m4v|mov|webm|mp3|m4a|wav|ogg|flac)$/i;
+
 export const snapshotTrees = async (
   run: GitRunner,
   root: string,
@@ -64,6 +67,7 @@ export const snapshotTrees = async (
       reason = 'Explicit project exclusion';
     else if (change.oldMode === '160000' || change.newMode === '160000')
       reason = 'Submodule pointer; nested content is not part of this snapshot';
+    else if (mediaFile.test(path)) reason = 'Image or media file; not reviewed';
     else if (change.binary) reason = 'Binary source; no text review';
     const retained: ReviewSnapshot['sources'] = [];
     if (!reason) {

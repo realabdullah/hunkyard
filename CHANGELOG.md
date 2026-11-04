@@ -11,6 +11,7 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Changed
 
+- Images and media files, including SVG, are listed in a review but not sent to reviewers.
 - SQLite history moves to schema 12 so older readers refuse sessions from the new providers. Backups need the matching release.
 
 ## [0.2.0] - 2026-11-02
