@@ -3,7 +3,10 @@ import { ProviderSchema } from './providers';
 
 export type { Provider } from './providers';
 export {
+  AgentCliChatBodySchema,
   agentCliProviders,
+  ClaudeCliResultSchema,
+  CodexCliEventSchema,
   hostedProviderOrigins,
   isAgentCliProvider,
   isHostedProvider,

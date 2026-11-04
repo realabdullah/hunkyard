@@ -4,8 +4,10 @@ import {
   isAgentCliProvider,
   isHostedProvider,
   type ModelTarget,
+  OpenAIChatSchema,
   validateTarget,
 } from '@hunkyard/domain';
+import { probeAgentCli, runAgentCli } from './agent-cli';
 
 export type ModelTransport = (
   url: URL,
@@ -115,8 +117,6 @@ export const createModelGateway = (
   // Every operation, streaming or not, passes the same destination and key checks first.
   const resolve = async (target: ModelTarget, path: string) => {
     const base = validateTarget(target);
-    if (isAgentCliProvider(target.provider))
-      throw new Error('This provider runs through its installed CLI, not an HTTP endpoint.');
     const allowed =
       target.provider === 'ollama'
         ? ['/api/chat', '/api/tags', '/api/embed']
@@ -143,6 +143,22 @@ export const createModelGateway = (
     const operation = target.provider === 'deepseek' ? path.replace(/^\/v1/, '') : path;
     return { url: new URL(operation, base), key };
   };
+  // Coding-agent CLIs pass the same consent checks, then answer in the chat-completions shape.
+  const requestCli = async (
+    target: ModelTarget,
+    path: string,
+    body: unknown | undefined,
+    signal: AbortSignal,
+  ) => {
+    validateTarget(target);
+    if (path === '/v1/models') return probeAgentCli(target);
+    if (path !== '/v1/chat/completions') throw new Error('Undeclared model operation.');
+    const token =
+      target.provider === 'claude-code'
+        ? (process.env.CLAUDE_CODE_OAUTH_TOKEN ?? (await resolveSecret?.(target)))
+        : undefined;
+    return runAgentCli(target, body, signal, token);
+  };
   return {
     request: async (
       target: ModelTarget,
@@ -150,6 +166,7 @@ export const createModelGateway = (
       body: unknown | undefined,
       signal: AbortSignal,
     ): Promise<unknown> => {
+      if (isAgentCliProvider(target.provider)) return requestCli(target, path, body, signal);
       const { url, key } = await resolve(target, path);
       return transport(url, body, signal, key);
     },
@@ -159,6 +176,12 @@ export const createModelGateway = (
       body: unknown,
       signal: AbortSignal,
     ): AsyncGenerator<string> {
+      if (isAgentCliProvider(target.provider)) {
+        const reply = OpenAIChatSchema.parse(await requestCli(target, path, body, signal));
+        const content = reply.choices[0]?.message.content ?? '';
+        yield `data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\ndata: [DONE]\n`;
+        return;
+      }
       const { url, key } = await resolve(target, path);
       yield* streamTransport(url, body, signal, key);
     },
