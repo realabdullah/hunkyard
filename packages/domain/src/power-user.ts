@@ -1,18 +1,20 @@
 import { z } from "zod";
-import type { ReviewOptionsSchema, safePath } from "./index";
+import { safePath } from "./capture";
+import { ReviewOptionsSchema } from "./review-plan";
 
-export const shareablePolicySchema = (review: typeof ReviewOptionsSchema, path: typeof safePath) =>
-	z
-		.object({
-			version: z.literal(1),
-			name: z.string().trim().min(1).max(100),
-			rules: z.array(z.string().trim().min(1).max(4000)).max(20),
-			exclude: z.array(path).max(100),
-			review: review.omit({ agentModels: true, prices: true }),
-		})
-		.strict();
+export const ShareablePolicySchema = z
+	.object({
+		version: z.literal(1),
+		name: z.string().trim().min(1).max(100),
+		rules: z.array(z.string().trim().min(1).max(4000)).max(20),
+		exclude: z.array(safePath).max(100),
+		review: ReviewOptionsSchema.omit({ agentModels: true, prices: true }),
+	})
+	.strict();
+export type ShareablePolicy = z.infer<typeof ShareablePolicySchema>;
 
 const count = z.number().int().nonnegative();
+const ratio = z.number().finite().min(0).max(1);
 export const BenchmarkReportSchema = z
 	.object({
 		synthetic: z.boolean(),
@@ -26,8 +28,8 @@ export const BenchmarkReportSchema = z
 						status: z.string(),
 						truePositives: count,
 						falsePositives: count,
-						recall: z.number().finite().min(0).max(1),
-						precision: z.number().finite().min(0).max(1),
+						recall: ratio,
+						precision: ratio,
 						rawCandidates: count,
 						finalFindings: count,
 						reservedTokens: count,

@@ -1,6 +1,8 @@
 import { z } from "zod";
-import type { FindingDraft, ReviewSnapshot } from "./index";
-import { changedLines, excludedPath } from "./ranges";
+import type { FindingDraft } from "./finding";
+import { excludedPath } from "./path-patterns";
+import { changedLines } from "./ranges";
+import type { ReviewSnapshot } from "./snapshot";
 
 const sha = z.string().regex(/^[a-f0-9]{40}$/);
 export const GitHubRepositorySchema = z
@@ -117,7 +119,7 @@ export const parsePullRequest = (input: string, repository?: string): PullReques
 };
 
 // Remote prose is advisory data. Never admit comments on source excluded from this review.
-export const pullRequestAdvisory = (snapshot: import("./index").ReviewSnapshot, exclusions: string[], admitted?: string[]): string => {
+export const pullRequestAdvisory = (snapshot: ReviewSnapshot, exclusions: string[], admitted?: string[]): string => {
 	const pr = snapshot.pullRequest;
 	if (!pr) return "";
 	const allowed = admitted ?? snapshot.files;
