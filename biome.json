@@ -32,7 +32,7 @@
 			"preset": "recommended",
 			"complexity": {
 				"noExcessiveCognitiveComplexity": {
-					"level": "warn",
+					"level": "error",
 					"options": {
 						"maxAllowedComplexity": 15
 					}
@@ -58,6 +58,16 @@
 		},
 		{
 			"includes": ["apps/web/**"],
+			"linter": {
+				"rules": {
+					"complexity": {
+						"noExcessiveCognitiveComplexity": "off"
+					}
+				}
+			}
+		},
+		{
+			"includes": ["packages/context/src/retrieval.ts"],
 			"linter": {
 				"rules": {
 					"complexity": {

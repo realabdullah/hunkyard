@@ -7,7 +7,7 @@ import { isHostedProvider, ModelConfigSchema, type ModelTarget, ReviewOptionsSch
 import { migrateUserConfig } from "./migrations";
 
 export const configPath = () => process.env.HUNKYARD_USER_CONFIG || join(homedir(), ".config", "hunkyard", "config.json");
-const isMissing = (error: unknown) => error instanceof Error && "code" in error && error.code === "ENOENT";
+export const isMissing = (error: unknown) => error instanceof Error && "code" in error && error.code === "ENOENT";
 export const readJson = async (path: string): Promise<unknown> => {
 	try {
 		const info = await lstat(path);
@@ -43,19 +43,21 @@ export const assertOutsideRepo = async (root: string, location = configPath()): 
 			throw new Error("User configuration and provider secrets must be stored outside the reviewed repository.");
 	}
 };
+type UserConfig = ReturnType<typeof parseUser>;
+const approvedOrigins = (config: UserConfig, key: string) =>
+	config.cloudDestinations?.[key] ?? (config.cloudConsent[key] && config.contextCloudConsent?.[key] ? ["https://api.openai.com"] : []);
 export const loadTarget = async (root: string): Promise<ModelTarget> => {
 	await assertOutsideRepo(root);
 	const config = parseUser(await readJson(configPath()));
-	const approvedHostedOrigins =
-		config.cloudDestinations?.[repositoryKey(root)] ??
-		(config.cloudConsent[repositoryKey(root)] && config.contextCloudConsent?.[repositoryKey(root)] ? ["https://api.openai.com"] : []);
+	const key = repositoryKey(root);
+	const approvedHostedOrigins = approvedOrigins(config, key);
 	return {
 		...config.model,
 		approvedHostedOrigins,
-		repository: repositoryKey(root),
+		repository: key,
 		cloudConsent:
-			config.cloudConsent[repositoryKey(root)] === true &&
-			config.contextCloudConsent?.[repositoryKey(root)] === true &&
+			config.cloudConsent[key] === true &&
+			config.contextCloudConsent?.[key] === true &&
 			(!isHostedProvider(config.model.provider) || approvedHostedOrigins.includes(new URL(config.model.endpoint).origin)),
 	};
 };
@@ -64,7 +66,29 @@ export const loadReviewOptions = async (root: string) => {
 	return ReviewOptionsSchema.parse(parseUser(await readJson(configPath())).review ?? {});
 };
 export const globalRules = async (): Promise<string[]> => parseUser(await readJson(configPath())).rules;
-export const updateConfig = async (root: string, update: { model?: unknown; allowCloud?: boolean; rules?: string[]; review?: unknown }) => {
+const backUpBeforeMigration = async (path: string) => {
+	try {
+		await copyFile(path, `${path}.v0.bak`, constants.COPYFILE_EXCL);
+	} catch (error) {
+		if (!isMissing(error)) throw error;
+	}
+};
+const setCloudConsent = (config: UserConfig, key: string, options: { allowCloud: boolean; previousOrigins: string[] }) => {
+	config.cloudDestinations ??= {};
+	const destinations = isHostedProvider(config.model.provider) ? [new URL(config.model.endpoint).origin] : [];
+	config.cloudDestinations[key] = options.allowCloud ? [...new Set([...options.previousOrigins, ...destinations])] : [];
+	config.cloudConsent[key] = options.allowCloud;
+	config.contextCloudConsent ??= {};
+	config.contextCloudConsent[key] = options.allowCloud;
+};
+const applyUpdate = (config: UserConfig, key: string, update: { model?: unknown; allowCloud?: boolean; rules?: string[]; review?: unknown }) => {
+	const previousOrigins = approvedOrigins(config, key);
+	if (update.model) config.model = ModelConfigSchema.parse(update.model);
+	if (update.review) config.review = ReviewOptionsSchema.parse(update.review);
+	if (update.rules) config.rules = update.rules;
+	if (update.allowCloud !== undefined) setCloudConsent(config, key, { allowCloud: update.allowCloud, previousOrigins });
+};
+export const updateConfig = async (root: string, update: Parameters<typeof applyUpdate>[2]) => {
 	await assertOutsideRepo(root);
 	const path = configPath();
 	await mkdir(dirname(path), { recursive: true, mode: 0o700 });
@@ -77,29 +101,9 @@ export const updateConfig = async (root: string, update: { model?: unknown; allo
 	const temp = `${path}.${randomUUID()}.tmp`;
 	try {
 		const migration = migrateUserConfig(await readJson(configPath()));
-		const config = migration.config;
-		if (migration.changed) {
-			try {
-				await copyFile(path, `${path}.v0.bak`, constants.COPYFILE_EXCL);
-			} catch (error) {
-				if (!isMissing(error)) throw error;
-			}
-		}
-		const key = repositoryKey(root);
-		const previousOrigins =
-			config.cloudDestinations?.[key] ?? (config.cloudConsent[key] && config.contextCloudConsent?.[key] ? ["https://api.openai.com"] : []);
-		if (update.model) config.model = ModelConfigSchema.parse(update.model);
-		if (update.review) config.review = ReviewOptionsSchema.parse(update.review);
-		if (update.rules) config.rules = update.rules;
-		if (update.allowCloud !== undefined) {
-			config.cloudDestinations ??= {};
-			const destinations = isHostedProvider(config.model.provider) ? [new URL(config.model.endpoint).origin] : [];
-			config.cloudDestinations[key] = update.allowCloud ? [...new Set([...previousOrigins, ...destinations])] : [];
-			config.cloudConsent[repositoryKey(root)] = update.allowCloud;
-			config.contextCloudConsent ??= {};
-			config.contextCloudConsent[repositoryKey(root)] = update.allowCloud;
-		}
-		await writeFile(temp, JSON.stringify(config, null, 2), { mode: 0o600, flag: "wx" });
+		if (migration.changed) await backUpBeforeMigration(path);
+		applyUpdate(migration.config, repositoryKey(root), update);
+		await writeFile(temp, JSON.stringify(migration.config, null, 2), { mode: 0o600, flag: "wx" });
 		await rename(temp, path);
 	} finally {
 		await rm(temp, { force: true });

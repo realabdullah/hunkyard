@@ -1,6 +1,7 @@
-import { ReviewPlanSchema, type ReviewSession, SessionSchema } from "@hunkyard/domain";
+import type { ReviewSession } from "@hunkyard/domain";
 import * as vscode from "vscode";
-import { assertExtensionAccess, frozenFindingSource, runCli, trustedExecutable } from "./bridge";
+import { frozenFindingSource } from "./bridge";
+import { chooseCli, sessionLoaders } from "./session-commands";
 
 export const activate = (context: vscode.ExtensionContext) => {
 	const output = vscode.window.createOutputChannel("Hunkyard");
@@ -9,61 +10,21 @@ export const activate = (context: vscode.ExtensionContext) => {
 	let session: ReviewSession | undefined;
 	let running = false;
 	const documents = new Map<string, string>();
-	const invoke = async (review: boolean) => {
+	const invoke = async (kind: keyof typeof sessionLoaders) => {
 		if (running) {
 			void vscode.window.showInformationMessage("A Hunkyard command is already running.");
 			return;
 		}
 		try {
-			const folders = vscode.workspace.workspaceFolders ?? [];
-			const folder = folders.length === 1 ? folders[0] : await vscode.window.showWorkspaceFolderPick();
-			if (!folder) return;
-			assertExtensionAccess(vscode.workspace.isTrusted, folder.uri.scheme);
-			const configured = vscode.workspace.getConfiguration("hunkyard").inspect<string>("executable");
-			const executable = trustedExecutable(configured?.globalValue);
-			const node = trustedExecutable(vscode.workspace.getConfiguration("hunkyard").inspect<string>("nodeExecutable")?.globalValue, "node");
+			const cli = await chooseCli(lifecycle.signal);
+			if (!cli) return;
 			running = true;
-			if (review) {
-				const config = await runCli(executable, folder.uri.fsPath, ["plan"], lifecycle.signal, node);
-				if (!config || typeof config !== "object" || !("plan" in config) || !("fingerprint" in config) || typeof config.fingerprint !== "string")
-					throw new Error("Invalid CLI target configuration.");
-				const plan = ReviewPlanSchema.parse(config.plan);
-				const destinations = plan.agents
-					.map((route) => `${route.id}: ${route.target.provider}/${route.target.model} at ${route.target.endpoint} (${route.target.privacy})`)
-					.join("; ");
-				const consent = await vscode.window.showWarningMessage(
-					`Review staged Git changes in ${folder.uri.fsPath}? Source, rules and related frozen context go to ${destinations}. Uses existing CLI consent; no code edits or publication.`,
-					{ modal: true },
-					"Review staged changes",
-				);
-				if (consent !== "Review staged changes") return;
-				assertExtensionAccess(vscode.workspace.isTrusted, folder.uri.scheme);
-				session = SessionSchema.parse(
-					await runCli(executable, folder.uri.fsPath, ["review", "--staged", "--expected-plan", config.fingerprint], lifecycle.signal, node),
-				);
-			} else {
-				const consent = await vscode.window.showInformationMessage(
-					"Read retained review source and findings from this workspace locally? Nothing is uploaded.",
-					{ modal: true },
-					"Read history",
-				);
-				if (consent !== "Read history") return;
-				const raw = await runCli(executable, folder.uri.fsPath, ["sessions"], lifecycle.signal, node);
-				if (!Array.isArray(raw)) throw new Error("Invalid history response.");
-				const sessions = raw.map((entry: unknown) => SessionSchema.parse(entry));
-				const selected = await vscode.window.showQuickPick(
-					sessions.map((entry) => ({
-						label: `${entry.status} · ${entry.findings.length} findings`,
-						description: entry.id,
-						session: entry,
-					})),
-				);
-				if (!selected) return;
-				session = selected.session;
-			}
+			const loaded = await sessionLoaders[kind](cli);
+			if (!loaded) return;
+			session = loaded;
 			changed.fire();
 			output.appendLine(
-				`${session.status}: ${session.findings.length} findings. Run ${session.runId ?? session.id}. Sources are frozen; current editor lines may differ.`,
+				`${loaded.status}: ${loaded.findings.length} findings. Run ${loaded.runId ?? loaded.id}. Sources are frozen; current editor lines may differ.`,
 			);
 			await vscode.commands.executeCommand("hunkyard.findings.focus");
 		} catch (error) {
@@ -103,8 +64,8 @@ export const activate = (context: vscode.ExtensionContext) => {
 		vscode.workspace.registerTextDocumentContentProvider("hunkyard-snapshot", {
 			provideTextDocumentContent: (uri) => documents.get(uri.toString()) ?? "Frozen source no longer loaded. Reopen its review.",
 		}),
-		vscode.commands.registerCommand("hunkyard.reviewStaged", () => invoke(true)),
-		vscode.commands.registerCommand("hunkyard.history", () => invoke(false)),
+		vscode.commands.registerCommand("hunkyard.reviewStaged", () => invoke("review")),
+		vscode.commands.registerCommand("hunkyard.history", () => invoke("history")),
 		vscode.commands.registerCommand("hunkyard.clear", () => {
 			session = undefined;
 			documents.clear();

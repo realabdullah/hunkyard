@@ -94,8 +94,7 @@ export const FindingDetail = ({ finding, compact }: { finding: Finding; compact?
 							</p>
 							{finding.citationCorrection && (
 								<p className="muted small">
-									The reviewer reported line {finding.citationCorrection.reportedLine}. Its exact quote uniquely matches changed line {finding.line};
-									Hunkyard corrected the coordinate without changing the quote.
+									{`The reviewer reported line ${finding.citationCorrection.reportedLine}. Its exact quote uniquely matches changed line ${finding.line}; Hunkyard corrected the coordinate without changing the quote.`}
 								</p>
 							)}
 						</section>

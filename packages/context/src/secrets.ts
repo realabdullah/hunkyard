@@ -2,35 +2,44 @@ import { randomUUID } from "node:crypto";
 import { chmod, lstat, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { assertCurrentAuthorization, ModelConfigSchema, type ModelTarget } from "@hunkyard/domain";
-import { assertOutsideRepo, configPath, loadTarget } from "./config";
+import { assertOutsideRepo, configPath, isMissing, loadTarget } from "./config";
 
 export const providerSecretPath = () => join(dirname(configPath()), "provider-secrets.json");
 type Provider = ModelTarget["provider"];
-const readSecrets = async (): Promise<Partial<Record<Provider, string>>> => {
+type Secrets = Partial<Record<Provider, string>>;
+const assertPrivateFile = async (path: string) => {
+	const info = await lstat(path);
+	if (!info.isFile() || info.isSymbolicLink() || info.nlink !== 1 || info.size > 64_000) throw new Error("Unsafe provider secret file.");
+	if (process.platform !== "win32" && (info.mode & 0o077) !== 0) throw new Error("Provider secret file must have private permissions (0600).");
+};
+const parseSecretObject = (content: string): object => {
+	let parsed: unknown;
+	try {
+		parsed = JSON.parse(content);
+	} catch {
+		throw new Error("Invalid provider secret file.");
+	}
+	if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("Invalid provider secret file.");
+	return parsed;
+};
+const parseSecrets = (content: string): Secrets => {
+	const result: Secrets = {};
+	for (const [key, value] of Object.entries(parseSecretObject(content))) {
+		const provider = ModelConfigSchema.shape.provider.safeParse(key);
+		if (!provider.success) throw new Error("Invalid provider secret file.");
+		if (typeof value !== "string" || value.length < 1 || value.length > 4096 || /[\r\n]/.test(value))
+			throw new Error("Invalid provider secret entry.");
+		result[provider.data] = value;
+	}
+	return result;
+};
+const readSecrets = async (): Promise<Secrets> => {
 	const path = providerSecretPath();
 	try {
-		const info = await lstat(path);
-		if (!info.isFile() || info.isSymbolicLink() || info.nlink !== 1 || info.size > 64_000) throw new Error("Unsafe provider secret file.");
-		if (process.platform !== "win32" && (info.mode & 0o077) !== 0) throw new Error("Provider secret file must have private permissions (0600).");
-		const content = await readFile(path, "utf8");
-		let parsed: unknown;
-		try {
-			parsed = JSON.parse(content);
-		} catch {
-			throw new Error("Invalid provider secret file.");
-		}
-		if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("Invalid provider secret file.");
-		const result: Partial<Record<Provider, string>> = {};
-		for (const [key, value] of Object.entries(parsed)) {
-			const provider = ModelConfigSchema.shape.provider.safeParse(key);
-			if (!provider.success) throw new Error("Invalid provider secret file.");
-			if (typeof value !== "string" || value.length < 1 || value.length > 4096 || /[\r\n]/.test(value))
-				throw new Error("Invalid provider secret entry.");
-			result[provider.data] = value;
-		}
-		return result;
+		await assertPrivateFile(path);
+		return parseSecrets(await readFile(path, "utf8"));
 	} catch (error) {
-		if (error instanceof Error && "code" in error && error.code === "ENOENT") return {};
+		if (isMissing(error)) return {};
 		throw error;
 	}
 };

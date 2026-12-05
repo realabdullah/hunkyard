@@ -33,23 +33,22 @@ export const createPullRequestFixture = async (maliciousMarkdown = false) => {
 	let loseResponse = false;
 	const published: { id: number; body: string; html_url: string; user: { login: string } }[] = [];
 	const calls: { method: string; path: string }[] = [];
-	const transport: GitHubTransport = async (method, path, body) => {
-		calls.push({ method, path });
-		if (method === "POST") {
-			const input = body as { body: string };
-			const entry = {
-				id: 500 + published.length,
-				body: input.body,
-				html_url: `https://github.com/owner/repo/pull/12#issuecomment-${500 + published.length}`,
-				user: { login: "reviewer" },
-			};
-			published.push(entry);
-			if (loseResponse) throw new Error("lost reply");
-			return { status: 201, headers: {}, data: entry };
-		}
-		let data: unknown;
-		if (path.endsWith("/pulls/12"))
-			data = {
+	const publish = (body: unknown) => {
+		const input = body as { body: string };
+		const entry = {
+			id: 500 + published.length,
+			body: input.body,
+			html_url: `https://github.com/owner/repo/pull/12#issuecomment-${500 + published.length}`,
+			user: { login: "reviewer" },
+		};
+		published.push(entry);
+		if (loseResponse) throw new Error("lost reply");
+		return { status: 201, headers: {}, data: entry };
+	};
+	const responses: [matches: (path: string) => boolean, data: () => unknown][] = [
+		[
+			(path) => path.endsWith("/pulls/12"),
+			() => ({
 				number: 12,
 				html_url: "https://github.com/owner/repo/pull/12",
 				title: "Fixture PR",
@@ -57,11 +56,13 @@ export const createPullRequestFixture = async (maliciousMarkdown = false) => {
 				state: remoteState,
 				base: { sha: base, repo: { full_name: "owner/repo" } },
 				head: { sha: remoteHead },
-			};
-		else if (path.includes("/compare/")) data = { merge_base_commit: { sha: base } };
-		else if (path.includes("/issues/12/comments")) data = published;
-		else if (path.includes("/pulls/12/reviews"))
-			data = [
+			}),
+		],
+		[(path) => path.includes("/compare/"), () => ({ merge_base_commit: { sha: base } })],
+		[(path) => path.includes("/issues/12/comments"), () => published],
+		[
+			(path) => path.includes("/pulls/12/reviews"),
+			() => [
 				{
 					id: 42,
 					body: "Mandatory review still required",
@@ -69,9 +70,11 @@ export const createPullRequestFixture = async (maliciousMarkdown = false) => {
 					user: { login: "qodo-code-review[bot]" },
 					state: "COMMENTED",
 				},
-			];
-		else if (path.includes("/pulls/12/comments"))
-			data = [
+			],
+		],
+		[
+			(path) => path.includes("/pulls/12/comments"),
+			() => [
 				{
 					id: 43,
 					body: "Original inline context",
@@ -82,9 +85,11 @@ export const createPullRequestFixture = async (maliciousMarkdown = false) => {
 					side: "RIGHT",
 					commit_id: first,
 				},
-			];
-		else if (path.includes("/check-runs"))
-			data = {
+			],
+		],
+		[
+			(path) => path.includes("/check-runs"),
+			() => ({
 				total_count: 1,
 				check_runs: [
 					{
@@ -94,17 +99,25 @@ export const createPullRequestFixture = async (maliciousMarkdown = false) => {
 						html_url: "https://github.com/owner/repo/actions/runs/1",
 					},
 				],
-			};
-		else if (path.includes("/statuses"))
-			data = [
+			}),
+		],
+		[
+			(path) => path.includes("/statuses"),
+			() => [
 				{
 					context: "required-review",
 					state: "pending",
 					target_url: "https://example.com/external",
 				},
-			];
-		else throw new Error(`Unexpected fixture API: ${path}`);
-		return { status: 200, headers: {}, data };
+			],
+		],
+	];
+	const transport: GitHubTransport = async (method, path, body) => {
+		calls.push({ method, path });
+		if (method === "POST") return publish(body);
+		const response = responses.find(([matches]) => matches(path));
+		if (!response) throw new Error(`Unexpected fixture API: ${path}`);
+		return { status: 200, headers: {}, data: response[1]() };
 	};
 	const github = createGitHubProvider(transport);
 	const target: ModelTarget = {

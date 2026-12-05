@@ -80,6 +80,13 @@ export const ghTransport: GitHubTransport = (method, path, body) =>
 		child.stdin?.on("error", () => {});
 		child.stdin?.end(body === undefined ? undefined : JSON.stringify(body));
 	});
+const retryDelay = (response: GitHubResponse): number | undefined => {
+	const retry = response.headers["retry-after"];
+	const seconds = retry === undefined ? 1 : Number(retry);
+	const limited = response.status === 429 || (response.status === 403 && (retry !== undefined || response.headers["x-ratelimit-remaining"] === "0"));
+	if (!(limited || response.status >= 500) || !Number.isFinite(seconds) || seconds < 0 || seconds > 2) return undefined;
+	return Math.max(seconds * 1000, 100);
+};
 export const createGitHubClient = (
 	transport: GitHubTransport = ghTransport,
 	wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)),
@@ -88,15 +95,9 @@ export const createGitHubClient = (
 		for (let attempt = 0; ; attempt += 1) {
 			const response = await transport(method, path, body);
 			if (response.status >= 200 && response.status < 300) return response.data;
-			const retry = response.headers["retry-after"];
-			const seconds = retry === undefined ? 1 : Number(retry);
-			const limited =
-				response.status === 429 || (response.status === 403 && (retry !== undefined || response.headers["x-ratelimit-remaining"] === "0"));
-			if (method === "GET" && attempt === 0 && (limited || response.status >= 500) && Number.isFinite(seconds) && seconds >= 0 && seconds <= 2) {
-				await wait(Math.max(seconds * 1000, 100));
-				continue;
-			}
-			throw new GitHubError(response.status, retry);
+			const delay = method === "GET" && attempt === 0 ? retryDelay(response) : undefined;
+			if (delay === undefined) throw new GitHubError(response.status, response.headers["retry-after"]);
+			await wait(delay);
 		}
 	};
 	const list = async (path: string): Promise<unknown[]> => {

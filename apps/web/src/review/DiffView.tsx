@@ -61,7 +61,7 @@ export const DiffView = ({
 					if (!event.altKey || !["j", "k"].includes(event.key.toLowerCase())) return;
 					event.preventDefault();
 					const anchors = Array.from(event.currentTarget.querySelectorAll<HTMLElement>("[data-anchor]"));
-					const index = anchors.findIndex((entry) => entry === document.activeElement);
+					const index = document.activeElement instanceof HTMLElement ? anchors.indexOf(document.activeElement) : -1;
 					const next =
 						event.key.toLowerCase() === "j" ? anchors[(index + 1) % anchors.length] : anchors[(index - 1 + anchors.length) % anchors.length];
 					next?.focus();

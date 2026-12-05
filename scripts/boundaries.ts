@@ -1,19 +1,22 @@
 import ts from "typescript";
 
+const declaredModule = (node: ts.Node): string | undefined => {
+	if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier))
+		return node.moduleSpecifier.text;
+	if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument) && ts.isStringLiteral(node.argument.literal))
+		return node.argument.literal.text;
+	return undefined;
+};
+const isModuleCall = (node: ts.Node): node is ts.CallExpression =>
+	ts.isCallExpression(node) &&
+	(node.expression.kind === ts.SyntaxKind.ImportKeyword || (ts.isIdentifier(node.expression) && node.expression.text === "require"));
 export const importedModules = (text: string, filename: string): string[] => {
 	const source = ts.createSourceFile(filename, text, ts.ScriptTarget.Latest, true);
 	const imports: string[] = [];
 	const visit = (node: ts.Node) => {
-		if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) {
-			imports.push(node.moduleSpecifier.text);
-		}
-		if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument) && ts.isStringLiteral(node.argument.literal)) {
-			imports.push(node.argument.literal.text);
-		}
-		if (
-			ts.isCallExpression(node) &&
-			(node.expression.kind === ts.SyntaxKind.ImportKeyword || (ts.isIdentifier(node.expression) && node.expression.text === "require"))
-		) {
+		const declared = declaredModule(node);
+		if (declared !== undefined) imports.push(declared);
+		if (isModuleCall(node)) {
 			const argument = node.arguments[0];
 			if (!argument || !ts.isStringLiteral(argument)) throw new Error(`${filename}: nonliteral module import is forbidden`);
 			imports.push(argument.text);

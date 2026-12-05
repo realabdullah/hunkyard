@@ -3,56 +3,67 @@ import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createCorrectnessReviewer } from "@hunkyard/agents";
 import { createReviewService } from "@hunkyard/core";
-import { type ModelTarget, ModelTargetSchema, type ReviewOptions, ReviewOptionsSchema } from "@hunkyard/domain";
+import { type ModelTarget, ModelTargetSchema, type ReviewOptions, ReviewOptionsSchema, type ReviewSession } from "@hunkyard/domain";
 import { captureStaged } from "@hunkyard/git";
 import { createSqliteSessionStore } from "@hunkyard/storage";
 import { benchmarkCases, scriptedReviewer } from "./benchmark-cases";
 import { createGitFixture } from "./git-fixture";
 
-export const runQualityBenchmark = async (live?: {
+type LiveBenchmark = {
 	target: ModelTarget;
 	models: string[];
 	options: ReviewOptions;
 	secret: (target: ModelTarget) => Promise<string | undefined>;
-}) => {
+};
+
+const benchmarkTarget = (model: string, live?: LiveBenchmark): ModelTarget =>
+	live
+		? { ...live.target, model }
+		: ModelTargetSchema.parse({
+				model,
+				repository: "synthetic-benchmark",
+				cloudConsent: false,
+				maxTokens: 1000,
+				maxReviewTokens: 400000,
+			});
+const isSeededHit = (finding: ReviewSession["findings"][number]) =>
+	benchmarkCases.some((item) => finding.file === item.file && finding.line === 1 && finding.side === "new");
+const scoreRun = (result: ReviewSession) => {
+	const detected = new Set(result.findings.filter(isSeededHit).map((finding) => finding.file));
+	return {
+		status: result.status,
+		truePositives: detected.size,
+		falsePositives: result.findings.filter((finding) => !isSeededHit(finding)).length,
+		recall: detected.size / benchmarkCases.length,
+		precision: result.findings.length ? detected.size / result.findings.length : 0,
+		rawCandidates:
+			result.orchestration?.agents.filter((entry) => entry.id !== "verifier").reduce((sum, entry) => sum + entry.findings.length, 0) ?? 0,
+		finalFindings: result.findings.length,
+		reservedTokens: result.orchestration?.reservedTokens ?? 0,
+		error: result.error,
+	};
+};
+const stageBenchmarkCases = async (fixture: Awaited<ReturnType<typeof createGitFixture>>) => {
+	for (const item of benchmarkCases) {
+		await writeFile(join(fixture.root, item.file), `${item.bug}\n`);
+		await writeFile(join(fixture.root, `safe-${item.file}`), `${item.safe}\n`);
+	}
+	await fixture.git("add", ".");
+	return captureStaged(fixture.root);
+};
+
+export const runQualityBenchmark = async (live?: LiveBenchmark) => {
 	const fixture = await createGitFixture();
 	try {
-		for (const item of benchmarkCases) {
-			await writeFile(join(fixture.root, item.file), `${item.bug}\n`);
-			await writeFile(join(fixture.root, `safe-${item.file}`), `${item.safe}\n`);
-		}
-		await fixture.git("add", ".");
-		const snapshot = await captureStaged(fixture.root);
+		const snapshot = await stageBenchmarkCases(fixture);
 		const bundle = { version: 1 as const, instructions: [], sources: [], exclusions: [] };
 		const policy = {
 			...bundle,
 			hash: createHash("sha256").update(JSON.stringify(bundle)).digest("hex"),
 		};
-		const rows: {
-			model: string;
-			profile: string;
-			verify: boolean;
-			status: string;
-			truePositives: number;
-			falsePositives: number;
-			recall: number;
-			precision: number;
-			rawCandidates: number;
-			finalFindings: number;
-			reservedTokens: number;
-			elapsedMs: number;
-			error: string | undefined;
-		}[] = [];
+		const rows: ({ model: string; profile: string; verify: boolean; elapsedMs: number } & ReturnType<typeof scoreRun>)[] = [];
 		for (const model of live?.models ?? ["scripted-precise", "scripted-noisy"]) {
-			const target = live
-				? { ...live.target, model }
-				: ModelTargetSchema.parse({
-						model,
-						repository: "synthetic-benchmark",
-						cloudConsent: false,
-						maxTokens: 1000,
-						maxReviewTokens: 400000,
-					});
+			const target = benchmarkTarget(model, live);
 			const service = createReviewService({
 				root: fixture.root,
 				store: createSqliteSessionStore(fixture.root),
@@ -69,30 +80,7 @@ export const runQualityBenchmark = async (live?: {
 					await service.execute(session.id);
 					const result = await service.get(session.id);
 					if (!result) throw new Error("Missing benchmark run.");
-					const detected = new Set(
-						result.findings
-							.filter((finding) => benchmarkCases.some((item) => finding.file === item.file && finding.line === 1 && finding.side === "new"))
-							.map((finding) => finding.file),
-					);
-					const falsePositives = result.findings.filter(
-						(finding) => !benchmarkCases.some((item) => finding.file === item.file && finding.line === 1 && finding.side === "new"),
-					).length;
-					rows.push({
-						model,
-						profile,
-						verify,
-						status: result.status,
-						truePositives: detected.size,
-						falsePositives,
-						recall: detected.size / benchmarkCases.length,
-						precision: result.findings.length ? detected.size / result.findings.length : 0,
-						rawCandidates:
-							result.orchestration?.agents.filter((entry) => entry.id !== "verifier").reduce((sum, entry) => sum + entry.findings.length, 0) ?? 0,
-						finalFindings: result.findings.length,
-						reservedTokens: result.orchestration?.reservedTokens ?? 0,
-						error: result.error,
-						elapsedMs: Math.round(performance.now() - started),
-					});
+					rows.push({ model, profile, verify, ...scoreRun(result), elapsedMs: Math.round(performance.now() - started) });
 				}
 			await service.shutdown();
 		}

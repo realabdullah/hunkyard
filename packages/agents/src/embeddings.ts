@@ -1,11 +1,42 @@
 import { type ModelTarget, ModelTargetSchema, redactSecrets } from "@hunkyard/domain";
 import { createModelGateway, type ModelTransport, validateTarget } from "./transport";
 
+type EmbeddingProvider = "ollama" | "compatible";
+
+const embeddingRequests: Record<EmbeddingProvider, { path: string; body: (model: string, input: string[]) => object }> = {
+	ollama: { path: "/api/embed", body: (model, input) => ({ model, input, truncate: false }) },
+	compatible: { path: "/v1/embeddings", body: (model, input) => ({ model, input, encoding_format: "float" }) },
+};
+const orderedEmbedding = (entry: unknown, index: number) => {
+	if (!entry || typeof entry !== "object" || !("index" in entry) || entry.index !== index || !("embedding" in entry))
+		throw new Error("Invalid embedding ordering.");
+	return entry.embedding;
+};
+const responseVectors = (raw: unknown): unknown => {
+	if (!raw || typeof raw !== "object") throw new Error("Invalid embedding response.");
+	if ("embeddings" in raw) return raw.embeddings;
+	if ("data" in raw && Array.isArray(raw.data)) return raw.data.map(orderedEmbedding);
+	return null;
+};
+const isVector = (value: unknown): value is number[] =>
+	Array.isArray(value) && value.length > 0 && value.length <= 8192 && value.every((x: unknown) => typeof x === "number" && Number.isFinite(x));
+const normalizedVectors = (values: unknown[]) => {
+	let dimensions = 0;
+	return values.map((value) => {
+		if (!isVector(value)) throw new Error("Invalid embedding vector.");
+		dimensions ||= value.length;
+		if (value.length !== dimensions) throw new Error("Embedding dimension mismatch.");
+		const norm = Math.hypot(...value);
+		if (!norm || !Number.isFinite(norm)) throw new Error("Invalid embedding norm.");
+		return value.map((x) => x / norm);
+	});
+};
+
 export const createLocalEmbedder = (
 	options: {
 		model: string;
 		endpoint: string;
-		provider: "ollama" | "compatible";
+		provider: EmbeddingProvider;
 		granted: boolean;
 	},
 	transport?: ModelTransport,
@@ -24,6 +55,7 @@ export const createLocalEmbedder = (
 	validateTarget(target);
 
 	const gateway = createModelGateway({ transport });
+	const request = embeddingRequests[options.provider];
 
 	return {
 		provenance: {
@@ -36,59 +68,12 @@ export const createLocalEmbedder = (
 			if (!texts.length || texts.length > 8 || texts.some((text) => Buffer.byteLength(text) > 12000)) {
 				throw new Error("Embedding batch exceeds 8 inputs / 12 KB per input.");
 			}
-
 			const input = texts.map(redactSecrets);
-			const raw = await gateway.request(
-				target,
-				options.provider === "ollama" ? "/api/embed" : "/v1/embeddings",
-				options.provider === "ollama" ? { model: target.model, input, truncate: false } : { model: target.model, input, encoding_format: "float" },
-				AbortSignal.timeout(30000),
-			);
-
-			if (!raw || typeof raw !== "object") {
-				throw new Error("Invalid embedding response.");
-			}
-
-			const values =
-				"embeddings" in raw
-					? raw.embeddings
-					: "data" in raw && Array.isArray(raw.data)
-						? raw.data.map((entry: unknown, index: number) => {
-								if (!entry || typeof entry !== "object" || !("index" in entry) || entry.index !== index || !("embedding" in entry))
-									throw new Error("Invalid embedding ordering.");
-								return entry.embedding;
-							})
-						: null;
-
+			const values = responseVectors(await gateway.request(target, request.path, request.body(target.model, input), AbortSignal.timeout(30000)));
 			if (!Array.isArray(values) || values.length !== input.length) {
 				throw new Error("Embedding count mismatch.");
 			}
-
-			let dimensions = 0;
-			return values.map((value: unknown) => {
-				if (
-					!Array.isArray(value) ||
-					!value.length ||
-					value.length > 8192 ||
-					value.some((x: unknown) => typeof x !== "number" || !Number.isFinite(x))
-				) {
-					throw new Error("Invalid embedding vector.");
-				}
-
-				const vector = value as number[];
-				dimensions ||= vector.length;
-
-				if (vector.length !== dimensions) {
-					throw new Error("Embedding dimension mismatch.");
-				}
-
-				const norm = Math.hypot(...vector);
-				if (!norm || !Number.isFinite(norm)) {
-					throw new Error("Invalid embedding norm.");
-				}
-
-				return vector.map((x) => x / norm);
-			});
+			return normalizedVectors(values);
 		},
 	};
 };
