@@ -26,6 +26,7 @@ export const ContextManifestSchema = z.object({
 		)
 		.optional(),
 	omissions: z.array(OmissionSchema).optional(),
+	redactions: z.array(z.object({ path: safePath, count: z.number().int().positive() })).optional(),
 	usedBytes: z.number().int().nonnegative().optional(),
 	semantic: z
 		.object({

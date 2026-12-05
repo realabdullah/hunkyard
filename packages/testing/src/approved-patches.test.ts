@@ -113,3 +113,19 @@ test("an editor recreating the destination during publication wins; both byte st
 		await f.dispose();
 	}
 });
+test("a patch carrying redaction placeholders is refused before it can be written", async () => {
+	const f = await createInteractionFixture();
+	try {
+		await expect(
+			f.service.interaction.propose(f.session.id, {
+				revision: (await f.service.interaction.read(f.session.id)).revision,
+				runId: f.session.runId,
+				file: "example.ts",
+				replacement: 'export const token = "[REDACTED]";\n',
+			}),
+		).rejects.toThrow("redacted placeholders");
+		expect(await readFile(join(f.root, "example.ts"), "utf8")).toBe("export const value = 2;\n");
+	} finally {
+		await f.dispose();
+	}
+});

@@ -5,6 +5,7 @@ import {
 	PatchRequestSchema,
 	type ReviewSession,
 	RuleDecisionSchema,
+	redactionMarker,
 } from "@hunkyard/domain";
 import type { InteractionAccess } from "./interaction-access";
 import type { ReviewServiceDependencies } from "./ports";
@@ -38,6 +39,8 @@ export const createRemediationService = (deps: ReviewServiceDependencies, access
 				const session = await run(id, input.runId);
 				if (input.findingId && !session.findings.some((finding) => finding.id === input.findingId && finding.file === input.file))
 					throw new Error("Patch finding must identify this file in the retained run.");
+				if (input.replacement.includes(redactionMarker) && !deps.patch.source(session, input.file).includes(redactionMarker))
+					throw new Error("This patch contains redacted placeholders in place of real code, so it can't be proposed. Ask for a new draft.");
 				const prepared = await deps.patch.prepare(session, input.file, input.replacement);
 				state.patches.push({
 					id: globalThis.crypto.randomUUID(),

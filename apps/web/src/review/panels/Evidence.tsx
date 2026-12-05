@@ -82,6 +82,8 @@ export const EvidencePanel = () => {
 	const { snapshot, context, policy, plan, orchestration } = session;
 	const included = context?.files.length ?? 0;
 	const omissions = [...(snapshot.omissions ?? []), ...(context?.omissions ?? [])];
+	const redactions = context?.redactions ?? [];
+	const redactedValues = redactions.reduce((total, entry) => total + entry.count, 0);
 	const omissionGroups = new Map<string, string[]>();
 	for (const entry of omissions) {
 		const paths = omissionGroups.get(entry.reason) ?? [];
@@ -189,10 +191,29 @@ export const EvidencePanel = () => {
 								</details>
 							))}
 						</div>
-					) : (
+					) : redactions.length === 0 ? (
 						<p className="evidence-ok">
 							<Icon name="check" size={12} /> Nothing omitted.
 						</p>
+					) : null}
+					{redactions.length > 0 && (
+						<details className="omission-group" open={redactions.length <= 3}>
+							<summary>
+								<span>
+									Secret-like values hidden from reviewers: {redactedValues} {redactedValues === 1 ? "value" : "values"}
+								</span>
+								<small>
+									{redactions.length} {redactions.length === 1 ? "file" : "files"}
+								</small>
+							</summary>
+							<ul className="omissions">
+								{redactions.map((entry) => (
+									<li key={entry.path}>
+										<code>{entry.path}</code> · {entry.count}
+									</li>
+								))}
+							</ul>
+						</details>
 					)}
 					{diagnostics.map((message) => (
 						<p key={message} className="note">

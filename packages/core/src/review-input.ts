@@ -1,5 +1,7 @@
 import {
 	type ContextManifest,
+	countRedactions,
+	diffSections,
 	excludedPath,
 	isHostedProvider,
 	type ModelTarget,
@@ -13,6 +15,13 @@ import { createReviewPlan } from "./review-plan";
 
 export const changedPaths = (snapshot: ReviewSnapshot) =>
 	snapshot.changes.flatMap((change) => [change.oldPath, change.newPath]).filter((path): path is string => path !== null);
+
+const withRedactions = (context: ContextManifest, snapshot: ReviewSnapshot): ContextManifest => {
+	const redactions = diffSections(snapshot)
+		.map((section) => ({ path: section.newPath ?? section.oldPath ?? "", count: countRedactions(section.text) }))
+		.filter((entry) => entry.count > 0 && context.files.includes(entry.path));
+	return redactions.length ? { ...context, redactions } : context;
+};
 
 export const captureSnapshot = (deps: ReviewServiceDependencies, request: unknown, exclusions: string[]) =>
 	deps.capture ? deps.capture(deps.root, request, exclusions) : deps.captureStaged(deps.root);
@@ -91,6 +100,6 @@ export const prepareReviewInput = async (
 		policy,
 		findings: [],
 		instructions: policy.instructions,
-		context,
+		context: withRedactions(context, frozen),
 	};
 };

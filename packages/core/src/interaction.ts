@@ -4,6 +4,7 @@ import {
 	type Interaction,
 	PatchDraftRequestSchema,
 	ReactionRequestSchema,
+	restoreRedactedLines,
 	StatusRequestSchema,
 } from "@hunkyard/domain";
 import { effectiveStatus } from "./finding-status";
@@ -78,7 +79,8 @@ export const createInteractionService = (deps: ReviewServiceDependencies, writab
 		});
 		const answer = state.messages[state.messages.length - 1];
 		if (answer?.actor !== "assistant") throw new Error("No patch draft answer.");
-		return remediation.propose(id, { revision: state.revision, runId: input.runId, file: input.file, replacement: answer.text, ...findingId });
+		const replacement = restoreRedactedLines(source, answer.text);
+		return remediation.propose(id, { revision: state.revision, runId: input.runId, file: input.file, replacement, ...findingId });
 	};
 
 	const transition = (id: string, findingId: string, raw: unknown) =>
