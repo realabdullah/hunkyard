@@ -1,9 +1,9 @@
 {
-  "name": "@hunkyard/git",
-  "version": "0.1.0",
-  "type": "module",
-  "exports": "./src/index.ts",
-  "dependencies": {
-    "@hunkyard/domain": "workspace:*"
-  }
+	"name": "@hunkyard/git",
+	"version": "0.1.0",
+	"type": "module",
+	"exports": "./src/index.ts",
+	"dependencies": {
+		"@hunkyard/domain": "workspace:*"
+	}
 }

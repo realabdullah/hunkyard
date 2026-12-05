@@ -1,14 +1,14 @@
 {
-  "name": "@hunkyard/cli",
-  "private": true,
-  "type": "module",
-  "dependencies": {
-    "@hunkyard/git": "workspace:*",
-    "@hunkyard/server": "workspace:*",
-    "@hunkyard/context": "workspace:*",
-    "@hunkyard/agents": "workspace:*",
-    "@hunkyard/storage": "workspace:*",
-    "@hunkyard/domain": "workspace:*",
-    "@hunkyard/core": "workspace:*"
-  }
+	"name": "@hunkyard/cli",
+	"private": true,
+	"type": "module",
+	"dependencies": {
+		"@hunkyard/git": "workspace:*",
+		"@hunkyard/server": "workspace:*",
+		"@hunkyard/context": "workspace:*",
+		"@hunkyard/agents": "workspace:*",
+		"@hunkyard/storage": "workspace:*",
+		"@hunkyard/domain": "workspace:*",
+		"@hunkyard/core": "workspace:*"
+	}
 }

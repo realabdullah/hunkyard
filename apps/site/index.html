@@ -14,10 +14,10 @@
         if (localStorage.getItem('theme') === 'dark') document.documentElement.dataset.theme = 'dark';
       } catch {}
       // Lay the canvas out before first paint and hold it back until the entrance plays.
-      (function (root) {
+      ((root) => {
         if (matchMedia('(min-width: 860px)').matches) root.classList.add('canvas');
         root.classList.add('booting');
-        setTimeout(function () { root.classList.remove('booting'); }, 4000);
+        setTimeout(() => { root.classList.remove('booting'); }, 4000);
       })(document.documentElement);
     </script>
   </head>

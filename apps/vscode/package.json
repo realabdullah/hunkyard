@@ -1,73 +1,73 @@
 {
-  "name": "hunkyard-vscode",
-  "displayName": "Hunkyard",
-  "publisher": "hunkyard",
-  "description": "Explicit, local-first Git reviews with frozen finding sources.",
-  "version": "0.2.0",
-  "private": true,
-  "engines": {
-    "vscode": "^1.95.0"
-  },
-  "main": "./dist/extension.cjs",
-  "extensionKind": [
-    "workspace"
-  ],
-  "capabilities": {
-    "untrustedWorkspaces": {
-      "supported": false
-    },
-    "virtualWorkspaces": {
-      "supported": false
-    }
-  },
-  "contributes": {
-    "commands": [
-      {
-        "command": "hunkyard.reviewStaged",
-        "title": "Hunkyard: Review Staged Changes"
-      },
-      {
-        "command": "hunkyard.history",
-        "title": "Hunkyard: Open Local Review History"
-      },
-      {
-        "command": "hunkyard.clear",
-        "title": "Hunkyard: Clear Findings View"
-      }
-    ],
-    "configuration": {
-      "title": "Hunkyard",
-      "properties": {
-        "hunkyard.executable": {
-          "type": "string",
-          "default": "hunkyard",
-          "scope": "machine",
-          "description": "Trusted installed Hunkyard CLI executable. Only user settings are read; repository settings are ignored."
-        },
-        "hunkyard.nodeExecutable": {
-          "type": "string",
-          "default": "node",
-          "scope": "machine",
-          "description": "Node.js 22.22+ executable for an absolute cli.mjs path, required on Windows. Only user settings are read."
-        }
-      }
-    },
-    "views": {
-      "explorer": [
-        {
-          "id": "hunkyard.findings",
-          "name": "Hunkyard Findings"
-        }
-      ]
-    }
-  },
-  "devDependencies": {
-    "@types/vscode": "1.95.0"
-  },
-  "dependencies": {
-    "@hunkyard/domain": "workspace:*"
-  },
-  "exports": {
-    "./bridge": "./src/bridge.ts"
-  }
+	"name": "hunkyard-vscode",
+	"displayName": "Hunkyard",
+	"publisher": "hunkyard",
+	"description": "Explicit, local-first Git reviews with frozen finding sources.",
+	"version": "0.2.0",
+	"private": true,
+	"engines": {
+		"vscode": "^1.95.0"
+	},
+	"main": "./dist/extension.cjs",
+	"extensionKind": [
+		"workspace"
+	],
+	"capabilities": {
+		"untrustedWorkspaces": {
+			"supported": false
+		},
+		"virtualWorkspaces": {
+			"supported": false
+		}
+	},
+	"contributes": {
+		"commands": [
+			{
+				"command": "hunkyard.reviewStaged",
+				"title": "Hunkyard: Review Staged Changes"
+			},
+			{
+				"command": "hunkyard.history",
+				"title": "Hunkyard: Open Local Review History"
+			},
+			{
+				"command": "hunkyard.clear",
+				"title": "Hunkyard: Clear Findings View"
+			}
+		],
+		"configuration": {
+			"title": "Hunkyard",
+			"properties": {
+				"hunkyard.executable": {
+					"type": "string",
+					"default": "hunkyard",
+					"scope": "machine",
+					"description": "Trusted installed Hunkyard CLI executable. Only user settings are read; repository settings are ignored."
+				},
+				"hunkyard.nodeExecutable": {
+					"type": "string",
+					"default": "node",
+					"scope": "machine",
+					"description": "Node.js 22.22+ executable for an absolute cli.mjs path, required on Windows. Only user settings are read."
+				}
+			}
+		},
+		"views": {
+			"explorer": [
+				{
+					"id": "hunkyard.findings",
+					"name": "Hunkyard Findings"
+				}
+			]
+		}
+	},
+	"devDependencies": {
+		"@types/vscode": "1.95.0"
+	},
+	"dependencies": {
+		"@hunkyard/domain": "workspace:*"
+	},
+	"exports": {
+		"./bridge": "./src/bridge.ts"
+	}
 }

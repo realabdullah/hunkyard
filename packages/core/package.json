@@ -1,12 +1,12 @@
 {
-  "name": "@hunkyard/core",
-  "version": "0.1.0",
-  "type": "module",
-  "exports": {
-    ".": "./src/index.ts",
-    "./ports": "./src/ports.ts"
-  },
-  "dependencies": {
-    "@hunkyard/domain": "workspace:*"
-  }
+	"name": "@hunkyard/core",
+	"version": "0.1.0",
+	"type": "module",
+	"exports": {
+		".": "./src/index.ts",
+		"./ports": "./src/ports.ts"
+	},
+	"dependencies": {
+		"@hunkyard/domain": "workspace:*"
+	}
 }

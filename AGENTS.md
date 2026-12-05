@@ -20,6 +20,17 @@ You may modify necessary code, install appropriate dependencies, run checks and 
 
 Use strict TypeScript and cohesive modules with clear package boundaries; prefer readable arrow functions, explicit contracts, Zod at untrusted boundaries, predictable error handling and composition. Avoid unjustified `any`, big speculative frameworks, redundant code, premature abstractions, giant files, unrelated refactors and excessive dependencies. Never silently mutate a developer working tree from AI suggestions. Preserve immutable review inputs and finding provenance. Maintain local-first design and configurable hosted/local AI providers.
 
+## Code style
+
+- **Format and lint:** Biome only (`pnpm format`, `pnpm lint`): tabs, double quotes, semicolons, 150 columns, sorted imports, `recommended` rules plus `noNonNullAssertion`, `useImportType` and `noParameterAssign`. Cognitive complexity of 15 or less per function.
+- **Functions:** arrow functions only; a multi-line body uses braces and an explicit `return`. Early returns, no nested ternaries. A lookup table replaces a `switch` or `if` chain over a kind.
+- **Parameters:** more than two optional parameters become one options object.
+- **Files:** one concept per file, about 250 lines for logic and 300 for a component. A package `index.ts` only re-exports.
+- **Names:** say what the thing is or does, in plain words. Inline anything used once (schema, type, constant); name it only when reused or replacing a magic value.
+- **Comments:** only a one-line "why" for a quirk the code can't show. No story comments.
+- **Types:** Zod at boundaries, inferred types inside. No `as` casts except one central cast in a lookup table.
+- **Tests:** beside the code they guard (`snapshot.test.ts` next to `snapshot.ts`), named for the behaviour. `packages/testing` holds only shared fixtures and cross-package contract tests.
+
 ## Testing — meaningful, proportionate, non-ceremonial
 
 Tests must earn their existence. Focus tests where they protect meaningful behavior and risky boundaries: staged snapshot accuracy (including partial staging), review-state transitions, instruction precedence, local-only network/egress policy, model fallback rules, AI output and source-range validation, filesystem safety and approved patch behavior, and regressions. Prefer focused integration or contract tests when those provide stronger assurance than many mocked unit tests. Use typecheck, lint and targeted manual verification when they give better value. Avoid trivial getter/setter tests, implementation-mirroring tests, indiscriminate snapshots, repeated equivalent cases, excessive mocking and arbitrary coverage targets. Do not skip necessary security or correctness validation to reduce test count. Never claim checks passed if not run.

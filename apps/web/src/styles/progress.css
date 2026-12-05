@@ -1,346 +1,346 @@
 /* Live review progress: a docked strip under the review header, or a card while loading. */
 .run-progress {
-  display: grid;
-  gap: var(--sp-3);
-  padding: var(--sp-3) var(--sp-5) var(--sp-4);
-  background: var(--surface);
-  border-bottom: 1px solid var(--line);
-  font-size: var(--fs-ui);
-  flex: none;
+	display: grid;
+	gap: var(--sp-3);
+	padding: var(--sp-3) var(--sp-5) var(--sp-4);
+	background: var(--surface);
+	border-bottom: 1px solid var(--line);
+	font-size: var(--fs-ui);
+	flex: none;
 }
 .review-loading-progress {
-  display: grid;
-  gap: var(--sp-3);
-  justify-items: center;
-  width: min(680px, calc(100vw - 32px));
+	display: grid;
+	gap: var(--sp-3);
+	justify-items: center;
+	width: min(680px, calc(100vw - 32px));
 }
 .review-loading-progress .run-progress {
-  width: 100%;
-  border: 1px solid var(--line);
-  border-radius: var(--r-lg);
-  box-shadow: var(--shadow-1);
-  padding: var(--sp-4) var(--sp-5) var(--sp-5);
+	width: 100%;
+	border: 1px solid var(--line);
+	border-radius: var(--r-lg);
+	box-shadow: var(--shadow-1);
+	padding: var(--sp-4) var(--sp-5) var(--sp-5);
 }
 .review-loading-progress > p {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-1h);
+	display: inline-flex;
+	align-items: center;
+	gap: var(--sp-1h);
 }
 
 .rp-head {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-3);
-  min-width: 0;
+	display: flex;
+	align-items: center;
+	gap: var(--sp-3);
+	min-width: 0;
 }
 .rp-status {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-2);
+	flex: none;
+	display: inline-flex;
+	align-items: center;
+	gap: var(--sp-2);
 }
 .rp-status strong {
-  white-space: nowrap;
-  font-size: var(--fs-title);
-  font-weight: var(--fw-semibold);
+	white-space: nowrap;
+	font-size: var(--fs-title);
+	font-weight: var(--fw-semibold);
 }
 .rp-clock,
 .rp-timer {
-  font-family: var(--mono);
-  font-size: var(--fs-meta);
-  font-variant-numeric: tabular-nums;
-  color: var(--text-3);
+	font-family: var(--mono);
+	font-size: var(--fs-meta);
+	font-variant-numeric: tabular-nums;
+	color: var(--text-3);
 }
 .rp-target {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-1);
-  color: var(--text-3);
-  font-size: var(--fs-meta);
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+	display: inline-flex;
+	align-items: center;
+	gap: var(--sp-1);
+	color: var(--text-3);
+	font-size: var(--fs-meta);
+	min-width: 0;
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
 }
 .rp-actions {
-  margin-left: auto;
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-1);
+	margin-left: auto;
+	flex: none;
+	display: inline-flex;
+	align-items: center;
+	gap: var(--sp-1);
 }
 .rp-summary {
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  color: var(--text-2);
-  font-size: var(--fs-meta);
+	min-width: 0;
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+	color: var(--text-2);
+	font-size: var(--fs-meta);
 }
 .run-progress.is-failed .rp-summary {
-  color: var(--red-ink);
+	color: var(--red-ink);
 }
 .run-progress:not(:has(.rp-phases)) {
-  padding-bottom: var(--sp-3);
+	padding-bottom: var(--sp-3);
 }
 .rp-glyph {
-  display: inline-grid;
-  place-items: center;
-  width: 18px;
-  height: 18px;
-  border-radius: var(--r-full);
-  background: var(--text);
-  color: var(--surface);
+	display: inline-grid;
+	place-items: center;
+	width: 18px;
+	height: 18px;
+	border-radius: var(--r-full);
+	background: var(--text);
+	color: var(--surface);
 }
 .rp-glyph.is-failed {
-  background: var(--red-ink);
+	background: var(--red-ink);
 }
 .rp-glyph.is-cancelled {
-  background: var(--text-3);
+	background: var(--text-3);
 }
 
 /* Phases: five nodes joined by a hairline that fills in as the run advances. */
 .rp-phases {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  margin: 0;
-  padding: 0;
-  list-style: none;
+	display: grid;
+	grid-template-columns: repeat(5, minmax(0, 1fr));
+	margin: 0;
+	padding: 0;
+	list-style: none;
 }
 .rp-phase {
-  position: relative;
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: var(--sp-2);
-  align-items: start;
-  padding-right: var(--sp-3);
+	position: relative;
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr);
+	gap: var(--sp-2);
+	align-items: start;
+	padding-right: var(--sp-3);
 }
 .rp-phase:not(:last-child)::after {
-  content: "";
-  position: absolute;
-  top: 8px;
-  left: 24px;
-  right: var(--sp-2);
-  height: 1px;
-  background: var(--line);
-  transform-origin: left;
+	content: "";
+	position: absolute;
+	top: 8px;
+	left: 24px;
+	right: var(--sp-2);
+	height: 1px;
+	background: var(--line);
+	transform-origin: left;
 }
 .rp-phase.is-done:not(:last-child)::after {
-  background: var(--text-3);
+	background: var(--text-3);
 }
 .rp-node {
-  position: relative;
-  z-index: 1;
-  display: grid;
-  place-items: center;
-  width: 16px;
-  height: 16px;
-  border-radius: var(--r-full);
-  border: 1px solid var(--line-strong);
-  background: var(--surface);
-  color: var(--surface);
-  transition:
-    background var(--t-base) var(--ease-out),
-    border-color var(--t-base) var(--ease-out);
+	position: relative;
+	z-index: 1;
+	display: grid;
+	place-items: center;
+	width: 16px;
+	height: 16px;
+	border-radius: var(--r-full);
+	border: 1px solid var(--line-strong);
+	background: var(--surface);
+	color: var(--surface);
+	transition:
+		background var(--t-base) var(--ease-out),
+		border-color var(--t-base) var(--ease-out);
 }
 .rp-phase.is-done .rp-node {
-  background: var(--text);
-  border-color: var(--text);
+	background: var(--text);
+	border-color: var(--text);
 }
 .rp-phase.is-failed .rp-node {
-  background: var(--red-ink);
-  border-color: var(--red-ink);
+	background: var(--red-ink);
+	border-color: var(--red-ink);
 }
 .rp-phase.is-active .rp-node {
-  border-color: var(--text);
+	border-color: var(--text);
 }
 .rp-phase.is-active .rp-node::before {
-  content: "";
-  width: 6px;
-  height: 6px;
-  border-radius: var(--r-full);
-  background: var(--text);
-  animation: rp-pulse 1.4s var(--ease) infinite;
+	content: "";
+	width: 6px;
+	height: 6px;
+	border-radius: var(--r-full);
+	background: var(--text);
+	animation: rp-pulse 1.4s var(--ease) infinite;
 }
 .rp-label {
-  display: grid;
-  gap: 1px;
-  line-height: var(--lh-snug);
-  font-weight: var(--fw-medium);
-  position: relative;
-  z-index: 1;
-  background: var(--surface);
-  padding-right: var(--sp-2);
-  justify-self: start;
-  max-width: 100%;
+	display: grid;
+	gap: 1px;
+	line-height: var(--lh-snug);
+	font-weight: var(--fw-medium);
+	position: relative;
+	z-index: 1;
+	background: var(--surface);
+	padding-right: var(--sp-2);
+	justify-self: start;
+	max-width: 100%;
 }
 .rp-label small {
-  color: var(--text-3);
-  font-size: var(--fs-meta);
-  font-weight: var(--fw-regular);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+	color: var(--text-3);
+	font-size: var(--fs-meta);
+	font-weight: var(--fw-regular);
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
 }
 .rp-phase.is-pending .rp-label {
-  color: var(--text-3);
+	color: var(--text-3);
 }
 .rp-phase.is-failed .rp-label {
-  color: var(--red-ink);
+	color: var(--red-ink);
 }
 
 /* Reviewers */
 .rp-agents {
-  display: grid;
-  gap: 1px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  border: 1px solid var(--line);
-  border-radius: var(--r);
-  overflow: hidden;
-  background: var(--line);
+	display: grid;
+	gap: 1px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	border: 1px solid var(--line);
+	border-radius: var(--r);
+	overflow: hidden;
+	background: var(--line);
 }
 .rp-agent {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--sp-3);
-  padding: var(--sp-2) var(--sp-3);
-  background: var(--surface);
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr) auto;
+	align-items: center;
+	gap: var(--sp-3);
+	padding: var(--sp-2) var(--sp-3);
+	background: var(--surface);
 }
 .rp-agent-text {
-  display: grid;
-  gap: 1px;
-  min-width: 0;
+	display: grid;
+	gap: 1px;
+	min-width: 0;
 }
 .rp-agent-text strong {
-  font-weight: var(--fw-medium);
+	font-weight: var(--fw-medium);
 }
 .rp-agent-text span,
 .rp-agent-text small {
-  color: var(--text-2);
-  font-size: var(--fs-meta);
+	color: var(--text-2);
+	font-size: var(--fs-meta);
 }
 .rp-agent-text small {
-  color: var(--text-3);
+	color: var(--text-3);
 }
 .rp-agent-text small.is-error,
 .rp-agent.is-failed .rp-agent-text span {
-  color: var(--red-ink);
+	color: var(--red-ink);
 }
 .rp-agent.is-queued .rp-agent-text span {
-  color: var(--text-3);
+	color: var(--text-3);
 }
 .rp-agent.is-waiting .rp-agent-text span::after {
-  content: "";
-  display: inline-block;
-  width: 1.2em;
-  text-align: left;
-  animation: rp-ellipsis 1.2s steps(4, end) infinite;
+	content: "";
+	display: inline-block;
+	width: 1.2em;
+	text-align: left;
+	animation: rp-ellipsis 1.2s steps(4, end) infinite;
 }
 
 /* Budget and omissions */
 .rp-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: var(--sp-2) var(--sp-4);
-  color: var(--text-3);
-  font-size: var(--fs-meta);
-  font-variant-numeric: tabular-nums;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: var(--sp-2) var(--sp-4);
+	color: var(--text-3);
+	font-size: var(--fs-meta);
+	font-variant-numeric: tabular-nums;
 }
 .rp-budget,
 .rp-omissions {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: var(--sp-1);
+	display: flex;
+	flex-direction: column;
+	align-items: flex-end;
+	gap: var(--sp-1);
 }
 .rp-omitted {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-2);
+	display: inline-flex;
+	align-items: center;
+	gap: var(--sp-2);
 }
 .rp-omitted {
-  color: var(--orange-ink);
+	color: var(--orange-ink);
 }
 .rp-omitted .link {
-  font-size: inherit;
+	font-size: inherit;
 }
 .rp-meter {
-  width: 72px;
-  height: 4px;
-  border-radius: var(--r-full);
-  background: var(--surface-sunk);
-  box-shadow: inset 0 0 0 1px var(--line);
-  overflow: hidden;
+	width: 72px;
+	height: 4px;
+	border-radius: var(--r-full);
+	background: var(--surface-sunk);
+	box-shadow: inset 0 0 0 1px var(--line);
+	overflow: hidden;
 }
 .rp-meter i {
-  display: block;
-  height: 100%;
-  background: var(--text-2);
-  transition: width var(--t-base) var(--ease-out);
+	display: block;
+	height: 100%;
+	background: var(--text-2);
+	transition: width var(--t-base) var(--ease-out);
 }
 .rp-error {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--sp-1) var(--sp-3);
-  margin: 0;
-  padding: var(--sp-2) var(--sp-3);
-  border-radius: var(--r);
-  background: var(--red-tint);
-  color: var(--red-ink);
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: var(--sp-1) var(--sp-3);
+	margin: 0;
+	padding: var(--sp-2) var(--sp-3);
+	border-radius: var(--r);
+	background: var(--red-tint);
+	color: var(--red-ink);
 }
 .rp-error .link {
-  color: inherit;
+	color: inherit;
 }
 
 @keyframes rp-pulse {
-  50% {
-    transform: scale(0.6);
-    opacity: 0.5;
-  }
+	50% {
+		transform: scale(0.6);
+		opacity: 0.5;
+	}
 }
 @keyframes rp-ellipsis {
-  0% {
-    content: "";
-  }
-  25% {
-    content: ".";
-  }
-  50% {
-    content: "..";
-  }
-  75% {
-    content: "...";
-  }
+	0% {
+		content: "";
+	}
+	25% {
+		content: ".";
+	}
+	50% {
+		content: "..";
+	}
+	75% {
+		content: "...";
+	}
 }
 @media (prefers-reduced-motion: reduce) {
-  .rp-phase.is-active .rp-node::before,
-  .rp-agent.is-waiting .rp-agent-text span::after {
-    animation: none;
-  }
+	.rp-phase.is-active .rp-node::before,
+	.rp-agent.is-waiting .rp-agent-text span::after {
+		animation: none;
+	}
 }
 @media (max-width: 720px) {
-  .run-progress {
-    padding-inline: var(--sp-4);
-  }
-  .rp-phase {
-    gap: var(--sp-1);
-    padding-right: var(--sp-1);
-  }
-  .rp-phase:not(:last-child)::after {
-    display: none;
-  }
-  .rp-label {
-    font-size: var(--fs-micro);
-  }
-  .rp-label small,
-  .rp-target {
-    display: none;
-  }
+	.run-progress {
+		padding-inline: var(--sp-4);
+	}
+	.rp-phase {
+		gap: var(--sp-1);
+		padding-right: var(--sp-1);
+	}
+	.rp-phase:not(:last-child)::after {
+		display: none;
+	}
+	.rp-label {
+		font-size: var(--fs-micro);
+	}
+	.rp-label small,
+	.rp-target {
+		display: none;
+	}
 }

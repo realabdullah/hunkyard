@@ -1,18 +1,18 @@
 {
-  "name": "@hunkyard/testing",
-  "version": "0.1.0",
-  "private": true,
-  "type": "module",
-  "exports": "./src/index.ts",
-  "dependencies": {
-    "@hunkyard/domain": "workspace:*",
-    "@hunkyard/core": "workspace:*",
-    "@hunkyard/git": "workspace:*",
-    "@hunkyard/storage": "workspace:*",
-    "@hunkyard/context": "workspace:*",
-    "@hunkyard/agents": "workspace:*",
-    "@hunkyard/server": "workspace:*",
-    "@hunkyard/providers": "workspace:*",
-    "hunkyard-vscode": "workspace:*"
-  }
+	"name": "@hunkyard/testing",
+	"version": "0.1.0",
+	"private": true,
+	"type": "module",
+	"exports": "./src/index.ts",
+	"dependencies": {
+		"@hunkyard/domain": "workspace:*",
+		"@hunkyard/core": "workspace:*",
+		"@hunkyard/git": "workspace:*",
+		"@hunkyard/storage": "workspace:*",
+		"@hunkyard/context": "workspace:*",
+		"@hunkyard/agents": "workspace:*",
+		"@hunkyard/server": "workspace:*",
+		"@hunkyard/providers": "workspace:*",
+		"hunkyard-vscode": "workspace:*"
+	}
 }
