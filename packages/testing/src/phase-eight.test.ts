@@ -94,7 +94,7 @@ test("workflow validates dependencies and preserves ordered, budgeted, immutable
 		expect(reopened?.findings).toHaveLength(1);
 		if (!reopened) throw new Error("Missing result");
 		expect(frozenFindingSource(reopened, reopened.findings[0]?.id ?? "").text).toContain(benchmarkCases[0]?.bug);
-		await service.rerun(session.id, reopened.revision, false);
+		await service.rerun(session.id, reopened.revision, { recapture: false });
 		await service.execute(session.id);
 		expect(await store.runs(session.id)).toHaveLength(2);
 		expect(calls).toEqual(["correctness", "security", "verifier", "correctness", "security", "verifier"]);
@@ -449,9 +449,11 @@ test("a large change is trimmed to each reviewer share of the run budget instead
 			loadTarget: async () => target,
 			loadReviewOptions: async () => ReviewOptionsSchema.parse({ profile: "quick" }),
 			buildContext: (frozen, resolved, contextTarget) => collectContext(frozen, resolved, contextTarget, reader),
-			agent: createCorrectnessReviewer(async (_url, body) => {
-				prompts.push(Buffer.byteLength(JSON.stringify(body)));
-				return { message: { content: '{"findings":[]}' } };
+			agent: createCorrectnessReviewer({
+				transport: async (_url, body) => {
+					prompts.push(Buffer.byteLength(JSON.stringify(body)));
+					return { message: { content: '{"findings":[]}' } };
+				},
 			}),
 		});
 		const session = await service.start({}, { profile: "quick" });

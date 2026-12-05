@@ -134,7 +134,11 @@ export const createApi = (deps: {
 	});
 	app.post("/api/v1/sessions/:id/runs", async (c) => {
 		const input = RunRequestSchema.parse(await c.req.json());
-		const session = await deps.service.rerun(c.req.param("id"), input.revision, input.recapture, input.review, input.paths);
+		const session = await deps.service.rerun(c.req.param("id"), input.revision, {
+			recapture: input.recapture,
+			review: input.review,
+			paths: input.paths,
+		});
 		if (!session) return problem(c, 404, "Session not found");
 		launch(session.id);
 		return c.json(session, 202);
@@ -162,7 +166,7 @@ export const createApi = (deps: {
 	app.post("/api/v1/sessions/:id/github/refresh", async (c) => {
 		const input = PullRequestRefreshSchema.parse(await c.req.json());
 		await deps.service.github.context(c.req.param("id"));
-		const session = await deps.service.rerun(c.req.param("id"), input.revision, true, undefined, undefined, input.allowGitHub);
+		const session = await deps.service.rerun(c.req.param("id"), input.revision, { recapture: true, allowGitHub: input.allowGitHub });
 		if (!session) return problem(c, 404, "Session not found");
 		launch(session.id);
 		return c.json(session, 202);

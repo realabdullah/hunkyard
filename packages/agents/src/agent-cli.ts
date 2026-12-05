@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { constants } from "node:fs";
+import { constants, type Stats } from "node:fs";
 import { access, lstat, mkdir, mkdtemp, readdir, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { delimiter, isAbsolute, join } from "node:path";
@@ -64,14 +64,21 @@ const parseJson = (text: string, label: string): unknown => {
 const parseClaude = (stdout: string): CliReply => {
 	const result = ClaudeCliResultSchema.parse(parseJson(stdout.trim(), "Claude Code"));
 	if (result.is_error) throw new Error(`Claude Code: ${result.result.slice(0, 300)}`);
-	const usage = result.usage;
+	const { usage } = result;
+	if (!usage) return { text: result.result };
 	return {
 		text: result.result,
-		...(usage && {
-			inputTokens: usage.input_tokens + (usage.cache_read_input_tokens ?? 0) + (usage.cache_creation_input_tokens ?? 0),
-			outputTokens: usage.output_tokens,
-		}),
+		inputTokens: usage.input_tokens + (usage.cache_read_input_tokens ?? 0) + (usage.cache_creation_input_tokens ?? 0),
+		outputTokens: usage.output_tokens,
 	};
+};
+
+const applyCodexEvent = (reply: CliReply | undefined, event: ReturnType<typeof CodexCliEventSchema.parse>): CliReply | undefined => {
+	if (event.type === "item.completed") return { ...reply, text: event.item.text };
+	if (event.type === "turn.failed") throw new Error(`Codex: ${event.error.message}`);
+	if (event.type === "error") throw new Error(`Codex: ${event.message}`);
+	if (!reply) return reply;
+	return { ...reply, inputTokens: event.usage.input_tokens, outputTokens: event.usage.output_tokens };
 };
 
 const parseCodex = (stdout: string): CliReply => {
@@ -79,17 +86,7 @@ const parseCodex = (stdout: string): CliReply => {
 	for (const line of stdout.split("\n")) {
 		if (!line.trim()) continue;
 		const event = CodexCliEventSchema.safeParse(parseJson(line, "Codex"));
-		if (!event.success) continue;
-		const data = event.data;
-		if (data.type === "item.completed") reply = { ...reply, text: data.item.text };
-		else if (data.type === "turn.completed" && reply)
-			reply = {
-				...reply,
-				inputTokens: data.usage.input_tokens,
-				outputTokens: data.usage.output_tokens,
-			};
-		else if (data.type === "turn.failed") throw new Error(`Codex: ${data.error.message}`);
-		else if (data.type === "error") throw new Error(`Codex: ${data.message}`);
+		if (event.success) reply = applyCodexEvent(reply, event.data);
 	}
 	if (!reply) throw new Error("Codex finished without an answer.");
 	return reply;
@@ -118,12 +115,14 @@ const adapters: Partial<Record<Provider, Adapter>> = {
 		],
 		input: (_system, conversation) => conversation,
 		// A throwaway home and config folder keep every file Claude Code writes inside the run folder.
-		env: (run, token) => ({
-			HOME: run.home,
-			CLAUDE_CONFIG_DIR: join(run.home, ".claude"),
-			CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
-			...(token ? { CLAUDE_CODE_OAUTH_TOKEN: token } : {}),
-		}),
+		env: (run, token) => {
+			return {
+				HOME: run.home,
+				CLAUDE_CONFIG_DIR: join(run.home, ".claude"),
+				CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
+				...(token ? { CLAUDE_CODE_OAUTH_TOKEN: token } : {}),
+			};
+		},
 		parse: parseClaude,
 		login: async (token) =>
 			token ? { ready: true, detail: "Token available.", origin: "https://api.anthropic.com" } : { ready: false, detail: missingToken },
@@ -203,6 +202,9 @@ const resolveExecutable = async (adapter: Adapter) => {
 	throw new Error(`${adapter.label} CLI (\`${adapter.binary}\`) was not found on PATH.`);
 };
 
+const isStaleRunFolder = (stat: Stats, uid: number | undefined) =>
+	stat.isDirectory() && !stat.isSymbolicLink() && (uid === undefined || stat.uid === uid) && Date.now() - stat.mtimeMs > staleAfterMs;
+
 /** Removes run folders a crashed process left behind; only this user's, never through a link. */
 const sweepStaleRuns = async () => {
 	const base = tmpdir();
@@ -211,8 +213,7 @@ const sweepStaleRuns = async () => {
 		if (!name.startsWith(runPrefix)) continue;
 		const path = join(base, name);
 		const stat = await lstat(path).catch(() => undefined);
-		if (stat?.isDirectory() && !stat.isSymbolicLink() && (uid === undefined || stat.uid === uid) && Date.now() - stat.mtimeMs > staleAfterMs)
-			await rm(path, { recursive: true, force: true });
+		if (stat && isStaleRunFolder(stat, uid)) await rm(path, { recursive: true, force: true });
 	}
 };
 
@@ -272,17 +273,19 @@ const conversationText = (messages: Message[]) =>
 export const agentCliToken = async (target: ModelTarget, resolveSecret?: (target: ModelTarget) => Promise<string | undefined>) =>
 	target.provider === "claude-code" ? (process.env.CLAUDE_CODE_OAUTH_TOKEN ?? (await resolveSecret?.(target))) : undefined;
 
-const childEnv = (adapter: Adapter, run: RunDirectory, token: string | undefined) => ({
-	...Object.fromEntries(
-		passthroughEnv.flatMap((key) => {
-			const value = process.env[key];
-			return value === undefined ? [] : [[key, value]];
-		}),
-	),
-	TERM: "dumb",
-	TMPDIR: run.temp,
-	...adapter.env(run, token),
-});
+const childEnv = (adapter: Adapter, run: RunDirectory, token: string | undefined) => {
+	return {
+		...Object.fromEntries(
+			passthroughEnv.flatMap((key) => {
+				const value = process.env[key];
+				return value === undefined ? [] : [[key, value]];
+			}),
+		),
+		TERM: "dumb",
+		TMPDIR: run.temp,
+		...adapter.env(run, token),
+	};
+};
 
 /** Answers one chat request through the user's coding-agent CLI, with no tools and no repository access. */
 export const runAgentCli = async (target: ModelTarget, body: unknown, signal: AbortSignal, token: string | undefined) => {

@@ -80,13 +80,13 @@ test("Claude Code runs tool-less in a throwaway home with a scrubbed environment
 	);
 	const before = await runFolders();
 	let requests = 0;
-	const gateway = createModelGateway(
-		async () => {
+	const gateway = createModelGateway({
+		transport: async () => {
 			requests++;
 			return {};
 		},
-		async () => "stored-token",
-	);
+		resolveSecret: async () => "stored-token",
+	});
 	const response = await gateway.request(
 		cliTarget("claude-code"),
 		"/v1/chat/completions",
@@ -118,7 +118,7 @@ test("Claude Code runs tool-less in a throwaway home with a scrubbed environment
 
 test("Claude Code without a token, or in local-only mode, never starts", async () => {
 	vi.stubEnv("HUNKYARD_CLAUDE_CODE_BIN", await fakeCli("claude", ""));
-	const gateway = createModelGateway(undefined, async () => undefined);
+	const gateway = createModelGateway({ resolveSecret: async () => undefined });
 	const body = { messages: [{ role: "user", content: "Frozen diff" }] };
 	const signal = new AbortController().signal;
 	await expect(gateway.request(cliTarget("claude-code"), "/v1/chat/completions", body, signal)).rejects.toThrow(/setup-token/);

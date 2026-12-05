@@ -75,8 +75,8 @@ test("durable service reruns retained or recaptured snapshots without rewriting 
 		await runtime.service.execute(first.id);
 		const second = await runtime.service.get(first.id);
 		if (!second) throw new Error("Missing second run");
-		await expect(runtime.service.rerun(first.id, completed.revision, true)).rejects.toThrow("revision conflict");
-		const captured = await runtime.service.rerun(first.id, second.revision, true);
+		await expect(runtime.service.rerun(first.id, completed.revision, { recapture: true })).rejects.toThrow("revision conflict");
+		const captured = await runtime.service.rerun(first.id, second.revision, { recapture: true });
 		expect(captured?.snapshot.diff).toContain("value = 3");
 		await runtime.service.execute(first.id);
 		const history = await runtime.service.runs(first.id);

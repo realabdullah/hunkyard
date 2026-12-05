@@ -38,17 +38,16 @@ const open = (url: URL, body: unknown | undefined, signal: AbortSignal, key: str
 		request.end(data);
 	});
 
-const limit = 2 * 1024 * 1024;
-
 /** Reads a response body as UTF-8 text chunks, capped at 2 MiB in total. */
 async function* chunks(response: IncomingMessage, signal: AbortSignal): AsyncGenerator<string> {
 	const decoder = new TextDecoder();
 	let size = 0;
 	try {
-		for await (const chunk of response as AsyncIterable<Buffer>) {
-			size += chunk.length;
-			if (size > limit) throw new Error("Model response exceeds 2 MiB.");
-			yield decoder.decode(chunk, { stream: true });
+		for await (const chunk of response) {
+			const bytes: Buffer = chunk;
+			size += bytes.length;
+			if (size > 2 * 1024 * 1024) throw new Error("Model response exceeds 2 MiB.");
+			yield decoder.decode(bytes, { stream: true });
 		}
 	} catch (error) {
 		if (error instanceof Error && error.message.startsWith("Model response exceeds")) throw error;
@@ -62,7 +61,7 @@ const requestJson: ModelTransport = async (url, body, signal, key) => {
 	let text = "";
 	for await (const chunk of chunks(await open(url, body, signal, key, "application/json"), signal)) text += chunk;
 	try {
-		return JSON.parse(text) as unknown;
+		return JSON.parse(text);
 	} catch {
 		throw new Error("Model endpoint returned invalid JSON.");
 	}
@@ -73,50 +72,64 @@ const requestStream: ModelStreamTransport = async function* (url, body, signal, 
 };
 
 export type SecretResolver = (target: ModelTarget) => Promise<string | undefined>;
-export const createModelGateway = (
-	transport: ModelTransport = requestJson,
-	resolveSecret?: SecretResolver,
-	streamTransport: ModelStreamTransport = requestStream,
+
+const environmentKeys: Partial<Record<ModelTarget["provider"], string>> = {
+	openai: "OPENAI_API_KEY",
+	deepseek: "DEEPSEEK_API_KEY",
+	agentrouter: "AGENTROUTER_API_KEY",
+};
+
+const allowedOperations = (target: ModelTarget) => {
+	if (target.provider === "ollama") return ["/api/chat", "/api/tags", "/api/embed"];
+	if (isHostedProvider(target.provider)) return ["/v1/chat/completions", "/v1/models"];
+	return ["/v1/chat/completions", "/v1/models", "/v1/embeddings"];
+};
+
+/** Validates the destination and operation, then finds its key; every request, streamed or not, passes here. */
+const resolveDestination = async (target: ModelTarget, path: string, resolveSecret: SecretResolver | undefined) => {
+	const base = validateTarget(target);
+	if (!allowedOperations(target).includes(path)) throw new Error("Undeclared model operation.");
+	const storedKey = await resolveSecret?.(target);
+	const environmentKey = environmentKeys[target.provider];
+	const key = (environmentKey ? process.env[environmentKey] : undefined) ?? storedKey;
+	if (isHostedProvider(target.provider) && !key)
+		throw new Error(`${environmentKey} is required on the server (environment or saved provider secret).`);
+	const operation = target.provider === "deepseek" ? path.replace(/^\/v1/, "") : path;
+	return { url: new URL(operation, base), key };
+};
+
+/** Coding-agent CLIs pass the same consent checks, then answer in the chat-completions shape. */
+const requestCli = async (
+	target: ModelTarget,
+	path: string,
+	body: unknown | undefined,
+	signal: AbortSignal,
+	resolveSecret: SecretResolver | undefined,
 ) => {
-	// Every operation, streaming or not, passes the same destination and key checks first.
-	const resolve = async (target: ModelTarget, path: string) => {
-		const base = validateTarget(target);
-		const allowed =
-			target.provider === "ollama"
-				? ["/api/chat", "/api/tags", "/api/embed"]
-				: ["/v1/chat/completions", "/v1/models", ...(isHostedProvider(target.provider) ? [] : ["/v1/embeddings"])];
-		if (!allowed.includes(path)) throw new Error("Undeclared model operation.");
-		const storedKey = await resolveSecret?.(target);
-		const environmentKey =
-			target.provider === "openai"
-				? "OPENAI_API_KEY"
-				: target.provider === "deepseek"
-					? "DEEPSEEK_API_KEY"
-					: target.provider === "agentrouter"
-						? "AGENTROUTER_API_KEY"
-						: undefined;
-		const key = (environmentKey ? process.env[environmentKey] : undefined) ?? storedKey;
-		if (isHostedProvider(target.provider) && !key)
-			throw new Error(`${environmentKey} is required on the server (environment or saved provider secret).`);
-		const operation = target.provider === "deepseek" ? path.replace(/^\/v1/, "") : path;
-		return { url: new URL(operation, base), key };
-	};
-	// Coding-agent CLIs pass the same consent checks, then answer in the chat-completions shape.
-	const requestCli = async (target: ModelTarget, path: string, body: unknown | undefined, signal: AbortSignal) => {
-		validateTarget(target);
-		const token = await agentCliToken(target, resolveSecret);
+	validateTarget(target);
+	const token = await agentCliToken(target, resolveSecret);
+	if (path === "/v1/models") {
 		// A CLI cannot list models: a usable login reports the configured model as available.
-		if (path === "/v1/models")
-			return {
-				data: (await inspectAgentCli(target, token, signal)).login.ready ? [{ id: target.model }] : [],
-			};
-		if (path !== "/v1/chat/completions") throw new Error("Undeclared model operation.");
-		return runAgentCli(target, body, signal, token);
-	};
+		const { login } = await inspectAgentCli(target, token, signal);
+		return { data: login.ready ? [{ id: target.model }] : [] };
+	}
+	if (path !== "/v1/chat/completions") throw new Error("Undeclared model operation.");
+	return runAgentCli(target, body, signal, token);
+};
+
+export const createModelGateway = ({
+	transport = requestJson,
+	resolveSecret,
+	streamTransport = requestStream,
+}: {
+	transport?: ModelTransport | undefined;
+	resolveSecret?: SecretResolver | undefined;
+	streamTransport?: ModelStreamTransport | undefined;
+} = {}) => {
 	return {
 		request: async (target: ModelTarget, path: string, body: unknown | undefined, signal: AbortSignal): Promise<unknown> => {
-			if (isAgentCliProvider(target.provider)) return requestCli(target, path, body, signal);
-			const { url, key } = await resolve(target, path);
+			if (isAgentCliProvider(target.provider)) return requestCli(target, path, body, signal, resolveSecret);
+			const { url, key } = await resolveDestination(target, path, resolveSecret);
 			return transport(url, body, signal, key);
 		},
 		stream: async function* (
@@ -126,12 +139,12 @@ export const createModelGateway = (
 			signal: AbortSignal,
 		): AsyncGenerator<string> {
 			if (isAgentCliProvider(target.provider)) {
-				const reply = OpenAIChatSchema.parse(await requestCli(target, path, body, signal));
+				const reply = OpenAIChatSchema.parse(await requestCli(target, path, body, signal, resolveSecret));
 				const content = reply.choices[0]?.message.content ?? "";
 				yield `data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\ndata: [DONE]\n`;
 				return;
 			}
-			const { url, key } = await resolve(target, path);
+			const { url, key } = await resolveDestination(target, path, resolveSecret);
 			yield* streamTransport(url, body, signal, key);
 		},
 	};

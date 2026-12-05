@@ -251,14 +251,12 @@ test("conversation gateway enforces local-only egress and redacts prompts withou
 	const f = await setup();
 	try {
 		let requests = 0;
-		const responder = createConversationResponder(
-			async () => ({ ...f.target, provider: "openai", endpoint: "https://api.openai.com" }),
-			undefined,
-			async () => {
+		const responder = createConversationResponder(async () => ({ ...f.target, provider: "openai", endpoint: "https://api.openai.com" }), {
+			transport: async () => {
 				requests++;
 				return {};
 			},
-		);
+		});
 		const state = await f.service.interaction.message(f.session.id, {
 			revision: 0,
 			runId: f.session.runId,
@@ -293,33 +291,32 @@ test("streamed answers reach the caller live, keep the 8000-char contract and ne
 				);
 			};
 		const seen: string[] = [];
-		const answer = await createConversationResponder(
-			async () => f.target,
-			undefined,
-			undefined,
-			ndjson("Use ", "timingSafeEqual", "."),
-		)({ session: f.session, state, message, signal, onDelta: (text) => seen.push(text) });
+		const answer = await createConversationResponder(async () => f.target, { streamTransport: ndjson("Use ", "timingSafeEqual", ".") })({
+			session: f.session,
+			state,
+			message,
+			signal,
+			onDelta: (text) => seen.push(text),
+		});
 		expect(seen).toEqual(["Use ", "timingSafeEqual", "."]);
 		expect(answer.text).toBe("Use timingSafeEqual.");
 		await expect(
-			createConversationResponder(
-				async () => f.target,
-				undefined,
-				undefined,
-				ndjson("x".repeat(8001), ""),
-			)({ session: f.session, state, message, signal, onDelta: () => {} }),
+			createConversationResponder(async () => f.target, { streamTransport: ndjson("x".repeat(8001), "") })({
+				session: f.session,
+				state,
+				message,
+				signal,
+				onDelta: () => {},
+			}),
 		).rejects.toThrow("truncated");
 		let streams = 0;
 		await expect(
-			createConversationResponder(
-				async () => ({ ...f.target, provider: "openai", endpoint: "https://api.openai.com" }),
-				undefined,
-				undefined,
-				async function* () {
+			createConversationResponder(async () => ({ ...f.target, provider: "openai", endpoint: "https://api.openai.com" }), {
+				streamTransport: async function* () {
 					streams++;
 					yield "";
 				},
-			)({ session: f.session, state, message, signal, onDelta: () => {} }),
+			})({ session: f.session, state, message, signal, onDelta: () => {} }),
 		).rejects.toThrow("Local-only");
 		expect(streams).toBe(0);
 	} finally {
@@ -377,7 +374,7 @@ test("rule consent changes only future frozen inputs and targeted recapture neve
 			decision: "accepted",
 			consent: true,
 		});
-		const rerun = await f.service.rerun(f.session.id, f.session.revision, true, undefined, ["example.ts"]);
+		const rerun = await f.service.rerun(f.session.id, f.session.revision, { recapture: true, paths: ["example.ts"] });
 		expect(rerun?.snapshot.capture?.paths).toEqual(["example.ts"]);
 		expect(rerun?.instructions.join("\n")).toContain("User-approved session rules");
 		await f.service.execute(f.session.id);
@@ -386,7 +383,7 @@ test("rule consent changes only future frozen inputs and targeted recapture neve
 		f.omitFindings();
 		const latest = await f.service.get(f.session.id);
 		if (!latest) throw new Error("Missing latest run");
-		await f.service.rerun(f.session.id, latest.revision, true, undefined, ["example.ts"]);
+		await f.service.rerun(f.session.id, latest.revision, { recapture: true, paths: ["example.ts"] });
 		await f.service.execute(f.session.id);
 		const afterOmission = await f.service.interaction.read(f.session.id);
 		expect(afterOmission.comparisons.slice(-2).map((entry) => entry.outcome)).toEqual(["stale", "stale"]);

@@ -35,7 +35,7 @@ const inspectCli = async (root: string, target: ModelTarget, warnings: string[])
 const diagnose = async ({ args, root }: Repository, target: ModelTarget, warnings: string[]) => {
 	validateTarget(target);
 	const cli = await inspectCli(root, target, warnings);
-	const probe = args.has("--no-probe") ? undefined : await probeModel(target, undefined, undefined, providerSecrets(root));
+	const probe = args.has("--no-probe") ? undefined : await probeModel(target, { resolveSecret: providerSecrets(root) });
 	printJson({ ok: probe ? probe.ready : true, root, node: process.version, target, warnings, ...(cli ? { cli } : {}), probe });
 	if (probe && !probe.ready) process.exitCode = 1;
 };

@@ -1,6 +1,30 @@
-import { PatchApplySchema, PatchApprovalSchema, PatchRequestSchema, RuleDecisionSchema } from "@hunkyard/domain";
+import {
+	PatchApplySchema,
+	PatchApprovalSchema,
+	type PatchProposal,
+	PatchRequestSchema,
+	type ReviewSession,
+	RuleDecisionSchema,
+} from "@hunkyard/domain";
 import type { InteractionAccess } from "./interaction-access";
 import type { ReviewServiceDependencies } from "./ports";
+
+type PatchAdapter = NonNullable<ReviewServiceDependencies["patch"]>;
+
+/** Writes an approved patch; a refusal is recorded on the proposal, and its approval token is always spent. */
+const writePatch = async (patch: PatchAdapter, session: ReviewSession, proposal: PatchProposal) => {
+	try {
+		const result = await patch.apply(session, proposal, proposal.isolated ?? false);
+		proposal.status = "applied";
+		proposal.destination = result.destination;
+		proposal.backup = result.backup;
+	} catch (error) {
+		proposal.status = "conflict";
+		proposal.error = error instanceof Error ? error.message : "Patch refused.";
+	}
+	delete proposal.approvalToken;
+};
+
 export const createRemediationService = (deps: ReviewServiceDependencies, access: InteractionAccess) => {
 	const { serial, writable, read, save, check, run } = access;
 	return {
@@ -56,19 +80,10 @@ export const createRemediationService = (deps: ReviewServiceDependencies, access
 				if (!deps.patch) throw new Error("Patch adapter unavailable.");
 				const session = await run(id, proposal.runId);
 				const latest = await deps.store.get(id);
-				if (latest && ["queued", "running"].includes(latest.status)) throw new Error("Wait for the active review before applying a patch.");
+				if (latest?.status === "queued" || latest?.status === "running") throw new Error("Wait for the active review before applying a patch.");
 				proposal.status = "applying";
 				await save(state);
-				try {
-					const result = await deps.patch.apply(session, proposal, proposal.isolated ?? false);
-					proposal.status = "applied";
-					proposal.destination = result.destination;
-					proposal.backup = result.backup;
-				} catch (error) {
-					proposal.status = "conflict";
-					proposal.error = error instanceof Error ? error.message : "Patch refused.";
-				}
-				delete proposal.approvalToken;
+				await writePatch(deps.patch, session, proposal);
 				await save(state);
 				return state;
 			}),

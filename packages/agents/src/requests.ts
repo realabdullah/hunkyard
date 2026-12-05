@@ -1,8 +1,52 @@
 import type { ModelTarget } from "@hunkyard/domain";
 
 type Message = { role: string; content: string };
+type Mode = "schema" | "json" | "text";
+type BodyOptions = { maxTokens: number; stream: boolean; format: Record<string, unknown> };
+
+const ollamaFormat = (mode: Mode, schema: Record<string, unknown>) => {
+	if (mode === "text") return {};
+	return { format: mode === "schema" ? schema : "json" };
+};
+
+const responseFormat = (mode: Mode, schema: Record<string, unknown>) => {
+	if (mode === "text") return {};
+	if (mode === "json") return { response_format: { type: "json_object" } };
+	return { response_format: { type: "json_schema", json_schema: { name: "hunkyard", strict: true, schema } } };
+};
+
+const ollamaBody = (target: ModelTarget, messages: Message[], { maxTokens, stream, format }: BodyOptions) => {
+	return {
+		model: target.model,
+		messages,
+		stream,
+		...format,
+		options: {
+			num_predict: maxTokens,
+			temperature: target.temperature ?? 0,
+			top_p: target.topP ?? 1,
+			...(target.contextWindow ? { num_ctx: target.contextWindow } : {}),
+		},
+	};
+};
+
+const chatCompletionsBody = (target: ModelTarget, messages: Message[], { maxTokens, stream, format }: BodyOptions) => {
+	const thinking = target.provider === "deepseek" ? { thinking: { type: "disabled" } } : {};
+	const tokenLimit = target.provider === "openai" ? { store: false, max_completion_tokens: maxTokens } : { max_tokens: maxTokens };
+	return {
+		model: target.model,
+		messages,
+		stream,
+		...thinking,
+		...tokenLimit,
+		temperature: target.temperature ?? 0,
+		top_p: target.topP ?? 1,
+		...format,
+	};
+};
+
 export const chatBody = (target: ModelTarget, messages: Message[], maxTokens: number, schema?: Record<string, unknown>, stream = false): unknown => {
-	const mode = schema ? "schema" : (target.structuredOutput ?? "json");
+	const mode: Mode = schema ? "schema" : (target.structuredOutput ?? "json");
 	if (target.provider === "deepseek" && mode === "schema")
 		throw new Error("DeepSeek Chat Completions uses JSON mode; select structured-output json.");
 	const outputSchema = schema ?? {
@@ -34,37 +78,6 @@ export const chatBody = (target: ModelTarget, messages: Message[], maxTokens: nu
 			},
 		},
 	};
-	if (target.provider === "ollama")
-		return {
-			model: target.model,
-			messages,
-			stream,
-			...(mode === "text" ? {} : { format: mode === "schema" ? outputSchema : "json" }),
-			options: {
-				num_predict: maxTokens,
-				temperature: target.temperature ?? 0,
-				top_p: target.topP ?? 1,
-				...(target.contextWindow ? { num_ctx: target.contextWindow } : {}),
-			},
-		};
-	return {
-		model: target.model,
-		messages,
-		stream,
-		...(target.provider === "deepseek" ? { thinking: { type: "disabled" } } : {}),
-		...(target.provider === "openai" ? { store: false, max_completion_tokens: maxTokens } : { max_tokens: maxTokens }),
-		temperature: target.temperature ?? 0,
-		top_p: target.topP ?? 1,
-		...(mode === "text"
-			? {}
-			: {
-					response_format:
-						mode === "schema"
-							? {
-									type: "json_schema",
-									json_schema: { name: "hunkyard", strict: true, schema: outputSchema },
-								}
-							: { type: "json_object" },
-				}),
-	};
+	if (target.provider === "ollama") return ollamaBody(target, messages, { maxTokens, stream, format: ollamaFormat(mode, outputSchema) });
+	return chatCompletionsBody(target, messages, { maxTokens, stream, format: responseFormat(mode, outputSchema) });
 };

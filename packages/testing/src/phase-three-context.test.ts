@@ -147,9 +147,11 @@ test("runtime contracts persist omission/context/rule provenance; reviewer canno
 			await reader(root, session.snapshot.indexTree),
 		);
 		let requests = 0;
-		const reviewer = createCorrectnessReviewer(async () => {
-			requests += 1;
-			throw new Error("No request expected");
+		const reviewer = createCorrectnessReviewer({
+			transport: async () => {
+				requests += 1;
+				throw new Error("No request expected");
+			},
 		});
 		expect(
 			await reviewer.review({

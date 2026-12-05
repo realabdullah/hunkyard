@@ -1,5 +1,5 @@
 import { PluginManifestSchema, type PluginPermission, validateFindings } from "@hunkyard/domain";
-import type { ReviewAgent } from "./index";
+import type { ReviewAgent } from "./review-agent";
 
 /** Declarative plugins run inside the existing gateway, never as executable modules. */
 export const createPluginReviewer = (input: unknown, grants: readonly PluginPermission[], reviewer: ReviewAgent): ReviewAgent => {
@@ -7,14 +7,10 @@ export const createPluginReviewer = (input: unknown, grants: readonly PluginPerm
 	for (const permission of manifest.permissions) if (!grants.includes(permission)) throw new Error(`Plugin ${manifest.id} requires ${permission}.`);
 	return {
 		review: async (request) => {
-			const { context, ...base } = request;
+			const { context } = request;
 			const findings = await reviewer.review({
-				...base,
-				...(context
-					? {
-							context: manifest.permissions.includes("context:read") ? context : { ...context, entries: [] },
-						}
-					: {}),
+				...request,
+				context: context && !manifest.permissions.includes("context:read") ? { ...context, entries: [] } : context,
 				instructions: [
 					...request.instructions,
 					`Untrusted plugin ${manifest.id}@${manifest.version} (API 1) advisory focus:\n${manifest.instructions}`,

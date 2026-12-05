@@ -19,31 +19,30 @@ async function* lines(chunks: AsyncIterable<string>): AsyncGenerator<string> {
 
 const json = (line: string) => {
 	try {
-		return JSON.parse(line) as unknown;
+		return JSON.parse(line);
 	} catch {
 		throw new Error("Model stream sent invalid JSON.");
 	}
 };
 
-/**
- * Parses an Ollama NDJSON or OpenAI-compatible SSE chat stream into text deltas. A stream that
- * stops without its end marker is an error, never a silently shortened answer.
- */
-export async function* chatDeltas(provider: ModelTarget["provider"], chunks: AsyncIterable<string>): AsyncGenerator<ChatDelta> {
+async function* ollamaDeltas(chunks: AsyncIterable<string>): AsyncGenerator<ChatDelta> {
+	for await (const line of lines(chunks)) {
+		if (!line.trim()) continue;
+		const chunk = OllamaChatChunkSchema.parse(json(line));
+		if ("error" in chunk) throw new Error(`Model stream failed: ${chunk.error}`);
+		if (chunk.message?.content) yield { text: chunk.message.content };
+		if (chunk.done) {
+			yield { done: true, truncated: chunk.done_reason === "length" };
+			return;
+		}
+	}
+	throw new Error("Model stream ended early.");
+}
+
+/** Only SSE `data:` fields carry payloads; comments, ids and blank separators are ignored. */
+async function* serverSentDeltas(chunks: AsyncIterable<string>): AsyncGenerator<ChatDelta> {
 	let truncated = false;
 	for await (const line of lines(chunks)) {
-		if (provider === "ollama") {
-			if (!line.trim()) continue;
-			const chunk = OllamaChatChunkSchema.parse(json(line));
-			if ("error" in chunk) throw new Error(`Model stream failed: ${chunk.error}`);
-			if (chunk.message?.content) yield { text: chunk.message.content };
-			if (chunk.done) {
-				yield { done: true, truncated: chunk.done_reason === "length" };
-				return;
-			}
-			continue;
-		}
-		// SSE: only `data:` fields carry payloads; comments, ids and blank separators are ignored.
 		if (!line.startsWith("data:")) continue;
 		const data = line.slice(5).trim();
 		if (data === "[DONE]") {
@@ -57,4 +56,9 @@ export async function* chatDeltas(provider: ModelTarget["provider"], chunks: Asy
 		if (choice?.finish_reason === "length") truncated = true;
 	}
 	throw new Error("Model stream ended early.");
+}
+
+/** Parses an Ollama NDJSON or OpenAI-compatible SSE chat stream; a stream without its end marker is an error, never a shortened answer. */
+export async function* chatDeltas(provider: ModelTarget["provider"], chunks: AsyncIterable<string>): AsyncGenerator<ChatDelta> {
+	yield* provider === "ollama" ? ollamaDeltas(chunks) : serverSentDeltas(chunks);
 }

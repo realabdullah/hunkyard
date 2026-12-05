@@ -24,7 +24,7 @@ const startSession = async (runtime: Runtime, { repository, capture, sessionId }
 	const { has, value } = repository.args;
 	if (sessionId) {
 		const { revision } = RevisionRequestSchema.parse({ revision: Number(value("--revision")) });
-		return runtime.service.rerun(sessionId, revision, has("--recapture"), review, undefined, has("--allow-github"));
+		return runtime.service.rerun(sessionId, revision, { recapture: has("--recapture"), review, allowGitHub: has("--allow-github") });
 	}
 	if (!has("--pr")) return runtime.service.start(capture, review);
 	const pullRequest = parsePullRequest(value("--pr") ?? "", await runtime.service.github.repository());

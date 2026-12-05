@@ -85,11 +85,10 @@ export const createRuntime = async (cwd: string, options: RuntimeOptions = {}) =
 		await authorizeGitHub();
 		return ghTransport(method, path, body);
 	});
-	const reviewer = createCorrectnessReviewer(
-		undefined,
+	const reviewer = createCorrectnessReviewer({
 		resolveSecret,
-		process.env.HUNKYARD_REVIEW_DIAGNOSTICS === "1" ? reviewDiagnosticWriter(root) : undefined,
-	);
+		onRejected: process.env.HUNKYARD_REVIEW_DIAGNOSTICS === "1" ? reviewDiagnosticWriter(root) : undefined,
+	});
 	const service = createReviewService({
 		github: options.github ?? {
 			repository: () => githubRepository(root),
@@ -135,7 +134,7 @@ export const createRuntime = async (cwd: string, options: RuntimeOptions = {}) =
 		store,
 		applySessionRules: withSessionRules,
 		patch: createPatchAdapter(root),
-		respond: createConversationResponder(() => loadTarget(root), resolveSecret),
+		respond: createConversationResponder(() => loadTarget(root), { resolveSecret }),
 		writable: writer,
 	});
 	let closed = false;
@@ -167,11 +166,11 @@ export const startServer = async (cwd: string, port = 4317, options: RuntimeOpti
 		workspaceName: basename(root),
 		target: () => loadTarget(root),
 		configure: (model, allowCloud) => updateConfig(root, { model, ...(allowCloud !== undefined ? { allowCloud } : {}) }),
-		probe: async () => probeModel(await loadTarget(root), undefined, undefined, (target) => loadAuthorizedProviderSecret(root, target)),
+		probe: async () => probeModel(await loadTarget(root), { resolveSecret: (target) => loadAuthorizedProviderSecret(root, target) }),
 		listModels: async ({ provider, endpoint }) =>
 			listModels(await loadTarget(root), provider, endpoint, undefined, (target) => loadAuthorizedProviderSecret(root, target)),
 		probeCapabilities: async () =>
-			probeModelCapabilities(await loadTarget(root), undefined, undefined, (target) => loadAuthorizedProviderSecret(root, target)),
+			probeModelCapabilities(await loadTarget(root), { resolveSecret: (target) => loadAuthorizedProviderSecret(root, target) }),
 		secret: (provider, secret) => saveProviderSecret(root, provider, secret),
 	});
 	app.get("*", async (c) => {

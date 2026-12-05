@@ -36,8 +36,8 @@ test("hosted adapters map exact paths, isolate keys, validate output, and use De
 			return body === undefined ? { data: [{ id: target.model }] } : { choices: [{ message: { content: '{"findings":[]}' } }] };
 		};
 		const secret = async () => `${provider}-fixture-key`;
-		expect((await probeModel(target, undefined, transport, secret)).ready).toBe(true);
-		const reviewer = createCorrectnessReviewer(transport, secret);
+		expect((await probeModel(target, { transport, resolveSecret: secret })).ready).toBe(true);
+		const reviewer = createCorrectnessReviewer({ transport, resolveSecret: secret });
 		expect(
 			await reviewer.review({
 				snapshot: fixtureSnapshot("diff --git a/example.ts b/example.ts\n--- a/example.ts\n+++ b/example.ts\n@@ -1 +1 @@\n-a\n+b\n"),
@@ -59,7 +59,7 @@ test("hosted adapters map exact paths, isolate keys, validate output, and use De
 		});
 		const variable = provider === "deepseek" ? "DEEPSEEK_API_KEY" : "AGENTROUTER_API_KEY";
 		vi.stubEnv(variable, `${provider}-environment-key`);
-		await probeModel(target, undefined, transport, secret);
+		await probeModel(target, { transport, resolveSecret: secret });
 		expect(requests.at(-1)?.key).toBe(`${provider}-environment-key`);
 		vi.stubEnv(variable, undefined);
 		if (provider === "deepseek") {
@@ -73,13 +73,11 @@ test("hosted adapters map exact paths, isolate keys, validate output, and use De
 					signal: new AbortController().signal,
 				}),
 			).rejects.toThrow(/JSON mode/);
-			const capability = await probeModelCapabilities(
-				target,
-				undefined,
-				async (_url, body) =>
+			const capability = await probeModelCapabilities(target, {
+				transport: async (_url, body) =>
 					body === undefined ? { data: [{ id: target.model }] } : { choices: [{ message: { content: '{"hunkyard_probe":"ok"}' } }] },
-				secret,
-			);
+				resolveSecret: secret,
+			});
 			expect(capability.structuredOutput).toBe("verified");
 		}
 	}
@@ -87,13 +85,13 @@ test("hosted adapters map exact paths, isolate keys, validate output, and use De
 
 test("hosted providers refuse local-only, unapproved origins, operations, and cross-provider routes before transport", async () => {
 	let requests = 0;
-	const gateway = createModelGateway(
-		async () => {
+	const gateway = createModelGateway({
+		transport: async () => {
 			requests++;
 			return {};
 		},
-		async () => "fixture-key",
-	);
+		resolveSecret: async () => "fixture-key",
+	});
 	for (const provider of ["deepseek", "agentrouter"] as const) {
 		const target = hosted(provider);
 		for (const update of [
@@ -157,14 +155,14 @@ test("legacy OpenAI consent never authorizes a new destination, grants are repos
 		expect(await loadAuthorizedProviderSecret(root, target)).toBe("fixture-deepseek-key");
 		expect(await readFile(configPath(), "utf8")).not.toContain("fixture-deepseek-key");
 		let calls = 0;
-		const reviewer = createCorrectnessReviewer(
-			async () => {
+		const reviewer = createCorrectnessReviewer({
+			transport: async () => {
 				calls++;
 				await updateConfig(root, { allowCloud: false });
 				return { choices: [{ message: { content: "invalid JSON" } }] };
 			},
-			(selected) => loadAuthorizedProviderSecret(root, selected),
-		);
+			resolveSecret: (selected) => loadAuthorizedProviderSecret(root, selected),
+		});
 		await expect(
 			reviewer.review({
 				snapshot: fixtureSnapshot("diff --git a/example.ts b/example.ts\n--- a/example.ts\n+++ b/example.ts\n@@ -1 +1 @@\n-a\n+b\n"),

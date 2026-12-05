@@ -77,7 +77,7 @@ test("profiles route frozen model targets, dedup deterministically, persist attr
 		if (!result) throw new Error("Missing result");
 		const { orchestration: _omitted, ...missingResults } = result;
 		await expect(fixture.store.save({ ...missingResults, revision: result.revision + 1 })).rejects.toThrow("missing agent results");
-		await service.rerun(initial.id, result.revision, false, ReviewOptionsSchema.parse({ profile: "quick" }));
+		await service.rerun(initial.id, result.revision, { recapture: false, review: ReviewOptionsSchema.parse({ profile: "quick" }) });
 		await service.execute(initial.id);
 		const runs = await service.runs(initial.id);
 		expect(runs.map((run) => run.findings.length)).toEqual([5, 1]);
@@ -121,13 +121,15 @@ test("malformed payloads fail visibly after bounded repair; repairs and transien
 	try {
 		let calls = 0;
 		const broken = fixture.service(
-			createCorrectnessReviewer(async () => {
-				calls++;
-				return {
-					message: {
-						content: JSON.stringify({ findings: [{ ...benchmarkFinding(0), line: 999 }] }),
-					},
-				};
+			createCorrectnessReviewer({
+				transport: async () => {
+					calls++;
+					return {
+						message: {
+							content: JSON.stringify({ findings: [{ ...benchmarkFinding(0), line: 999 }] }),
+						},
+					};
+				},
 			}),
 		);
 		const session = await broken.start({}, { retries: 2 });
@@ -137,9 +139,11 @@ test("malformed payloads fail visibly after bounded repair; repairs and transien
 		expect((await broken.get(session.id))?.orchestration?.agents[0]?.status).toBe("failed");
 		calls = 0;
 		const limited = fixture.service(
-			createCorrectnessReviewer(async () => {
-				calls++;
-				throw new Error("Model endpoint unavailable");
+			createCorrectnessReviewer({
+				transport: async () => {
+					calls++;
+					throw new Error("Model endpoint unavailable");
+				},
 			}),
 			{ maxReviewTokens: 10000 },
 		);
@@ -150,9 +154,11 @@ test("malformed payloads fail visibly after bounded repair; repairs and transien
 		expect(result?.error).toContain("Shared review token budget");
 		expect(result?.orchestration?.reservedTokens).toBeLessThanOrEqual(10000);
 		const repaired = fixture.service(
-			createCorrectnessReviewer(async () => {
-				calls++;
-				return { message: { content: "bad JSON" } };
+			createCorrectnessReviewer({
+				transport: async () => {
+					calls++;
+					return { message: { content: "bad JSON" } };
+				},
 			}),
 			{ maxReviewTokens: 10000 },
 		);
@@ -170,16 +176,16 @@ test("every route enforces local-only privacy and explicit hosted pricing/caps b
 	const fixture = await setup();
 	try {
 		let calls = 0;
-		const reviewer = createCorrectnessReviewer(
-			async () => {
+		const reviewer = createCorrectnessReviewer({
+			transport: async () => {
 				calls++;
 				return {
 					message: { content: '{"findings":[]}' },
 					choices: [{ message: { content: '{"findings":[]}' } }],
 				};
 			},
-			async () => "synthetic-fixture-key",
-		);
+			resolveSecret: async () => "synthetic-fixture-key",
+		});
 		const service = fixture.service(reviewer);
 		await expect(
 			service.start(
@@ -327,14 +333,16 @@ test("transient retry is bounded, repeat execution does not dispatch twice, and 
 	try {
 		let calls = 0;
 		const retried = fixture.service(
-			createCorrectnessReviewer(async () => {
-				calls++;
-				if (calls === 1) throw new Error("Model endpoint returned HTTP 503.");
-				return {
-					message: { content: JSON.stringify({ findings: [benchmarkFinding(0)] }) },
-					prompt_eval_count: 10,
-					eval_count: 10,
-				};
+			createCorrectnessReviewer({
+				transport: async () => {
+					calls++;
+					if (calls === 1) throw new Error("Model endpoint returned HTTP 503.");
+					return {
+						message: { content: JSON.stringify({ findings: [benchmarkFinding(0)] }) },
+						prompt_eval_count: 10,
+						eval_count: 10,
+					};
+				},
 			}),
 		);
 		const first = await retried.start({}, { retries: 1 });

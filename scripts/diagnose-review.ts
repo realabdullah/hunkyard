@@ -7,7 +7,8 @@ import { loadAuthorizedProviderSecret, loadReviewOptions, loadTarget, resolvePol
 import { assertCurrentAuthorization, type ReviewSession, redactSecrets, reviewRulePaths, validateTarget } from "@hunkyard/domain";
 import { captureSnapshot } from "@hunkyard/git";
 import { buildFrozenContext } from "../apps/server/src/context";
-import { createReviewPlan, runReviewPlan } from "../packages/core/src/orchestration";
+import { runReviewPlan } from "../packages/core/src/orchestration";
+import { createReviewPlan } from "../packages/core/src/review-plan";
 
 // Deliberately pinned to this checkout; no --repo option or other-repository access.
 const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
@@ -59,13 +60,16 @@ for (const path of [join(root, ".hunkyard"), directory]) {
 	if (!stat.isDirectory() || stat.isSymbolicLink()) throw new Error("Unsafe diagnostic directory.");
 }
 const resolveSecret = (configured: typeof target) => loadAuthorizedProviderSecret(root, configured);
-const gateway = createModelGateway(undefined, resolveSecret);
+const gateway = createModelGateway({ resolveSecret });
 const responses: unknown[] = [];
-const agent = createCorrectnessReviewer(async (_url, body, signal) => {
-	const response = await gateway.request(route.target, route.target.provider === "ollama" ? "/api/chat" : "/v1/chat/completions", body, signal);
-	responses.push(response);
-	return response;
-}, resolveSecret);
+const agent = createCorrectnessReviewer({
+	transport: async (_url, body, signal) => {
+		const response = await gateway.request(route.target, route.target.provider === "ollama" ? "/api/chat" : "/v1/chat/completions", body, signal);
+		responses.push(response);
+		return response;
+	},
+	resolveSecret,
+});
 const session: ReviewSession & { plan: typeof plan } = {
 	version: 2,
 	id: randomUUID(),

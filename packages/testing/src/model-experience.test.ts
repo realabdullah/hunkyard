@@ -87,16 +87,16 @@ test("actual loopback compatible runtimes list models, probe schema and review w
 
 test("local adapters reject remote and credentialled endpoints before transport or secrets", async () => {
 	let calls = 0;
-	const gateway = createModelGateway(
-		async () => {
+	const gateway = createModelGateway({
+		transport: async () => {
 			calls += 1;
 			return {};
 		},
-		async () => {
+		resolveSecret: async () => {
 			calls += 1;
 			return "secret";
 		},
-	);
+	});
 	for (const provider of ["lm-studio", "llama-cpp", "compatible"] as const)
 		for (const endpoint of [
 			"http://localhost:8080",
@@ -112,9 +112,11 @@ test("local adapters reject remote and credentialled endpoints before transport 
 
 test("repair shares review budget and context limits stop requests before inference", async () => {
 	let calls = 0;
-	const reviewer = createCorrectnessReviewer(async () => {
-		calls += 1;
-		return { choices: [{ message: { content: "invalid" } }] };
+	const reviewer = createCorrectnessReviewer({
+		transport: async () => {
+			calls += 1;
+			return { choices: [{ message: { content: "invalid" } }] };
+		},
 	});
 	const input = {
 		snapshot,
@@ -131,10 +133,12 @@ test("repair shares review budget and context limits stop requests before infere
 
 test("failed structured probe makes limitations explicit and performs no fallback", async () => {
 	let calls = 0;
-	const result = await probeModelCapabilities(target("compatible"), undefined, async (_url, body) => {
-		calls += 1;
-		if (!body) return { data: [{ id: "fixture" }] };
-		return { choices: [{ message: { content: '{"hunkyard_probe":"wrong"}' } }] };
+	const result = await probeModelCapabilities(target("compatible"), {
+		transport: async (_url, body) => {
+			calls += 1;
+			if (!body) return { data: [{ id: "fixture" }] };
+			return { choices: [{ message: { content: '{"hunkyard_probe":"wrong"}' } }] };
+		},
 	});
 	expect(result.structuredOutput).toBe("failed");
 	expect(calls).toBe(2);

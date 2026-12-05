@@ -23,7 +23,7 @@ export const createLocalEmbedder = (
 
 	validateTarget(target);
 
-	const gateway = createModelGateway(transport);
+	const gateway = createModelGateway({ transport });
 
 	return {
 		provenance: {

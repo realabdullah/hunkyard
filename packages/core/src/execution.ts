@@ -3,138 +3,149 @@ import {
 	excludedPath,
 	type FindingDraft,
 	ReviewOutputSchema,
+	type ReviewPlan,
 	type ReviewSession,
 	reviewRulePaths,
 	validateFindings,
 } from "@hunkyard/domain";
+import { citesOmittedSource } from "./cited-source";
 import { runReviewPlan } from "./orchestration";
-import type { ReviewServiceDependencies } from "./ports";
+import type { ReviewContext } from "./review-context";
 
-export const createReviewExecutor = (
-	deps: Pick<ReviewServiceDependencies, "root" | "store" | "agent" | "loadTarget" | "prepareInstructions"> & {
-		controllers: Map<string, AbortController>;
-		writable: () => void;
-		serial: <T>(operation: () => Promise<T>) => Promise<T>;
-		save: (session: ReviewSession) => Promise<void>;
-	},
-) => {
-	const { root, store, agent, loadTarget, controllers, writable, serial, save } = deps;
-	return async (id: string): Promise<void> => {
-		writable();
-		const session = await serial(async () => {
-			const current = await store.get(id);
-			if (current?.status !== "queued") return null;
-			if (controllers.size >= (current.target.maxConcurrency ?? 1)) throw new Error("The configured review concurrency limit is reached.");
-			controllers.set(id, new AbortController());
-			current.status = "running";
-			current.state = "reviewing";
-			current.startedAt = new Date().toISOString();
-			try {
-				await save(current);
-			} catch (error) {
-				controllers.delete(id);
-				throw error;
-			}
-			return current;
-		});
-		if (!session) return;
-		const controller = controllers.get(id);
-		if (!controller) return;
+type Draft = FindingDraft & { attributions?: ReviewSession["findings"][number]["attributions"]; verified?: boolean };
+
+const claimQueuedSession = (context: ReviewContext, id: string) =>
+	context.serial(async () => {
+		const { deps, controllers } = context;
+		const session = await deps.store.get(id);
+		if (session?.status !== "queued") return null;
+		if (controllers.size >= (session.target.maxConcurrency ?? 1)) throw new Error("The configured review concurrency limit is reached.");
+		controllers.set(id, new AbortController());
+		session.status = "running";
+		session.state = "reviewing";
+		session.startedAt = new Date().toISOString();
 		try {
-			const currentTarget = await loadTarget(root);
-			assertCurrentAuthorization(session.target, currentTarget);
-			const instructions = deps.prepareInstructions
-				? deps.prepareInstructions(session.policy, reviewRulePaths(session.snapshot, session.context?.files ?? session.snapshot.files))
-				: session.instructions;
-			const drafts: (FindingDraft & {
-				attributions?: ReviewSession["findings"][number]["attributions"];
-				verified?: boolean;
-			})[] = session.plan
-				? await runReviewPlan({
-						session: { ...session, plan: session.plan },
-						agent,
-						instructions,
-						signal: controller.signal,
-						authorize: async (route) => {
-							const current = await loadTarget(root);
-							assertCurrentAuthorization(route, current);
-						},
-						changed: async (orchestration, message) => {
-							await serial(async () => {
-								const current = await store.get(id);
-								if (current?.status !== "running" || current.runId !== session.runId) return;
-								current.orchestration = orchestration;
-								await save(current);
-								if (session.runId && store.progress) await store.progress(id, session.runId, message);
-							});
-						},
-					})
-				: validateFindings(
-						session.snapshot,
-						ReviewOutputSchema.parse({
-							findings: await agent.review({
-								...(session.policy.plugin ? { plugin: session.policy.plugin } : {}),
-								snapshot: session.snapshot,
-								instructions: deps.prepareInstructions
-									? deps.prepareInstructions(session.policy, reviewRulePaths(session.snapshot, session.context?.files ?? session.snapshot.files))
-									: session.instructions,
-								...(session.context ? { context: session.context } : {}),
-								target: session.target,
-								exclusions: session.policy.exclusions,
-								signal: controller.signal,
-								onProgress: async (progress) => {
-									if (session.runId && store.progress) await store.progress(id, session.runId, `${progress.stage} (attempt ${progress.attempt})`);
-								},
-							}),
-						}).findings,
-					);
-			if (
-				session.context?.entries &&
-				drafts.some(
-					(finding) =>
-						!session.snapshot.changes.some(
-							(change) =>
-								(finding.side === "old" ? change.oldPath : change.newPath) === finding.file &&
-								session.context?.files.includes(change.newPath ?? change.oldPath ?? ""),
-						),
-				)
-			)
-				throw new Error("Model cited a source omitted by the context budget.");
-			if (drafts.some((finding) => excludedPath(finding.file, session.policy.exclusions))) throw new Error("Model cited an excluded source.");
-			await serial(async () => {
-				const current = await store.get(id);
-				if (current?.status !== "running" || current.runId !== session.runId) return;
-				current.findings = drafts.map((finding) => ({
-					...finding,
-					id: globalThis.crypto.randomUUID(),
-					status: "open",
-					snapshotId: session.snapshot.id,
-					model: finding.attributions?.[0]?.target.model ?? session.target.model,
-					provider: finding.attributions?.[0]?.target.provider ?? session.target.provider,
-					policyHash: session.policy.hash,
-					promptVersion: session.plan ? "specialists-v2" : "correctness-v2",
-					ruleRefs:
-						session.policy.fileRules?.find((rule) => rule.path === finding.file)?.sourcePaths ?? session.policy.sources.map((source) => source.path),
-					...(session.runId ? { runId: session.runId } : {}),
-					...(session.context ? { contextManifestId: session.context.id } : {}),
-				}));
-				current.status = "completed";
-				current.state = "interactive";
-				current.completedAt = new Date().toISOString();
-				await save(current);
-			});
+			await context.save(session);
 		} catch (error) {
-			await serial(async () => {
-				const current = await store.get(id);
-				if (current?.status !== "running" || current.runId !== session.runId) return;
-				current.status = controller.signal.aborted ? "cancelled" : "failed";
-				current.state = "interactive";
-				current.error = controller.signal.aborted ? "Review cancelled." : error instanceof Error ? error.message : "Review failed.";
-				current.completedAt = new Date().toISOString();
-				await save(current);
-			});
-		} finally {
 			controllers.delete(id);
+			throw error;
 		}
+		return session;
+	});
+
+const runningSession = async ({ deps }: ReviewContext, session: ReviewSession) => {
+	const current = await deps.store.get(session.id);
+	if (current?.status !== "running" || current.runId !== session.runId) return null;
+	return current;
+};
+
+const finishRun = (context: ReviewContext, session: ReviewSession, update: (current: ReviewSession) => void) =>
+	context.serial(async () => {
+		const current = await runningSession(context, session);
+		if (!current) return;
+		update(current);
+		current.state = "interactive";
+		current.completedAt = new Date().toISOString();
+		await context.save(current);
+	});
+
+const recordProgress = async ({ deps }: ReviewContext, session: ReviewSession, message: string) => {
+	if (session.runId && deps.store.progress) await deps.store.progress(session.id, session.runId, message);
+};
+
+const runSingleReviewer = async (context: ReviewContext, session: ReviewSession, instructions: string[], signal: AbortSignal) => {
+	const findings = await context.deps.agent.review({
+		plugin: session.policy.plugin,
+		snapshot: session.snapshot,
+		instructions,
+		context: session.context,
+		target: session.target,
+		exclusions: session.policy.exclusions,
+		signal,
+		onProgress: (progress) => recordProgress(context, session, `${progress.stage} (attempt ${progress.attempt})`),
+	});
+	return validateFindings(session.snapshot, ReviewOutputSchema.parse({ findings }).findings);
+};
+
+const runPlannedReviewers = (
+	context: ReviewContext,
+	session: ReviewSession & { plan: ReviewPlan },
+	instructions: string[],
+	signal: AbortSignal,
+): Promise<Draft[]> => {
+	const { deps } = context;
+	return runReviewPlan({
+		session,
+		agent: deps.agent,
+		instructions,
+		signal,
+		authorize: async (route) => {
+			const current = await deps.loadTarget(deps.root);
+			assertCurrentAuthorization(route, current);
+		},
+		changed: (orchestration, message) =>
+			context.serial(async () => {
+				const current = await runningSession(context, session);
+				if (!current) return;
+				current.orchestration = orchestration;
+				await context.save(current);
+				await recordProgress(context, session, message);
+			}),
+	});
+};
+
+const reviewDrafts = async (context: ReviewContext, session: ReviewSession, signal: AbortSignal): Promise<Draft[]> => {
+	const { deps } = context;
+	const currentTarget = await deps.loadTarget(deps.root);
+	assertCurrentAuthorization(session.target, currentTarget);
+	const files = reviewRulePaths(session.snapshot, session.context?.files ?? session.snapshot.files);
+	const instructions = deps.prepareInstructions ? deps.prepareInstructions(session.policy, files) : session.instructions;
+	const { plan } = session;
+	const drafts = plan
+		? await runPlannedReviewers(context, { ...session, plan }, instructions, signal)
+		: await runSingleReviewer(context, session, instructions, signal);
+	if (drafts.some((finding) => citesOmittedSource(session, finding))) throw new Error("Model cited a source omitted by the context budget.");
+	if (drafts.some((finding) => excludedPath(finding.file, session.policy.exclusions))) throw new Error("Model cited an excluded source.");
+	return drafts;
+};
+
+const storedFinding = (session: ReviewSession, finding: Draft): ReviewSession["findings"][number] => {
+	const contributor = finding.attributions?.[0]?.target ?? session.target;
+	const fileRule = session.policy.fileRules?.find((rule) => rule.path === finding.file);
+	return {
+		...finding,
+		id: globalThis.crypto.randomUUID(),
+		status: "open",
+		snapshotId: session.snapshot.id,
+		model: contributor.model,
+		provider: contributor.provider,
+		policyHash: session.policy.hash,
+		promptVersion: session.plan ? "specialists-v2" : "correctness-v2",
+		ruleRefs: fileRule?.sourcePaths ?? session.policy.sources.map((source) => source.path),
+		...(session.runId ? { runId: session.runId } : {}),
+		...(session.context ? { contextManifestId: session.context.id } : {}),
 	};
+};
+
+export const createReviewExecutor = (context: ReviewContext) => async (id: string) => {
+	context.writable();
+	const session = await claimQueuedSession(context, id);
+	if (!session) return;
+	const controller = context.controllers.get(id);
+	if (!controller) return;
+	try {
+		const drafts = await reviewDrafts(context, session, controller.signal);
+		await finishRun(context, session, (current) => {
+			current.findings = drafts.map((finding) => storedFinding(session, finding));
+			current.status = "completed";
+		});
+	} catch (error) {
+		const message = error instanceof Error ? error.message : "Review failed.";
+		await finishRun(context, session, (current) => {
+			current.status = controller.signal.aborted ? "cancelled" : "failed";
+			current.error = controller.signal.aborted ? "Review cancelled." : message;
+		});
+	} finally {
+		context.controllers.delete(id);
+	}
 };

@@ -70,3 +70,9 @@ export const CodexCliEventSchema = z.union([
 export const CodexCliModelCatalogSchema = z.object({
 	models: z.array(z.object({ slug: z.string(), visibility: z.string(), priority: z.number() })),
 });
+
+const reportedCount = tokenCount.optional().catch(undefined);
+export const OllamaUsageSchema = z.object({ prompt_eval_count: reportedCount, eval_count: reportedCount });
+export const OpenAIUsageSchema = z.object({
+	usage: z.object({ prompt_tokens: reportedCount, completion_tokens: reportedCount }).optional().catch(undefined),
+});

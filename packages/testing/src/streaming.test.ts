@@ -64,9 +64,11 @@ describe("chat stream parsing", () => {
 describe("streaming egress", () => {
 	test("forbidden destinations never reach the streaming transport", async () => {
 		let calls = 0;
-		const gateway = createModelGateway(undefined, undefined, async function* () {
-			calls += 1;
-			yield "";
+		const gateway = createModelGateway({
+			streamTransport: async function* () {
+				calls += 1;
+				yield "";
+			},
 		});
 		const signal = new AbortController().signal;
 		for (const endpoint of ["http://localhost:11434", "http://10.0.0.1", "http://example.test"])

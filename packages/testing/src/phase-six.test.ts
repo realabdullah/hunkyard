@@ -21,7 +21,7 @@ test("PR capture/reopen/force-push retain original anchors without modifying ind
 		const count = f.calls.length;
 		f.target.privacy = "local-only";
 		await expect(f.service.startPullRequest(request)).rejects.toThrow("local-only");
-		await expect(f.service.rerun(initial.id, initial.revision, true, undefined, undefined, true)).rejects.toThrow("local-only");
+		await expect(f.service.rerun(initial.id, initial.revision, { recapture: true, allowGitHub: true })).rejects.toThrow("local-only");
 		expect(f.calls).toHaveLength(count);
 		const frozen = await f.service.rerun(initial.id, initial.revision);
 		expect(frozen?.snapshot).toEqual(initial.snapshot);
@@ -31,8 +31,8 @@ test("PR capture/reopen/force-push retain original anchors without modifying ind
 		f.move();
 		const previous = await f.service.get(initial.id);
 		if (!previous) throw new Error("Missing session");
-		await expect(f.service.rerun(initial.id, previous.revision, true)).rejects.toThrow();
-		const latest = await f.service.rerun(initial.id, previous.revision, true, undefined, undefined, true);
+		await expect(f.service.rerun(initial.id, previous.revision, { recapture: true })).rejects.toThrow();
+		const latest = await f.service.rerun(initial.id, previous.revision, { recapture: true, allowGitHub: true });
 		expect(latest?.snapshot.pullRequest?.headSha).toBe(f.second);
 		expect(latest?.snapshot.pullRequest?.comments.find((entry) => entry.kind === "inline")?.outdated).toBe(true);
 		expect((await f.service.runs(initial.id)).find((run) => run.runId === initial.runId)?.snapshot).toEqual(initial.snapshot);

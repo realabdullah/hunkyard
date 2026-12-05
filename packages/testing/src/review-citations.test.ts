@@ -87,8 +87,8 @@ test.each(["staged", "unstaged", "pull-request"] as const)("%s review repairs a 
 	];
 	let calls = 0;
 	const rejections: RejectedReviewOutput[] = [];
-	const reviewer = createCorrectnessReviewer(
-		async (_url, body) => {
+	const reviewer = createCorrectnessReviewer({
+		transport: async (_url, body) => {
 			const messages = (body as { messages: { role: string; content: string }[] }).messages;
 			expect(messages[1]?.content).toContain("+2|const first = 2;");
 			expect(messages[1]?.content).toContain("-4|const second = 1;");
@@ -103,11 +103,10 @@ test.each(["staged", "unstaged", "pull-request"] as const)("%s review repairs a 
 				},
 			};
 		},
-		undefined,
-		async (output) => {
+		onRejected: async (output) => {
 			rejections.push(output);
 		},
-	);
+	});
 	const result = await reviewer.review({
 		snapshot,
 		target: ModelTargetSchema.parse({
@@ -149,9 +148,11 @@ test.each(["staged", "unstaged", "pull-request"] as const)(
 			recommendation: "Retain the intended value.",
 		};
 		let calls = 0;
-		const reviewer = createCorrectnessReviewer(async () => {
-			calls++;
-			return { message: { content: JSON.stringify({ findings: [reported] }) } };
+		const reviewer = createCorrectnessReviewer({
+			transport: async () => {
+				calls++;
+				return { message: { content: JSON.stringify({ findings: [reported] }) } };
+			},
 		});
 		const findings = await reviewer.review({
 			snapshot,
@@ -184,26 +185,28 @@ test.each(["ambiguous", "multiline", "context-only", "wrong-side"] as const)(
 		}
 		const evidence = kind === "context-only" ? "before" : kind === "multiline" ? "const second = 2;\nafter" : "const second = 2;";
 		let calls = 0;
-		const reviewer = createCorrectnessReviewer(async () => {
-			calls++;
-			return {
-				message: {
-					content: JSON.stringify({
-						findings: [
-							{
-								file: "example.ts",
-								side: kind === "wrong-side" ? "old" : "new",
-								line: 2,
-								severity: "high",
-								title: "Invalid citation",
-								explanation: "Unsupported citation must not become a finding.",
-								evidence,
-								recommendation: "Synthetic contract.",
-							},
-						],
-					}),
-				},
-			};
+		const reviewer = createCorrectnessReviewer({
+			transport: async () => {
+				calls++;
+				return {
+					message: {
+						content: JSON.stringify({
+							findings: [
+								{
+									file: "example.ts",
+									side: kind === "wrong-side" ? "old" : "new",
+									line: 2,
+									severity: "high",
+									title: "Invalid citation",
+									explanation: "Unsupported citation must not become a finding.",
+									evidence,
+									recommendation: "Synthetic contract.",
+								},
+							],
+						}),
+					},
+				};
+			},
 		});
 		await expect(
 			reviewer.review({

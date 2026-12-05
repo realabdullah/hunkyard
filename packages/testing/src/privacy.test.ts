@@ -18,9 +18,11 @@ const target: ModelTarget = {
 describe("local-only egress gate", () => {
 	test("forbidden DNS/IP/provider destinations never reach the outbound transport", async () => {
 		let calls = 0;
-		const gateway = createModelGateway(async () => {
-			calls += 1;
-			return {};
+		const gateway = createModelGateway({
+			transport: async () => {
+				calls += 1;
+				return {};
+			},
 		});
 		for (const endpoint of [
 			"http://localhost:11434",
@@ -99,16 +101,20 @@ describe("local-only egress gate", () => {
 				cloudConsent: true,
 			};
 			const calls: string[] = [];
-			const gateway = createModelGateway(async (url, body) => {
-				calls.push(url.origin);
-				expect(body).toEqual({ synthetic: true });
-				return { ok: true };
+			const gateway = createModelGateway({
+				transport: async (url, body) => {
+					calls.push(url.origin);
+					expect(body).toEqual({ synthetic: true });
+					return { ok: true };
+				},
 			});
 			await gateway.request(cloud, "/v1/chat/completions", { synthetic: true }, new AbortController().signal);
 			expect(calls).toEqual(["https://api.openai.com"]);
-			const reviewer = createCorrectnessReviewer(async (url) => {
-				calls.push(url.origin);
-				throw new Error("Endpoint unavailable");
+			const reviewer = createCorrectnessReviewer({
+				transport: async (url) => {
+					calls.push(url.origin);
+					throw new Error("Endpoint unavailable");
+				},
 			});
 			await expect(
 				reviewer.review({

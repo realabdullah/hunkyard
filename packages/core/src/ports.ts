@@ -6,6 +6,7 @@ import type {
 	Interaction,
 	ModelTarget,
 	PatchProposal,
+	PluginManifest,
 	Publication,
 	PullRequestRequest,
 	ReviewOptions,
@@ -15,16 +16,16 @@ import type {
 } from "@hunkyard/domain";
 export type ReviewAgent = {
 	review(input: {
-		plugin?: import("@hunkyard/domain").PluginManifest;
+		plugin?: PluginManifest | undefined;
 		agentId?: AgentId;
-		candidates?: FindingDraft[];
+		candidates?: FindingDraft[] | undefined;
 		reserve?: (input: number, output: number) => void;
 		onUsage?: (input: number | undefined, output: number | undefined) => void;
 		snapshot: ReviewSnapshot;
 		instructions: string[];
 		target: ModelTarget;
 		exclusions: string[];
-		context?: ContextManifest;
+		context?: ContextManifest | undefined;
 		signal: AbortSignal;
 		onProgress?: (progress: { stage: "request" | "response" | "repair"; attempt: number }) => void | Promise<void>;
 	}): Promise<FindingDraft[]>;
@@ -60,9 +61,9 @@ export type ReviewServiceDependencies = {
 		session: ReviewSession;
 		state: Interaction;
 		message: Interaction["messages"][number];
-		model?: string;
+		model?: string | undefined;
 		signal: AbortSignal;
-		onDelta?: (text: string) => void;
+		onDelta?: ((text: string) => void) | undefined;
 	}) => Promise<{ text: string; target: ModelTarget }>;
 	applySessionRules?: (policy: ReviewPolicyBundle, rules: string[]) => ReviewPolicyBundle;
 	patch?: {

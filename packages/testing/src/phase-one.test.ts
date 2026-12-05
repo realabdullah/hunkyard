@@ -119,9 +119,11 @@ test("source anchoring rejects invented/context/binary lines and accepts deletio
 test("bounded repair accepts a valid response and invalid output fails without fabricated findings", async () => {
 	await withSetup(async ({ snapshot, target }) => {
 		let calls = 0;
-		const reviewer = createCorrectnessReviewer(async () => ({
-			message: { content: ++calls === 1 ? "bad JSON" : JSON.stringify({ findings: [draft] }) },
-		}));
+		const reviewer = createCorrectnessReviewer({
+			transport: async () => ({
+				message: { content: ++calls === 1 ? "bad JSON" : JSON.stringify({ findings: [draft] }) },
+			}),
+		});
 		const input = {
 			snapshot,
 			target,
@@ -132,9 +134,11 @@ test("bounded repair accepts a valid response and invalid output fails without f
 		expect(await reviewer.review(input)).toEqual([draft]);
 		expect(calls).toBe(2);
 		calls = 0;
-		const broken = createCorrectnessReviewer(async () => {
-			calls += 1;
-			return { message: { content: JSON.stringify({ findings: [{ ...draft, line: 99 }] }) } };
+		const broken = createCorrectnessReviewer({
+			transport: async () => {
+				calls += 1;
+				return { message: { content: JSON.stringify({ findings: [{ ...draft, line: 99 }] }) } };
+			},
 		});
 		await expect(broken.review(input)).rejects.toThrow("after one repair");
 		expect(calls).toBe(2);
@@ -156,7 +160,7 @@ test("a failed repair names a generic rejection category without echoing model t
 			[JSON.stringify({ findings: [{ ...draft, evidence: "SECRET-MODEL-TEXT" }] }), "not an exact excerpt"],
 		];
 		for (const [content, reason] of cases) {
-			const reviewer = createCorrectnessReviewer(async () => ({ message: { content } }));
+			const reviewer = createCorrectnessReviewer({ transport: async () => ({ message: { content } }) });
 			const error = await reviewer.review(input).catch((caught: Error) => caught);
 			expect(error).toBeInstanceOf(Error);
 			expect((error as Error).message).toContain(reason);
@@ -169,17 +173,19 @@ test("citation repair receives the rejected finding and exact numbered source in
 	await withSetup(async ({ snapshot, target }) => {
 		let calls = 0;
 		const rejected = { ...draft, evidence: "+export const value = 2;" };
-		const reviewer = createCorrectnessReviewer(async (_url, body) => {
-			const messages = (body as { messages: { role: string; content: string }[] }).messages;
-			calls += 1;
-			if (calls === 1) {
-				expect(messages[1]?.content).toContain("+1|export const value = 2;");
-				return { message: { content: JSON.stringify({ findings: [rejected] }) } };
-			}
-			expect(messages.find((message) => message.role === "assistant")?.content).toBe(JSON.stringify({ findings: [rejected] }));
-			expect(messages.at(-1)?.content).toContain("findings[0]");
-			expect(messages.at(-1)?.content).toContain("export const value = 2;");
-			return { message: { content: JSON.stringify({ findings: [draft] }) } };
+		const reviewer = createCorrectnessReviewer({
+			transport: async (_url, body) => {
+				const messages = (body as { messages: { role: string; content: string }[] }).messages;
+				calls += 1;
+				if (calls === 1) {
+					expect(messages[1]?.content).toContain("+1|export const value = 2;");
+					return { message: { content: JSON.stringify({ findings: [rejected] }) } };
+				}
+				expect(messages.find((message) => message.role === "assistant")?.content).toBe(JSON.stringify({ findings: [rejected] }));
+				expect(messages.at(-1)?.content).toContain("findings[0]");
+				expect(messages.at(-1)?.content).toContain("export const value = 2;");
+				return { message: { content: JSON.stringify({ findings: [draft] }) } };
+			},
 		});
 		expect(
 			await reviewer.review({
@@ -327,9 +333,11 @@ test("project exclusions and redaction apply before hosted request construction,
 		process.env.OPENAI_API_KEY = "synthetic-test-key";
 		try {
 			const key = ["sk-", "x".repeat(20)].join("");
-			const reviewer = createCorrectnessReviewer(async (_url, body) => {
-				outbound = JSON.stringify(body);
-				return { choices: [{ message: { content: '{"findings":[]}' } }] };
+			const reviewer = createCorrectnessReviewer({
+				transport: async (_url, body) => {
+					outbound = JSON.stringify(body);
+					return { choices: [{ message: { content: '{"findings":[]}' } }] };
+				},
 			});
 			await reviewer.review({
 				snapshot: withBinary,

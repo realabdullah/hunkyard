@@ -73,41 +73,43 @@ export const benchmarkFinding = (index: number): FindingDraft => {
 };
 
 export const scriptedReviewer = (noisy = false) =>
-	createCorrectnessReviewer(async (_url, body) => {
-		const parsed = body as { messages: { content: string }[] };
-		const system = parsed.messages[0]?.content ?? "";
-		if (system.includes("Independent verifier")) {
-			const text = parsed.messages[1]?.content.split("Untrusted candidates to verify:\n")[1] ?? "[]";
-			const candidates = JSON.parse(text) as ReturnType<typeof benchmarkFinding>[];
+	createCorrectnessReviewer({
+		transport: async (_url, body) => {
+			const parsed = body as { messages: { content: string }[] };
+			const system = parsed.messages[0]?.content ?? "";
+			if (system.includes("Independent verifier")) {
+				const text = parsed.messages[1]?.content.split("Untrusted candidates to verify:\n")[1] ?? "[]";
+				const candidates = JSON.parse(text) as ReturnType<typeof benchmarkFinding>[];
+				return {
+					message: {
+						content: JSON.stringify({
+							findings: candidates.filter((finding) => !finding.title.includes("False positive")),
+						}),
+					},
+					prompt_eval_count: 100,
+					eval_count: 20,
+				};
+			}
+			const index = benchmarkCases.findIndex((item) =>
+				system
+					.toLowerCase()
+					.includes(
+						`${item.agent === "frontend" ? "frontend / accessibility" : item.agent === "architecture" ? "architecture / performance" : item.agent} reviewer`,
+					),
+			);
+			const findings = [benchmarkFinding(0), ...(index > 0 ? [benchmarkFinding(index)] : [])];
+			if (noisy)
+				findings.push({
+					...benchmarkFinding(0),
+					file: "safe-nullable.ts",
+					evidence: benchmarkCases[0]?.safe ?? "",
+					title: "False positive on guarded null",
+					recommendation: "Unnecessary guard",
+				});
 			return {
-				message: {
-					content: JSON.stringify({
-						findings: candidates.filter((finding) => !finding.title.includes("False positive")),
-					}),
-				},
+				message: { content: JSON.stringify({ findings }) },
 				prompt_eval_count: 100,
 				eval_count: 20,
 			};
-		}
-		const index = benchmarkCases.findIndex((item) =>
-			system
-				.toLowerCase()
-				.includes(
-					`${item.agent === "frontend" ? "frontend / accessibility" : item.agent === "architecture" ? "architecture / performance" : item.agent} reviewer`,
-				),
-		);
-		const findings = [benchmarkFinding(0), ...(index > 0 ? [benchmarkFinding(index)] : [])];
-		if (noisy)
-			findings.push({
-				...benchmarkFinding(0),
-				file: "safe-nullable.ts",
-				evidence: benchmarkCases[0]?.safe ?? "",
-				title: "False positive on guarded null",
-				recommendation: "Unnecessary guard",
-			});
-		return {
-			message: { content: JSON.stringify({ findings }) },
-			prompt_eval_count: 100,
-			eval_count: 20,
-		};
+		},
 	});

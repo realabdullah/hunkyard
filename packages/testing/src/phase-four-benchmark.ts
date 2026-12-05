@@ -60,7 +60,7 @@ export const runQualityBenchmark = async (live?: {
 				resolvePolicy: async () => policy,
 				loadTarget: async () => target,
 				loadReviewOptions: async () => ReviewOptionsSchema.parse({}),
-				agent: live ? createCorrectnessReviewer(undefined, live.secret) : scriptedReviewer(model === "scripted-noisy"),
+				agent: live ? createCorrectnessReviewer({ resolveSecret: live.secret }) : scriptedReviewer(model === "scripted-noisy"),
 			});
 			for (const profile of ["quick", "standard", "deep"] as const)
 				for (const verify of [false, true]) {
