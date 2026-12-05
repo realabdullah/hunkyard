@@ -304,12 +304,14 @@ test("metadata/fetch head races fail visibly and repository identity cannot esca
 		const context = await f.github.read(request);
 		f.move();
 		await expect(
-			capturePullRequest(f.root, context, [], async (cwd, ...args) => {
-				const effective =
-					args[0] === "fetch"
-						? ["fetch", "--no-tags", "--depth=1", f.root, args.at(-1)?.startsWith("refs/pull/") ? f.second : (args.at(-1) ?? "")]
-						: args;
-				return (await runBytes(cwd, effective)).toString("utf8");
+			capturePullRequest(f.root, context, {
+				run: async (cwd, ...args) => {
+					const effective =
+						args[0] === "fetch"
+							? ["fetch", "--no-tags", "--depth=1", f.root, args.at(-1)?.startsWith("refs/pull/") ? f.second : (args.at(-1) ?? "")]
+							: args;
+					return (await runBytes(cwd, effective)).toString("utf8");
+				},
 			}),
 		).rejects.toThrow("head changed");
 		expect(await f.service.list()).toEqual([]);

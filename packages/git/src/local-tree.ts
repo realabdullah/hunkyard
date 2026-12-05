@@ -1,114 +1,118 @@
 import { createHash } from "node:crypto";
-import { constants } from "node:fs";
+import { constants, type Stats } from "node:fs";
 import { lstat, mkdtemp, open, readlink, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
-import { excludedPath } from "@hunkyard/domain";
-import { getRepoRoot, git, resolveCommit, runBytes, treeEntries } from "./commands";
+import type { Readable } from "node:stream";
+import { getRepoRoot, git, hasErrorCode, resolveCommit, runBytes, treeEntries } from "./commands";
 
-const absent = (error: unknown) => error instanceof Error && "code" in error && error.code === "ENOENT";
-/** Never follows a symlinked ancestor; leaf links are captured as link text. */
-const localBlob = async (root: string, path: string): Promise<string | null> => {
+type TreeEntry = { path: string; mode: string; oid: string };
+type ModeSettings = { trackMode: boolean; trackLinks: boolean };
+
+const symlinkMode = "120000";
+const maxWorkingPaths = 20000;
+
+const hashObject = async (root: string, input: Buffer | Readable) => {
+	const oid = await runBytes(root, ["hash-object", "-w", "--stdin", "--no-filters"], { input });
+	return oid.toString().trim();
+};
+
+const assertNoSymlinkAncestor = async (root: string, path: string) => {
+	const location = join(root, path);
+	const parent = relative(await realpath(root), await realpath(dirname(location)));
+	if (parent.startsWith("../") || parent === "..") throw new Error("Working source escapes repository root.");
+	let cursor = root;
+	for (const segment of path.split("/").slice(0, -1)) {
+		cursor = join(cursor, segment);
+		if ((await lstat(cursor)).isSymbolicLink()) throw new Error("Working source has a symlink ancestor.");
+	}
+};
+
+const hashRegularFile = async (root: string, location: string) => {
+	const handle = await open(location, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
+	try {
+		if (!(await handle.stat()).isFile()) throw new Error("Working source is not a regular file.");
+		return await hashObject(root, handle.createReadStream({ autoClose: false }));
+	} finally {
+		await handle.close();
+	}
+};
+
+/** never follows a symlinked ancestor; a leaf link is captured as its link text. */
+const workingBlob = async (root: string, path: string): Promise<string | null> => {
 	const location = join(root, path);
 	try {
-		const parent = relative(await realpath(root), await realpath(dirname(location)));
-		if (parent.startsWith("../") || parent === "..") throw new Error("Working source escapes repository root.");
-		// Internal symlink ancestors also introduce ambiguous paths; refuse them.
-		let cursor = root;
-		for (const segment of path.split("/").slice(0, -1)) {
-			cursor = join(cursor, segment);
-			if ((await lstat(cursor)).isSymbolicLink()) throw new Error("Working source has a symlink ancestor.");
-		}
+		await assertNoSymlinkAncestor(root, path);
 		const stat = await lstat(location);
-		if (stat.isSymbolicLink())
-			return (
-				await runBytes(root, ["hash-object", "-w", "--stdin", "--no-filters"], {
-					input: Buffer.from(await readlink(location)),
-				})
-			)
-				.toString()
-				.trim();
+		if (stat.isSymbolicLink()) return await hashObject(root, Buffer.from(await readlink(location)));
 		if (!stat.isFile()) throw new Error("Working source is not a regular file.");
-		const handle = await open(location, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
-		try {
-			if (!(await handle.stat()).isFile()) throw new Error("Working source is not a regular file.");
-			return (
-				await runBytes(root, ["hash-object", "-w", "--stdin", "--no-filters"], {
-					input: handle.createReadStream({ autoClose: false }),
-				})
-			)
-				.toString()
-				.trim();
-		} finally {
-			await handle.close();
-		}
+		return await hashRegularFile(root, location);
 	} catch (error) {
-		if (absent(error)) return null;
+		if (hasErrorCode(error, "ENOENT")) return null;
 		throw error;
 	}
 };
 
-export const freezeLocalTree = async (
-	root: string,
-	indexTree: string,
-	includeUntracked: boolean,
-	paths: string[],
-): Promise<{ tree: string; fingerprint: string }> => {
+const submoduleCommit = async (root: string, entry: TreeEntry) => {
+	const nested = join(root, entry.path);
+	try {
+		if ((await lstat(nested)).isSymbolicLink() || relative(await realpath(root), await realpath(nested)).startsWith("..")) {
+			throw new Error("Unsafe submodule path");
+		}
+		if ((await realpath(await getRepoRoot(nested))) !== (await realpath(nested))) throw new Error("Uninitialized submodule");
+		return await resolveCommit(nested, "HEAD");
+	} catch {
+		// a missing or uninitialized submodule keeps its index pointer
+		return entry.oid;
+	}
+};
+
+const workingMode = (stat: Stats, entry: TreeEntry, settings: ModeSettings) => {
+	if (stat.isSymbolicLink()) return symlinkMode;
+	if (!settings.trackLinks && entry.mode === symlinkMode) return symlinkMode;
+	if (!settings.trackMode) return entry.mode;
+	return stat.mode & 0o111 ? "100755" : "100644";
+};
+
+const captureEntry = async (root: string, entry: TreeEntry, settings: ModeSettings) => {
+	if (entry.mode === "160000") return { mode: entry.mode, oid: await submoduleCommit(root, entry) };
+	const oid = await workingBlob(root, entry.path);
+	if (oid === null) return { mode: entry.mode, oid: "" };
+	return { mode: workingMode(await lstat(join(root, entry.path)), entry, settings), oid };
+};
+
+const configFlag = async (root: string, key: string) => (await git(root, "config", "--get", key).catch(() => "true")).trim() !== "false";
+
+const workingEntries = async (root: string, indexTree: string, includeUntracked: boolean) => {
+	const tracked = await treeEntries(root, indexTree);
+	if (!includeUntracked) return tracked;
+	const untracked = (await git(root, "ls-files", "--others", "--exclude-standard", "-z"))
+		.split("\0")
+		.filter((path) => Boolean(path) && !path.startsWith(".hunkyard/"));
+	return [...tracked, ...untracked.map((path) => ({ path, mode: "100644", oid: "" }))];
+};
+
+const indexRecord = (entry: TreeEntry, mode: string, oid: string) => {
+	if (oid) return `${mode} ${oid}\t${entry.path}\0`;
+	return `0 ${"0".repeat(entry.oid.length || 40)}\t${entry.path}\0`;
+};
+
+export const freezeLocalTree = async (root: string, indexTree: string, includeUntracked: boolean): Promise<{ tree: string; fingerprint: string }> => {
 	const directory = await mkdtemp(join(tmpdir(), "hunkyard-index-"));
 	const index = join(directory, "index");
 	try {
 		await runBytes(root, ["read-tree", indexTree], { index });
-		const tracked = await treeEntries(root, indexTree);
-		const trackMode = (await git(root, "config", "--get", "core.filemode").catch(() => "true")).trim() !== "false";
-		const trackLinks = (await git(root, "config", "--get", "core.symlinks").catch(() => "true")).trim() !== "false";
-		const untracked = includeUntracked
-			? (await git(root, "ls-files", "--others", "--exclude-standard", "-z"))
-					.split("\0")
-					.filter((path) => Boolean(path) && !path.startsWith(".hunkyard/"))
-			: [];
-		const records = [...tracked, ...untracked.map((path) => ({ path, mode: "100644", oid: "" }))].filter(
-			(entry) => !paths.length || excludedPath(entry.path, paths),
-		);
-		if (records.length > 20000) throw new Error("Working capture exceeds 20,000 paths. Use a staged/branch/range scope.");
+		const entries = await workingEntries(root, indexTree, includeUntracked);
+		const settings = { trackMode: await configFlag(root, "core.filemode"), trackLinks: await configFlag(root, "core.symlinks") };
+		if (entries.length > maxWorkingPaths) throw new Error("Working capture exceeds 20,000 paths. Use a staged/branch/range scope.");
 		const updates: string[] = [];
 		const fingerprint = createHash("sha256");
-		for (const entry of records.sort((a, b) => a.path.localeCompare(b.path, "en"))) {
-			let oid = "";
-			let mode = entry.mode;
-			if (entry.mode === "160000") {
-				try {
-					const nested = join(root, entry.path);
-					if ((await lstat(nested)).isSymbolicLink() || relative(await realpath(root), await realpath(nested)).startsWith(".."))
-						throw new Error("Unsafe submodule path");
-					if ((await realpath(await getRepoRoot(nested))) !== (await realpath(nested))) throw new Error("Uninitialized submodule");
-					oid = await resolveCommit(nested, "HEAD");
-				} catch {
-					oid = entry.oid;
-				} // Missing/uninitialized submodule retains its index pointer.
-			} else {
-				const capturedOid = await localBlob(root, entry.path);
-				if (capturedOid !== null) {
-					const stat = await lstat(join(root, entry.path));
-					mode =
-						stat.isSymbolicLink() || (!trackLinks && entry.mode === "120000")
-							? "120000"
-							: trackMode
-								? stat.mode & 0o111
-									? "100755"
-									: "100644"
-								: entry.mode;
-					// Byte-exact working content: no clean filters, textconv, LFS downloads or CRLF normalization.
-					oid = capturedOid;
-				}
-			}
+		for (const entry of entries.sort((a, b) => a.path.localeCompare(b.path, "en"))) {
+			const { mode, oid } = await captureEntry(root, entry, settings);
 			fingerprint.update(JSON.stringify([entry.path, mode, oid]));
-			const record = oid ? `${mode} ${oid}\t${entry.path}\0` : `0 ${"0".repeat(entry.oid.length || 40)}\t${entry.path}\0`;
-			updates.push(record);
+			updates.push(indexRecord(entry, mode, oid));
 		}
-		await runBytes(root, ["update-index", "-z", "--index-info"], {
-			index,
-			input: Buffer.from(updates.join("")),
-		});
+		await runBytes(root, ["update-index", "-z", "--index-info"], { index, input: Buffer.from(updates.join("")) });
 		return {
 			tree: (await runBytes(root, ["write-tree"], { index })).toString().trim(),
 			fingerprint: fingerprint.digest("hex"),

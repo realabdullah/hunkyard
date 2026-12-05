@@ -92,7 +92,7 @@ export const createRuntime = async (cwd: string, options: RuntimeOptions = {}) =
 	const service = createReviewService({
 		github: options.github ?? {
 			repository: () => githubRepository(root),
-			capture: async (request, exclusions) => capturePullRequest(root, await github.read(request), exclusions, undefined, authorizeGitHub),
+			capture: async (request, exclusions) => capturePullRequest(root, await github.read(request), { exclusions, authorize: authorizeGitHub }),
 			head: github.head,
 			findPublication: github.findPublication,
 			publish: github.publish,

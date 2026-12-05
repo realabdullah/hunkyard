@@ -146,12 +146,15 @@ export const setup = async (maliciousMarkdown = false) => {
 			repository: async () => "owner/repo",
 			...github,
 			capture: async (input, exclusions) =>
-				capturePullRequest(fixture.root, await github.read(input), exclusions, async (cwd, ...args) => {
-					const effective =
-						args[0] === "fetch"
-							? ["fetch", "--no-tags", "--depth=1", fixture.root, args.at(-1)?.startsWith("refs/pull/") ? remoteHead : (args.at(-1) ?? "")]
-							: args;
-					return (await runBytes(cwd, effective)).toString("utf8");
+				capturePullRequest(fixture.root, await github.read(input), {
+					exclusions,
+					run: async (cwd, ...args) => {
+						const effective =
+							args[0] === "fetch"
+								? ["fetch", "--no-tags", "--depth=1", fixture.root, args.at(-1)?.startsWith("refs/pull/") ? remoteHead : (args.at(-1) ?? "")]
+								: args;
+						return (await runBytes(cwd, effective)).toString("utf8");
+					},
 				}),
 		},
 	});
