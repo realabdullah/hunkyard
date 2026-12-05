@@ -1,7 +1,7 @@
 import { writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { loadAuthorizedProviderSecret, loadReviewOptions, loadTarget } from "@hunkyard/context";
-import { benchmarkMarkdown, runQualityBenchmark } from "../packages/testing/src/phase-four-benchmark";
+import { benchmarkMarkdown, runQualityBenchmark } from "../packages/testing/src/quality-benchmark";
 
 const args = process.argv.slice(2);
 if (args.some((arg) => arg.startsWith("--") && !["--live", "--model", "--output", "--json"].includes(arg)))
