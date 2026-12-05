@@ -1,5 +1,5 @@
 // The token arrives in the URL fragment and is kept for this tab only, like the workspace UI.
-export const hubScript = `
+export const workspacesScript = `
 const params = new URLSearchParams(location.hash.slice(1));
 let token = params.get('token') || sessionStorage.getItem('hunkyard.hub') || '';
 if (token) sessionStorage.setItem('hunkyard.hub', token);
@@ -52,7 +52,7 @@ else call('/api/hub/recent').then((items) => {
 }).catch((error) => fail(error.message));
 `;
 
-export const hubStyles = `
+export const workspacesStyles = `
 :root { color-scheme: light dark; --bg: #f6f5f2; --ink: #1c1c1a; --mute: #6b6a66; --line: #d9d7d1; --card: #fff; }
 @media (prefers-color-scheme: dark) { :root { --bg: #151514; --ink: #ecebe7; --mute: #9a9993; --line: #2e2e2b; --card: #1d1d1b; } }
 * { box-sizing: border-box; }
@@ -75,3 +75,9 @@ li button:hover { background: var(--bg); }
 li span { color: var(--mute); font-size: 13px; overflow-wrap: anywhere; }
 [hidden] { display: none !important; }
 `;
+
+export const workspacesHtml =
+	'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hunkyard</title><link rel="stylesheet" href="/hub.css"></head><body><main><h1>Hunkyard</h1><p class="lede">Paste a pull request link, or a repository folder.</p><form id="form"><input id="input" autocomplete="off" spellcheck="false" placeholder="https://github.com/owner/repo/pull/123" aria-label="Pull request link or folder"><div id="folder-row" hidden><p id="folder-note"></p><input id="folder" autocomplete="off" spellcheck="false" placeholder="/path/to/your/clone" aria-label="Local clone folder"></div><button type="submit" id="go">Open</button></form><p id="error" role="alert"></p><section id="recent-section" hidden><h2>Recent</h2><ul id="recent"></ul></section></main><script src="/hub.js"></script></body></html>';
+
+export const workspacesPolicy =
+	"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";

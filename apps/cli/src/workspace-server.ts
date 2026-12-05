@@ -2,8 +2,8 @@ import { execFile } from "node:child_process";
 import { createServer } from "node:net";
 import { recordWorkspace } from "@hunkyard/context";
 import { githubRepository } from "@hunkyard/git";
-import { startHub } from "@hunkyard/server/hub";
 import { startServer } from "@hunkyard/server/runtime";
+import { startWorkspaces } from "@hunkyard/server/workspaces";
 import type { CliArgs } from "./args";
 
 type RunningServer = { origin: string; token: string; close: () => Promise<void> };
@@ -67,4 +67,4 @@ export const openWorkspace = async (args: CliArgs, root: string, sessionId?: str
 	await present(args, server, sessionId ? `&session=${sessionId}` : "");
 };
 
-export const openHub = async (args: CliArgs) => present(args, await startHub(await serverPort(args)));
+export const openWorkspaces = async (args: CliArgs) => present(args, await startWorkspaces(await serverPort(args)));

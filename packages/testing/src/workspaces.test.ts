@@ -1,7 +1,7 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { startHub } from "@hunkyard/server/hub";
+import { startWorkspaces } from "@hunkyard/server/workspaces";
 import { afterEach, expect, test } from "vitest";
 import { createGitFixture } from "./git-fixture";
 
@@ -11,25 +11,25 @@ afterEach(async () => {
 });
 
 const setup = async () => {
-	const config = await mkdtemp(join(tmpdir(), "hunkyard-hub-"));
+	const config = await mkdtemp(join(tmpdir(), "hunkyard-workspaces-"));
 	const previous = process.env.HUNKYARD_USER_CONFIG;
 	process.env.HUNKYARD_USER_CONFIG = join(config, "config.json");
 	const fixture = await createGitFixture();
 	await fixture.git("remote", "add", "origin", "https://github.com/acme/widgets.git");
-	const hub = await startHub(4600 + Math.floor(Math.random() * 300));
+	const launcher = await startWorkspaces(4600 + Math.floor(Math.random() * 300));
 	cleanups.push(async () => {
-		await hub.close();
+		await launcher.close();
 		await fixture.dispose();
 		await rm(config, { recursive: true, force: true });
 		if (previous === undefined) delete process.env.HUNKYARD_USER_CONFIG;
 		else process.env.HUNKYARD_USER_CONFIG = previous;
 	});
-	const open = async (body: object, token = hub.token) =>
-		fetch(`${hub.origin}/api/hub/open`, {
+	const open = async (body: object, token = launcher.token) =>
+		fetch(`${launcher.origin}/api/hub/open`, {
 			method: "POST",
 			headers: {
 				authorization: `Bearer ${token}`,
-				origin: hub.origin,
+				origin: launcher.origin,
 				"x-hunkyard-csrf": "1",
 				"content-type": "application/json",
 			},

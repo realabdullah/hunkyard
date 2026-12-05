@@ -15,7 +15,7 @@
 	},
 	"exports": {
 		"./runtime": "./src/runtime.ts",
-		"./hub": "./src/hub.ts",
+		"./workspaces": "./src/workspaces.ts",
 		"./app": "./src/app.ts",
 		"./context": "./src/context.ts"
 	}

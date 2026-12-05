@@ -3,6 +3,23 @@ import { collectContext, projectSettings, type SemanticRetriever } from "@hunkya
 import type { ContextManifest, ModelTarget, ReviewPolicyBundle, ReviewSnapshot } from "@hunkyard/domain";
 import { runBytes, treeEntries } from "@hunkyard/git";
 
+const frozenTreeEntries = async (snapshot: ReviewSnapshot) => {
+	if (snapshot.pullRequest) return undefined;
+	return treeEntries(snapshot.repoRoot, snapshot.indexTree).catch(() => undefined);
+};
+
+const readSmallTextBlob = async (repoRoot: string, oid: string) => {
+	try {
+		const size = Number((await runBytes(repoRoot, ["cat-file", "-s", oid])).toString().trim());
+		if (size > 100000) return null;
+		const bytes = await runBytes(repoRoot, ["cat-file", "blob", oid]);
+		if (bytes.includes(0)) return null;
+		return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+	} catch {
+		return null;
+	}
+};
+
 export const buildFrozenContext = async (
 	snapshot: ReviewSnapshot,
 	policy: ReviewPolicyBundle,
@@ -10,61 +27,40 @@ export const buildFrozenContext = async (
 	previous?: ContextManifest,
 	semantic?: SemanticRetriever,
 ): Promise<ContextManifest> => {
-	let unavailable = Boolean(snapshot.pullRequest);
-	const entries = snapshot.pullRequest
-		? []
-		: await treeEntries(snapshot.repoRoot, snapshot.indexTree).catch(() => {
-				unavailable = true;
-				return [];
-			});
+	const entries = await frozenTreeEntries(snapshot);
 	const context = await collectContext(
 		snapshot,
 		policy,
 		target,
-		{
-			entries,
-			read: async (oid) => {
-				try {
-					const size = Number((await runBytes(snapshot.repoRoot, ["cat-file", "-s", oid])).toString().trim());
-					if (size > 100000) return null;
-					const bytes = await runBytes(snapshot.repoRoot, ["cat-file", "blob", oid]);
-					return bytes.includes(0) ? null : new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-				} catch {
-					return null;
-				}
-			},
-		},
+		{ entries: entries ?? [], read: (oid) => readSmallTextBlob(snapshot.repoRoot, oid) },
 		(await projectSettings(snapshot.repoRoot)).contextBytes,
 		semantic,
 	);
-	if (unavailable) {
-		const paths = previous?.entries?.map((entry) => entry.path) ?? snapshot.files;
-		for (const path of new Set(paths))
-			context.omissions?.push({
-				path,
-				reason: "Frozen Git navigation tree unavailable (for example after pruning); retained changed sources remain reviewable",
-			});
-	}
+	if (entries) return context;
+	const paths = previous?.entries?.map((entry) => entry.path) ?? snapshot.files;
+	for (const path of new Set(paths))
+		context.omissions?.push({
+			path,
+			reason: "Frozen Git navigation tree unavailable (for example after pruning); retained changed sources remain reviewable",
+		});
 	return context;
 };
 
 export const withSessionRules = (policy: ReviewPolicyBundle, rules: string[]): ReviewPolicyBundle => {
 	const text = rules.join("\n");
-	const ruleHash = createHash("sha256").update(text).digest("hex");
+	const ruleSource = {
+		path: "session://approved-rules",
+		hash: createHash("sha256").update(text).digest("hex"),
+		truncated: false,
+		format: "session-approved",
+		content: text,
+	};
+	// Key order is part of the stored policy hash, so optional fields keep their fixed positions.
 	const bundle = {
 		...(policy.plugin ? { plugin: policy.plugin } : {}),
 		version: policy.version,
 		instructions: [...policy.instructions, `User-approved session rules:\n${text}`],
-		sources: [
-			...policy.sources,
-			{
-				path: "session://approved-rules",
-				hash: ruleHash,
-				truncated: false,
-				format: "session-approved",
-				content: text,
-			},
-		],
+		sources: [...policy.sources, ruleSource],
 		exclusions: policy.exclusions,
 		...(policy.fileRules ? { fileRules: policy.fileRules } : {}),
 		...(policy.conflicts ? { conflicts: policy.conflicts } : {}),

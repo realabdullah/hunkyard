@@ -84,26 +84,26 @@ try {
 		assert.equal((await fetch(`${origin}/api/v1/sessions`)).status, 401);
 		assert.deepEqual(JSON.parse((await execute(process.execPath, [cli, "sessions", "--json"], { env, cwd: nested })).stdout), []);
 		// Outside any repository the same command serves the token-protected launcher instead.
-		const hub = spawn(process.execPath, [cli, "--no-browser"], {
+		const launcher = spawn(process.execPath, [cli, "--no-browser"], {
 			env,
 			cwd: temporary,
 		});
-		let hubOutput = "";
-		hub.stdout.on("data", (data) => {
-			hubOutput += String(data);
+		let launcherOutput = "";
+		launcher.stdout.on("data", (data) => {
+			launcherOutput += String(data);
 		});
-		const hubExited = new Promise<void>((resolve) => hub.once("exit", () => resolve()));
+		const launcherExited = new Promise<void>((resolve) => launcher.once("exit", () => resolve()));
 		try {
-			const hubDeadline = Date.now() + 15000;
-			while (!hubOutput.includes("API connection token") && Date.now() < hubDeadline && hub.exitCode === null)
+			const launcherDeadline = Date.now() + 15000;
+			while (!launcherOutput.includes("API connection token") && Date.now() < launcherDeadline && launcher.exitCode === null)
 				await new Promise((resolve) => setTimeout(resolve, 50));
-			const hubOrigin = hubOutput.match(/Workspace: (http:\/\/127\.0\.0\.1:\d+)/)?.[1];
-			assert.ok(hubOrigin, "Launcher did not start outside a repository.");
-			assert.equal((await fetch(hubOrigin)).status, 200);
-			assert.equal((await fetch(`${hubOrigin}/api/hub/recent`)).status, 401);
+			const launcherOrigin = launcherOutput.match(/Workspace: (http:\/\/127\.0\.0\.1:\d+)/)?.[1];
+			assert.ok(launcherOrigin, "Launcher did not start outside a repository.");
+			assert.equal((await fetch(launcherOrigin)).status, 200);
+			assert.equal((await fetch(`${launcherOrigin}/api/hub/recent`)).status, 401);
 		} finally {
-			hub.kill("SIGTERM");
-			await hubExited;
+			launcher.kill("SIGTERM");
+			await launcherExited;
 		}
 	} finally {
 		child.kill("SIGTERM");

@@ -15,7 +15,7 @@ export const WorkspaceRegistrySchema = z.object({
 });
 export type WorkspaceRegistry = z.infer<typeof WorkspaceRegistrySchema>;
 
-export const HubOpenRequestSchema = z
+export const WorkspaceOpenRequestSchema = z
 	.object({
 		/** A GitHub PR link or a repository folder. */
 		input: z.string().trim().min(1).max(4096),
@@ -23,4 +23,4 @@ export const HubOpenRequestSchema = z
 		folder: z.string().trim().min(1).max(4096).optional(),
 	})
 	.strict();
-export type HubOpenRequest = z.infer<typeof HubOpenRequestSchema>;
+export type WorkspaceOpenRequest = z.infer<typeof WorkspaceOpenRequestSchema>;
