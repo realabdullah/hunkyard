@@ -1,0 +1,63 @@
+.frame {
+	display: grid;
+	place-items: center;
+	min-height: 100dvh;
+	padding: var(--space-4);
+	background-color: var(--canvas);
+	background-image: radial-gradient(var(--dots) 1px, transparent 1.2px);
+	background-size: 22px 22px;
+	background-attachment: fixed;
+}
+
+.card {
+	display: grid;
+	justify-items: start;
+	width: min(440px, 100%);
+	padding: 26px 28px 22px;
+	border-radius: 18px;
+	background: var(--card);
+	box-shadow: var(--e2);
+}
+
+.title {
+	margin: var(--space-4) 0 var(--space-2);
+	font-size: var(--text-xl);
+	font-weight: var(--weight-strong);
+	letter-spacing: var(--tracking-title);
+}
+
+.lede {
+	font-size: var(--text-md);
+	line-height: var(--leading-prose);
+	color: var(--ink-2);
+}
+
+.form {
+	display: grid;
+	gap: var(--space-3);
+	width: 100%;
+	margin-block-start: var(--space-5);
+}
+
+.submit {
+	justify-self: start;
+	flex-direction: row-reverse;
+}
+
+.foot {
+	display: flex;
+	align-items: center;
+	gap: var(--space-1h);
+	margin-block-start: var(--space-5);
+	font-size: var(--text-sm);
+	color: var(--ink-3);
+}
+
+@media (width <= 760px) {
+	.card {
+		padding: var(--space-5) var(--space-4) var(--space-4);
+	}
+	.submit {
+		justify-self: stretch;
+	}
+}

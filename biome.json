@@ -109,7 +109,7 @@
 			}
 		},
 		{
-			"includes": ["apps/web/src/system/**"],
+			"includes": ["apps/web/src/system/**", "apps/web/src/app/**"],
 			"linter": {
 				"rules": {
 					"a11y": "error",

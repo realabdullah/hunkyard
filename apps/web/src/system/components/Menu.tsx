@@ -11,7 +11,7 @@ import styles from "./Menu.module.css";
 export type MenuItem = {
 	id: string;
 	label: string;
-	icon?: IconName;
+	icon?: IconName | undefined;
 	shortcut?: readonly string[];
 	disabled?: boolean;
 	danger?: boolean;

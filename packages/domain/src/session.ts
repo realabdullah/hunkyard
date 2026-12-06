@@ -5,7 +5,7 @@ import { ModelTargetSchema } from "./model-config";
 import { PolicySchema } from "./policy";
 import { ProviderSchema } from "./providers";
 import { AgentIdSchema, ReviewPlanSchema } from "./review-plan";
-import { type ReviewSnapshot, SnapshotSchema } from "./snapshot";
+import { SnapshotSchema } from "./snapshot";
 
 const RunStatusSchema = z.enum(["queued", "running", "completed", "failed", "cancelled"]);
 
@@ -102,10 +102,12 @@ export const SessionSchema = z.object({
 export type ReviewSession = z.infer<typeof SessionSchema>;
 export type Finding = ReviewSession["findings"][number];
 
-export type SessionSummary = Pick<ReviewSession, "id" | "revision" | "status" | "target" | "createdAt"> & {
-	snapshot: Pick<ReviewSnapshot, "files"> &
-		Partial<Pick<ReviewSnapshot, "scope">> & {
-			pullRequest?: { number: number; title: string };
-		};
-	findingCount?: number;
-};
+/** One row of `GET /sessions`: enough to list a review without loading it. */
+export const SessionSummarySchema = SessionSchema.pick({ id: true, revision: true, status: true, target: true, createdAt: true }).extend({
+	snapshot: SnapshotSchema.pick({ files: true }).extend({
+		scope: SnapshotSchema.shape.scope.optional(),
+		pullRequest: z.object({ number: z.number().int(), title: z.string() }).optional(),
+	}),
+	findingCount: z.number().int().nonnegative().optional(),
+});
+export type SessionSummary = z.infer<typeof SessionSummarySchema>;

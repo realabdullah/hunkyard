@@ -1,0 +1,89 @@
+.card {
+	align-self: center;
+	justify-self: center;
+	display: grid;
+	width: min(560px, 100%);
+	padding: 26px 28px 22px;
+	border-radius: 18px;
+	background: var(--card);
+	box-shadow: var(--e2);
+}
+
+.kicker {
+	font-size: var(--text-sm);
+	color: var(--ink-3);
+}
+
+.title {
+	margin: var(--space-2) 0 var(--space-3);
+	font-size: var(--text-xl);
+	font-weight: var(--weight-strong);
+	letter-spacing: var(--tracking-title);
+	overflow-wrap: anywhere;
+}
+
+.status {
+	display: flex;
+	align-items: center;
+	gap: var(--space-2);
+	font-size: var(--text-md);
+	color: var(--ink-2);
+}
+
+.spinner {
+	width: 14px;
+	height: 14px;
+	border-radius: var(--radius-full);
+	border: 1.5px solid var(--ink-3);
+	border-inline-end-color: transparent;
+	animation: spin 700ms linear infinite;
+}
+
+@keyframes spin {
+	to {
+		rotate: 1turn;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.spinner {
+		animation-duration: 2.4s;
+	}
+}
+
+.files {
+	display: grid;
+	gap: var(--space-0);
+	margin-block-start: var(--space-4);
+	padding: var(--space-3);
+	border-radius: var(--radius-md);
+	background: var(--sunk);
+	box-shadow: inset 0 0 0 1px var(--line);
+	color: var(--ink-2);
+	overflow-wrap: anywhere;
+}
+
+.more {
+	font-size: var(--text-sm);
+	color: var(--ink-3);
+}
+
+.note {
+	margin-block-start: var(--space-4);
+	font-size: var(--text-sm);
+	line-height: var(--leading-prose);
+	color: var(--ink-3);
+}
+
+.actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-2);
+	margin-block-start: var(--space-4);
+}
+
+@media (width <= 760px) {
+	.card {
+		padding: var(--space-5) var(--space-4) var(--space-4);
+	}
+}

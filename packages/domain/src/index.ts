@@ -16,6 +16,7 @@ export * from "./pull-request";
 export { changedLines, diffSections } from "./ranges";
 export * from "./redaction";
 export * from "./requests";
+export * from "./responses";
 export * from "./review-diff";
 export * from "./review-plan";
 export * from "./review-quality";

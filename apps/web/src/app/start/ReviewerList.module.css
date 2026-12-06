@@ -1,0 +1,32 @@
+.inline {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-0) var(--space-1h);
+	font-size: var(--text-sm);
+	color: var(--ink-2);
+}
+
+.inline .reviewer:not(:last-child)::after {
+	content: ",";
+}
+
+.detailed {
+	display: grid;
+	gap: var(--space-2);
+}
+
+.detailed .reviewer {
+	display: grid;
+	gap: var(--space-0);
+}
+
+.detailed .name {
+	font-size: var(--text-md);
+	font-weight: var(--weight-medium);
+	color: var(--ink);
+}
+
+.focus {
+	font-size: var(--text-sm);
+	color: var(--ink-3);
+}
