@@ -1,0 +1,419 @@
+.map {
+	position: relative;
+	min-width: 0;
+	min-height: 0;
+}
+
+.viewport {
+	position: absolute;
+	inset: 0;
+	overflow: hidden;
+	cursor: grab;
+	touch-action: none;
+}
+
+.viewport[data-dragging] {
+	cursor: grabbing;
+}
+
+.world {
+	position: absolute;
+	inset: 0 auto auto 0;
+	transform-origin: 0 0;
+	transition: transform var(--duration-slow) var(--ease-out);
+}
+
+.viewport[data-dragging] .world {
+	transition: none;
+}
+
+.lane {
+	position: absolute;
+	left: 0;
+	font-size: var(--text-xs);
+	font-weight: var(--weight-strong);
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+	color: var(--ink-3);
+	white-space: nowrap;
+}
+
+.edges {
+	position: absolute;
+	inset: 0 auto auto 0;
+	overflow: visible;
+	pointer-events: none;
+}
+
+.edges path {
+	fill: none;
+	stroke: var(--line-strong);
+	stroke-width: 1.5;
+	transition: stroke var(--duration-base) var(--ease-out);
+}
+
+.edges circle {
+	fill: var(--ink-4);
+}
+
+.edges g[data-lit] path {
+	stroke: var(--ink-3);
+}
+
+.edges g[data-lit] circle {
+	fill: var(--ink-2);
+}
+
+.nodes {
+	display: contents;
+}
+
+.node {
+	position: absolute;
+	width: 280px;
+	overflow: hidden;
+	border-radius: var(--radius-lg);
+	background: var(--card);
+	box-shadow: var(--e1);
+	cursor: default;
+	transition: box-shadow var(--duration-base) var(--ease-out);
+}
+
+.node[data-current] {
+	box-shadow:
+		0 0 0 2px var(--ink),
+		var(--e2);
+}
+
+.head {
+	display: flex;
+	align-items: center;
+	gap: 9px;
+	width: 100%;
+	padding: 12px 14px 8px;
+	border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+	text-align: start;
+}
+
+.order {
+	flex: none;
+	display: grid;
+	place-items: center;
+	width: 20px;
+	height: 20px;
+	border-radius: 6px;
+	font-size: 11px;
+	font-weight: var(--weight-strong);
+	font-variant-numeric: tabular-nums;
+	color: var(--ink-2);
+	background: var(--sunk);
+	box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.node[data-read] .order {
+	color: var(--on-ink);
+	background: var(--ink);
+	box-shadow: none;
+}
+
+.path {
+	min-width: 0;
+	overflow: hidden;
+	font-family: var(--font-code);
+	font-size: var(--text-sm);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.path b {
+	font-weight: var(--weight-strong);
+	color: var(--ink);
+}
+
+.dir {
+	color: var(--ink-3);
+}
+
+.head:hover .path b {
+	text-decoration: underline;
+	text-decoration-color: var(--ink-4);
+	text-underline-offset: 3px;
+}
+
+.delta {
+	flex: none;
+	margin-inline-start: auto;
+	font-family: var(--font-code);
+	font-size: 11px;
+	font-variant-numeric: tabular-nums;
+}
+
+/* Small type: the hue is pulled toward ink so the count clears 4.5:1 on the card. */
+.add {
+	color: color-mix(in oklch, var(--add) 78%, var(--ink));
+}
+
+.del {
+	color: color-mix(in oklch, var(--del) 78%, var(--ink));
+}
+
+.print {
+	display: flex;
+	align-items: stretch;
+	gap: 1px;
+	height: 14px;
+	margin: 0 14px;
+}
+
+.print i {
+	flex: 1;
+	max-width: 8px;
+	border-radius: 1px;
+	background: var(--line);
+}
+
+.print i[data-kind="add"] {
+	background: color-mix(in oklch, var(--add) 55%, transparent);
+}
+
+.print i[data-kind="del"] {
+	background: color-mix(in oklch, var(--del) 55%, transparent);
+}
+
+.print i[data-kind="mix"] {
+	background: linear-gradient(color-mix(in oklch, var(--del) 55%, transparent) 50%, color-mix(in oklch, var(--add) 55%, transparent) 50%);
+}
+
+.print i[data-tone] {
+	scale: 1 1.35;
+}
+
+.print i[data-tone="high"] {
+	background: var(--high);
+}
+
+.print i[data-tone="medium"] {
+	background: var(--medium);
+}
+
+.print i[data-tone="low"] {
+	background: var(--low);
+}
+
+.pins {
+	display: grid;
+	gap: 2px;
+	padding: 8px 6px;
+}
+
+.pin {
+	display: grid;
+	grid-template-columns: 10px 1fr auto;
+	align-items: center;
+	gap: 8px;
+	width: 100%;
+	height: 24px;
+	padding: 0 8px;
+	border-radius: var(--radius-sm);
+	font-size: var(--text-sm);
+	font-weight: var(--weight-medium);
+	text-align: start;
+	transition: background-color var(--duration-fast) var(--ease-out);
+}
+
+.pin:hover {
+	background: var(--hover);
+}
+
+.pin[aria-current] {
+	background: var(--sunk);
+	box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+
+.pin i {
+	width: 9px;
+	height: 9px;
+	border-radius: var(--radius-full);
+	background: var(--low);
+}
+
+.pin[data-tone="high"] i {
+	background: var(--high);
+}
+
+.pin[data-tone="medium"] i {
+	background: var(--medium);
+}
+
+.pin[data-done] i {
+	opacity: 0.45;
+}
+
+.pinTitle {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.pin[data-done] .pinTitle {
+	color: var(--ink-3);
+	text-decoration: line-through;
+	text-decoration-color: var(--ink-4);
+}
+
+.pin small {
+	font-family: var(--font-code);
+	font-size: 11px;
+	color: var(--ink-3);
+}
+
+.more button {
+	height: 20px;
+	padding: 0 8px 0 26px;
+	border-radius: var(--radius-sm);
+	font-size: var(--text-xs);
+	color: var(--ink-3);
+}
+
+.more button:hover {
+	color: var(--ink);
+}
+
+.quiet {
+	padding: 10px 14px 12px;
+	font-size: var(--text-xs);
+	color: var(--ink-3);
+}
+
+.ghost {
+	background: transparent;
+	box-shadow: none;
+	outline: 1px dashed var(--line-strong);
+	outline-offset: -1px;
+	color: var(--ink-3);
+}
+
+.ghostHead {
+	display: flex;
+	align-items: center;
+	gap: 9px;
+	padding: 12px 14px 6px;
+}
+
+.why {
+	padding: 0 14px;
+	font-size: var(--text-xs);
+	color: var(--private);
+}
+
+/* Far out, small words can't be read: a node keeps a larger name, its fingerprint and its pins as marks; the words stay for screen readers. */
+.map[data-far] .dir,
+.map[data-far] .delta,
+.map[data-far] .pinTitle,
+.map[data-far] .pin small,
+.map[data-far] .quiet,
+.map[data-far] .why {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+.map[data-far] .head {
+	gap: 10px;
+	padding: 10px 14px 8px;
+}
+
+.map[data-far] .path {
+	font-size: 22px;
+}
+
+.map[data-far] .order {
+	width: 26px;
+	height: 26px;
+	border-radius: 8px;
+	font-size: 15px;
+}
+
+.map[data-far] .print {
+	height: 16px;
+}
+
+.map[data-far] .pins {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	padding: 8px 14px 10px;
+}
+
+.map[data-far] .pin {
+	grid-template-columns: 14px;
+	width: auto;
+	height: 22px;
+	padding: 0 4px;
+}
+
+.map[data-far] .pin i {
+	width: 14px;
+	height: 14px;
+}
+
+.map[data-far] .more button {
+	height: 22px;
+	padding: 0 6px;
+	font-size: 18px;
+}
+
+.zoom {
+	position: absolute;
+	margin: 0;
+	min-inline-size: 0;
+	border: 0;
+	bottom: 14px;
+	left: 14px;
+	display: flex;
+	align-items: center;
+	gap: var(--space-1);
+	padding: var(--space-1);
+	border-radius: 11px;
+	background: var(--card);
+	box-shadow: var(--e1);
+}
+
+.percent {
+	min-width: 4ch;
+	font-size: var(--text-sm);
+	font-variant-numeric: tabular-nums;
+	text-align: center;
+	color: var(--ink-2);
+}
+
+/* On a phone the map becomes the route as a list: same nodes, read top to bottom. */
+@media (width <= 760px) {
+	.viewport {
+		position: static;
+		overflow: visible;
+		cursor: auto;
+		touch-action: auto;
+	}
+	.world {
+		position: static;
+		display: grid;
+		gap: var(--space-3);
+	}
+	.lane,
+	.edges,
+	.zoom {
+		display: none;
+	}
+	.nodes {
+		display: grid;
+		gap: var(--space-3);
+	}
+	.node {
+		position: static;
+		width: auto;
+	}
+}

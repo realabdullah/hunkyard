@@ -198,3 +198,16 @@
 		display: none;
 	}
 }
+
+/* A review fills the window: the map pans inside it instead of the page scrolling. */
+.frame[data-view="review"] {
+	height: 100dvh;
+	min-height: 0;
+	overflow: hidden;
+}
+
+.frame[data-view="review"] .main {
+	min-height: 0;
+	grid-template-rows: minmax(0, 1fr);
+	padding: 0 14px 14px;
+}

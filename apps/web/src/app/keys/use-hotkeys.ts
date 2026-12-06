@@ -16,7 +16,7 @@ const blocked = (event: KeyboardEvent, keys: readonly string[]) => {
 };
 
 /** Binds shortcuts from the keymap for as long as the calling screen is mounted. */
-export const useHotkeys = (handlers: Partial<Record<ShortcutId, () => void>>) => {
+export const useHotkeys = (handlers: Partial<Record<ShortcutId, (() => void) | undefined>>) => {
 	const latest = useRef(handlers);
 	latest.current = handlers;
 	useEffect(() => {

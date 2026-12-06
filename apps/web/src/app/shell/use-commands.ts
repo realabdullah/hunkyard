@@ -8,6 +8,9 @@ import type { Appearance } from "./appearance";
 /** Until C6 brings Settings over, models and privacy are edited in the current UI. */
 const openCurrentSettings = () => window.location.assign("/");
 
+/** Fixes and discussion arrive in C5, publishing in C6; until then the current UI opens the same review. */
+const openCurrentReview = (id: string) => window.location.assign(`/#session=${id}`);
+
 export const useCommands = ({
 	appearance,
 	update,
@@ -17,8 +20,9 @@ export const useCommands = ({
 	update: (patch: Partial<Appearance>) => void;
 	showKeys: () => void;
 }) => {
-	const { sessions, go, disconnect } = useWorkspace();
+	const { sessions, go, disconnect, view } = useWorkspace();
 	const list = sessions.state === "ready" ? sessions.value : [];
+	const reviewId = view.kind === "review" ? view.id : null;
 	return useMemo<Command[]>(
 		() => [
 			{
@@ -29,6 +33,19 @@ export const useCommands = ({
 				shortcut: shortcut("newReview"),
 				onSelect: () => go({ kind: "start" }),
 			},
+			...(reviewId
+				? [
+						{
+							id: "current-ui",
+							label: "Fix, discuss or publish this review",
+							detail: "Opens in the current UI",
+							group: "Review",
+							icon: "arrowRight",
+							keywords: ["patch", "fix", "thread", "github", "notes"],
+							onSelect: () => openCurrentReview(reviewId),
+						} satisfies Command,
+					]
+				: []),
 			...list.map(
 				(session): Command => ({
 					id: `session-${session.id}`,
@@ -62,6 +79,6 @@ export const useCommands = ({
 			},
 			{ id: "disconnect", label: "Disconnect this tab", group: "Settings", icon: "unplug", onSelect: disconnect },
 		],
-		[list, go, disconnect, appearance.moreContrast, update, showKeys],
+		[list, reviewId, go, disconnect, appearance.moreContrast, update, showKeys],
 	);
 };

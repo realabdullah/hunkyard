@@ -19,11 +19,8 @@ const hintsByView: Record<Workspace["view"]["kind"], { id: ShortcutId; text: str
 		{ id: "palette", text: "commands" },
 		{ id: "keys", text: "keys" },
 	],
-	review: [
-		{ id: "newReview", text: "new review" },
-		{ id: "palette", text: "commands" },
-		{ id: "keys", text: "keys" },
-	],
+	// The review draws its own hints on the map, beside its zoom controls.
+	review: [],
 };
 
 /** On Start the destinations are the planned reviewers'; on a review, the target it ran with. */
@@ -44,6 +41,7 @@ export const Shell = ({ children }: { children: ReactNode }) => {
 	const [keys, setKeys] = useState(false);
 	const showKeys = useCallback(() => setKeys(true), []);
 	const commands = useCommands({ appearance, update, showKeys });
+	const hints = hintsByView[workspace.view.kind];
 	const destinations = useMemo(() => destinationsFor(workspace), [workspace]);
 	useHotkeys({
 		palette: () => setPalette((open) => !open),
@@ -52,7 +50,7 @@ export const Shell = ({ children }: { children: ReactNode }) => {
 	});
 
 	return (
-		<div className={styles.frame}>
+		<div className={styles.frame} data-view={workspace.view.kind}>
 			<a className={styles.skip} href="#main">
 				Skip to content
 			</a>
@@ -79,14 +77,16 @@ export const Shell = ({ children }: { children: ReactNode }) => {
 			<main id="main" tabIndex={-1} className={styles.main}>
 				{children}
 			</main>
-			<aside className={styles.hints} aria-label="Keyboard hints">
-				{hintsByView[workspace.view.kind].map(({ id, text }) => (
-					<span key={id} className={styles.hint}>
-						<Kbd keys={keymap[id].keys} />
-						{text}
-					</span>
-				))}
-			</aside>
+			{hints.length > 0 && (
+				<aside className={styles.hints} aria-label="Keyboard hints">
+					{hints.map(({ id, text }) => (
+						<span key={id} className={styles.hint}>
+							<Kbd keys={keymap[id].keys} />
+							{text}
+						</span>
+					))}
+				</aside>
+			)}
 			<CommandPalette open={palette} onClose={() => setPalette(false)} commands={commands} />
 			<KeysDialog open={keys} onClose={() => setKeys(false)} />
 		</div>

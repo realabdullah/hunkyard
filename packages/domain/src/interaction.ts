@@ -166,6 +166,7 @@ export const InteractionSchema = z.object({
 });
 export type Interaction = z.infer<typeof InteractionSchema>;
 export type FindingStatus = z.infer<typeof FindingStatusSchema>;
+export type DismissReason = z.infer<typeof DismissReasonSchema>;
 export type MessageRequest = z.infer<typeof MessageRequestSchema>;
 export const emptyInteraction = (sessionId: string): Interaction => ({
 	version: 1,

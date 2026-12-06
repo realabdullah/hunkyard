@@ -1,0 +1,135 @@
+.state {
+	align-self: center;
+	justify-self: center;
+	width: min(560px, 100%);
+}
+
+.workspace {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: var(--space-3);
+	min-height: 0;
+}
+
+.workspace[data-lens] {
+	grid-template-columns: minmax(0, 1fr) clamp(560px, 54%, 1040px);
+}
+
+.mapPane {
+	position: relative;
+	min-width: 0;
+	min-height: 0;
+	container-type: inline-size;
+	display: grid;
+}
+
+.statusCard {
+	position: absolute;
+	top: 0;
+	left: 0;
+	max-width: calc(100% - 28px);
+	padding: var(--space-2) var(--space-3);
+	border-radius: 11px;
+	background: var(--card);
+	box-shadow: var(--e1);
+}
+
+.status {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: var(--space-1h);
+	font-size: var(--text-md);
+	color: var(--ink-2);
+}
+
+.status[data-tone="high"] {
+	color: var(--high-strong);
+}
+
+.count {
+	font-size: var(--text-lg);
+	font-weight: var(--weight-heavy);
+	font-variant-numeric: tabular-nums;
+	color: var(--ink);
+}
+
+.muted {
+	margin-inline-start: var(--space-1h);
+	font-size: var(--text-sm);
+	color: var(--ink-3);
+}
+
+.spinner {
+	align-self: center;
+	width: 13px;
+	height: 13px;
+	border: 1.5px solid var(--ink-3);
+	border-inline-end-color: transparent;
+	border-radius: var(--radius-full);
+	animation: spin 700ms linear infinite;
+}
+
+@keyframes spin {
+	to {
+		rotate: 1turn;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.spinner {
+		animation-duration: 2.4s;
+	}
+}
+
+.hints {
+	position: absolute;
+	bottom: 14px;
+	left: 155px;
+	display: flex;
+	align-items: center;
+	gap: var(--space-4);
+	padding: var(--space-2) var(--space-3);
+	border-radius: 11px;
+	background: var(--card);
+	box-shadow: var(--e1);
+	font-size: var(--text-sm);
+	color: var(--ink-3);
+	white-space: nowrap;
+}
+
+.hints li {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--space-1);
+}
+
+.hints li:last-of-type {
+	margin-inline-start: var(--space-1);
+}
+
+@container (width < 600px) {
+	.hints {
+		display: none;
+	}
+}
+
+@media (width <= 760px) {
+	.workspace,
+	.workspace[data-lens] {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.mapPane {
+		overflow: auto;
+		align-content: start;
+		gap: var(--space-3);
+	}
+	.workspace[data-lens] .mapPane {
+		display: none;
+	}
+	.statusCard {
+		position: static;
+		max-width: none;
+		order: -1;
+	}
+}

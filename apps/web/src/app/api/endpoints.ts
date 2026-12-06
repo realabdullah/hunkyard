@@ -1,7 +1,10 @@
 import {
 	type CaptureRequest,
+	type DismissReason,
+	type FindingStatus,
 	GithubRepositoryResponseSchema,
 	HealthResponseSchema,
+	InteractionSchema,
 	type PullRequestRequest,
 	type ReviewOptions,
 	ReviewPlanSchema,
@@ -33,3 +36,20 @@ export const fetchGithubRepository = () => request("/github/repository", GithubR
 
 export const startPullRequestReview = (pullRequest: PullRequestRequest, review: ReviewOptions) =>
 	request("/github/reviews", CreatedSessionSchema, { method: "POST", body: { ...pullRequest, review } });
+
+export const fetchSession = (id: string) => request(`/sessions/${id}`, SessionSchema);
+
+export const fetchInteraction = (id: string) => request(`/sessions/${id}/interaction`, InteractionSchema);
+
+const Accepted = { parse: () => undefined };
+
+/** Records a decision against the latest interaction revision, so a stale tab can't overwrite a newer one. */
+export const setFindingStatus = async (id: string, findingId: string, decision: { runId: string; status: FindingStatus; reason?: DismissReason }) => {
+	const { revision } = await fetchInteraction(id);
+	await request(`/sessions/${id}/findings/${findingId}/status`, Accepted, { method: "POST", body: { ...decision, revision } });
+};
+
+export const markFileRead = async (id: string, snapshotId: string, path: string, reviewed: boolean) => {
+	const { revision } = await fetchInteraction(id);
+	await request(`/sessions/${id}/walkthrough`, Accepted, { method: "POST", body: { action: "review", revision, snapshotId, path, reviewed } });
+};

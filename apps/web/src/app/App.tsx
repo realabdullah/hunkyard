@@ -3,14 +3,14 @@ import { ToastProvider } from "../system";
 import { unauthorizedEvent } from "./api/client";
 import { currentToken, setToken } from "./api/token";
 import { Connect } from "./connect/Connect";
-import { ReviewSummary } from "./review/ReviewSummary";
+import { ReviewWorkspace } from "./review/ReviewWorkspace";
 import { Shell } from "./shell/Shell";
 import { StartReview } from "./start/StartReview";
 import { useWorkspace, WorkspaceProvider } from "./workspace/Workspace";
 
 const Screen = () => {
 	const { view } = useWorkspace();
-	if (view.kind === "review") return <ReviewSummary key={view.id} id={view.id} />;
+	if (view.kind === "review") return <ReviewWorkspace key={view.id} id={view.id} />;
 	return <StartReview />;
 };
 
