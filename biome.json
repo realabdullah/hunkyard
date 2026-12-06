@@ -107,6 +107,33 @@
 					}
 				}
 			}
+		},
+		{
+			"includes": ["apps/web/src/system/**"],
+			"linter": {
+				"rules": {
+					"a11y": "error",
+					"complexity": {
+						"noExcessiveCognitiveComplexity": {
+							"level": "error",
+							"options": {
+								"maxAllowedComplexity": 15
+							}
+						},
+						"noImportantStyles": "error"
+					},
+					"correctness": {
+						"useExhaustiveDependencies": "error"
+					},
+					"style": {
+						"noDescendingSpecificity": "error",
+						"noNonNullAssertion": "error"
+					},
+					"suspicious": {
+						"noArrayIndexKey": "error"
+					}
+				}
+			}
 		}
 	]
 }

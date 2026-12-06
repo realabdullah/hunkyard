@@ -1,0 +1,178 @@
+@layer tokens {
+	:root {
+		color-scheme: light dark;
+		--scheme-inverse: dark;
+
+		/* Porcelain surfaces, light then dark. */
+		--canvas: light-dark(oklch(0.962 0.004 230), oklch(0.172 0.006 235));
+		--dots: light-dark(oklch(0.85 0.006 230), oklch(0.29 0.008 235));
+		--card: light-dark(oklch(0.997 0.001 230), oklch(0.215 0.007 235));
+		--sunk: light-dark(oklch(0.972 0.003 230), oklch(0.192 0.006 235));
+		--hover: light-dark(oklch(0.948 0.005 230), oklch(0.255 0.008 235));
+		--pressed: light-dark(oklch(0.925 0.006 230), oklch(0.29 0.008 235));
+		--line: light-dark(oklch(0.912 0.005 230), oklch(0.28 0.008 235));
+		--line-strong: light-dark(oklch(0.85 0.007 230), oklch(0.35 0.009 235));
+		--line-control: light-dark(oklch(0.66 0.01 235), oklch(0.52 0.01 235));
+		--scrim: light-dark(oklch(0.2 0.02 240 / 0.28), oklch(0 0 0 / 0.55));
+
+		/* Ink: 1 for text, 2 for secondary, 3 for meta (AA on every surface), 4 for disabled and decoration only. */
+		--ink: light-dark(oklch(0.21 0.012 240), oklch(0.95 0.004 235));
+		--ink-2: light-dark(oklch(0.4 0.012 240), oklch(0.79 0.006 235));
+		--ink-3: light-dark(oklch(0.52 0.01 240), oklch(0.67 0.008 235));
+		--ink-4: light-dark(oklch(0.68 0.008 240), oklch(0.49 0.008 235));
+		--ink-hover: light-dark(oklch(0.31 0.012 240), oklch(0.86 0.005 235));
+		--on-ink: light-dark(oklch(0.99 0.002 230), oklch(0.18 0.006 235));
+		--focus: var(--ink);
+
+		/* Hue is spent only on severity, diff and privacy. `-strong` is the text and fill step; `-bg` the tint. */
+		--high: light-dark(oklch(0.57 0.19 27), oklch(0.7 0.17 27));
+		--high-strong: light-dark(oklch(0.5 0.19 27), oklch(0.77 0.14 27));
+		--high-bg: light-dark(oklch(0.958 0.026 27), oklch(0.26 0.045 27));
+		--medium: light-dark(oklch(0.66 0.13 68), oklch(0.8 0.12 75));
+		--medium-bg: light-dark(oklch(0.963 0.032 80), oklch(0.26 0.035 75));
+		--low: light-dark(oklch(0.58 0.05 240), oklch(0.73 0.05 240));
+		--low-bg: light-dark(oklch(0.952 0.01 240), oklch(0.25 0.012 240));
+		--add: light-dark(oklch(0.58 0.13 155), oklch(0.76 0.13 155));
+		--add-bg: light-dark(oklch(0.955 0.035 155), oklch(0.25 0.03 155));
+		--del: light-dark(oklch(0.57 0.17 24), oklch(0.72 0.14 24));
+		--del-bg: light-dark(oklch(0.958 0.028 24), oklch(0.25 0.03 24));
+		--private: light-dark(oklch(0.52 0.1 172), oklch(0.77 0.1 172));
+		--private-bg: light-dark(oklch(0.958 0.025 172), oklch(0.25 0.03 172));
+
+		/* Elevation: e1 for things that rest on the canvas, e2 for things that float above it. */
+		--edge: light-dark(oklch(0.25 0.02 240 / 0.07), oklch(1 0 0 / 0.07));
+		--e1:
+			0 0 0 1px var(--edge), 0 1px 2px light-dark(oklch(0.25 0.02 240 / 0.06), oklch(0 0 0 / 0.3)),
+			0 4px 12px -4px light-dark(oklch(0.25 0.02 240 / 0.08), oklch(0 0 0 / 0.45));
+		--e2:
+			0 0 0 1px var(--edge), 0 2px 4px light-dark(oklch(0.25 0.02 240 / 0.05), oklch(0 0 0 / 0.3)),
+			0 20px 48px -16px light-dark(oklch(0.25 0.03 240 / 0.28), oklch(0 0 0 / 0.75));
+		--e-primary: 0 1px 2px oklch(0 0 0 / 0.2), inset 0 1px 0 light-dark(oklch(1 0 0 / 0.12), oklch(1 0 0 / 0.5));
+
+		/* Type. */
+		--font-ui: "Hanken Grotesk Variable", system-ui, sans-serif;
+		--font-code: "Red Hat Mono Variable", ui-monospace, "SF Mono", Menlo, monospace;
+		--text-xs: 12px;
+		--text-sm: 13px;
+		--text-md: 14px;
+		--text-lg: 16px;
+		--text-xl: 20px;
+		--text-display: 32px;
+		--leading-tight: 1.15;
+		--leading-ui: 1.43;
+		--leading-prose: 1.55;
+		--weight-regular: 400;
+		--weight-medium: 500;
+		--weight-strong: 600;
+		--weight-heavy: 750;
+		--tracking-display: -0.025em;
+		--tracking-title: -0.012em;
+		--code-weight-keyword: 560;
+
+		/* Space on a 4px grid. */
+		--space-px: 1px;
+		--space-0: 2px;
+		--space-1: 4px;
+		--space-1h: 6px;
+		--space-2: 8px;
+		--space-3: 12px;
+		--space-4: 16px;
+		--space-5: 20px;
+		--space-6: 24px;
+		--space-8: 32px;
+		--space-10: 40px;
+		--space-12: 48px;
+
+		/* Density: comfortable by default. */
+		--control-h: 34px;
+		--control-h-sm: 28px;
+		--control-pad: 12px;
+		--row-h: 32px;
+		--code-row-h: 21px;
+		--stack: 12px;
+		--panel-pad: 20px;
+
+		/* Radii: nested corners use outer minus padding. */
+		--radius-xs: 5px;
+		--radius-sm: 7px;
+		--radius-md: 9px;
+		--radius-lg: 13px;
+		--radius-xl: 16px;
+		--radius-full: 999px;
+
+		/* Motion. */
+		--duration-instant: 90ms;
+		--duration-fast: 140ms;
+		--duration-base: 220ms;
+		--duration-slow: 420ms;
+		--ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+		--ease-in: cubic-bezier(0.4, 0, 1, 1);
+		--ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+	}
+
+	[data-theme="light"] {
+		color-scheme: light;
+		--scheme-inverse: dark;
+	}
+
+	[data-theme="dark"] {
+		color-scheme: dark;
+		--scheme-inverse: light;
+	}
+
+	@media (prefers-color-scheme: dark) {
+		:root:not([data-theme="light"]) {
+			--scheme-inverse: light;
+		}
+	}
+
+	[data-density="compact"] {
+		--control-h: 28px;
+		--control-h-sm: 24px;
+		--control-pad: 10px;
+		--row-h: 26px;
+		--code-row-h: 19px;
+		--stack: 8px;
+		--panel-pad: 14px;
+	}
+
+	/* Increased contrast: the OS setting, or forced on a subtree. Dependent tokens repeat because var() resolves where declared. */
+	@media (prefers-contrast: more) {
+		:root {
+			--ink-2: light-dark(oklch(0.32 0.012 240), oklch(0.88 0.005 235));
+			--ink-3: light-dark(oklch(0.42 0.012 240), oklch(0.8 0.006 235));
+			--ink-4: light-dark(oklch(0.55 0.01 240), oklch(0.62 0.008 235));
+			--line: light-dark(oklch(0.8 0.008 235), oklch(0.42 0.01 235));
+			--line-strong: light-dark(oklch(0.68 0.01 235), oklch(0.55 0.01 235));
+			--line-control: light-dark(oklch(0.45 0.012 240), oklch(0.72 0.008 235));
+			--high-strong: light-dark(oklch(0.45 0.19 27), oklch(0.82 0.12 27));
+			--private: light-dark(oklch(0.45 0.1 172), oklch(0.82 0.09 172));
+			--edge: light-dark(oklch(0.25 0.02 240 / 0.38), oklch(1 0 0 / 0.32));
+			--e1: 0 0 0 1px var(--edge), 0 1px 2px light-dark(oklch(0.25 0.02 240 / 0.08), oklch(0 0 0 / 0.3));
+			--e2: 0 0 0 1px var(--edge), 0 20px 48px -16px light-dark(oklch(0.25 0.03 240 / 0.3), oklch(0 0 0 / 0.75));
+		}
+	}
+
+	[data-contrast="more"] {
+		--ink-2: light-dark(oklch(0.32 0.012 240), oklch(0.88 0.005 235));
+		--ink-3: light-dark(oklch(0.42 0.012 240), oklch(0.8 0.006 235));
+		--ink-4: light-dark(oklch(0.55 0.01 240), oklch(0.62 0.008 235));
+		--line: light-dark(oklch(0.8 0.008 235), oklch(0.42 0.01 235));
+		--line-strong: light-dark(oklch(0.68 0.01 235), oklch(0.55 0.01 235));
+		--line-control: light-dark(oklch(0.45 0.012 240), oklch(0.72 0.008 235));
+		--high-strong: light-dark(oklch(0.45 0.19 27), oklch(0.82 0.12 27));
+		--private: light-dark(oklch(0.45 0.1 172), oklch(0.82 0.09 172));
+		--edge: light-dark(oklch(0.25 0.02 240 / 0.38), oklch(1 0 0 / 0.32));
+		--e1: 0 0 0 1px var(--edge), 0 1px 2px light-dark(oklch(0.25 0.02 240 / 0.08), oklch(0 0 0 / 0.3));
+		--e2: 0 0 0 1px var(--edge), 0 20px 48px -16px light-dark(oklch(0.25 0.03 240 / 0.3), oklch(0 0 0 / 0.75));
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		:root {
+			--duration-instant: 0ms;
+			--duration-fast: 0ms;
+			--duration-base: 0ms;
+			--duration-slow: 0ms;
+		}
+	}
+}

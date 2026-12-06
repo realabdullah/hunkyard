@@ -1,0 +1,107 @@
+.button {
+	--fill: var(--card);
+	--fill-hover: var(--hover);
+	--fill-active: var(--pressed);
+	--text: var(--ink);
+	--shadow: var(--e1);
+	position: relative;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: var(--space-2);
+	height: var(--control-h);
+	padding-inline: var(--control-pad);
+	border-radius: var(--radius-md);
+	font-size: var(--text-md);
+	font-weight: var(--weight-strong);
+	line-height: 1;
+	white-space: nowrap;
+	user-select: none;
+	color: var(--text);
+	background: var(--fill);
+	box-shadow: var(--shadow);
+	transition:
+		background-color var(--duration-fast) var(--ease-out),
+		color var(--duration-fast) var(--ease-out),
+		scale var(--duration-fast) var(--ease-out);
+}
+
+.button:hover:not(:disabled),
+.button[data-preview="hover"] {
+	background: var(--fill-hover);
+}
+
+.button:active:not(:disabled, [aria-disabled="true"]),
+.button[data-preview="active"] {
+	background: var(--fill-active);
+	scale: 0.98;
+}
+
+.button:disabled {
+	color: var(--ink-4);
+	background: var(--sunk);
+	box-shadow: inset 0 0 0 1px var(--line);
+	cursor: not-allowed;
+}
+
+.button[data-loading] {
+	cursor: progress;
+}
+
+.primary {
+	--fill: var(--ink);
+	--fill-hover: var(--ink-hover);
+	--fill-active: var(--ink-2);
+	--text: var(--on-ink);
+	--shadow: var(--e-primary);
+}
+
+.quiet {
+	--fill: transparent;
+	--text: var(--ink-2);
+	--shadow: none;
+}
+
+.quiet:hover:not(:disabled),
+.quiet[data-preview="hover"] {
+	color: var(--ink);
+}
+
+.danger {
+	--text: var(--high-strong);
+	--fill-hover: var(--high-bg);
+	--fill-active: var(--high-bg);
+}
+
+.sm {
+	height: var(--control-h-sm);
+	padding-inline: var(--space-2);
+	gap: var(--space-1h);
+	font-size: var(--text-sm);
+	border-radius: var(--radius-sm);
+}
+
+.shortcut {
+	margin-inline-end: calc(var(--space-1) * -1);
+}
+
+.spinner {
+	width: 14px;
+	height: 14px;
+	border-radius: var(--radius-full);
+	border: 1.5px solid currentColor;
+	border-inline-end-color: transparent;
+	animation: spin 700ms linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.spinner {
+		animation-duration: 2.4s;
+	}
+}
+
+@keyframes spin {
+	to {
+		rotate: 1turn;
+	}
+}

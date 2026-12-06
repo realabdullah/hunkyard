@@ -1,0 +1,54 @@
+@layer reset {
+	*,
+	*::before,
+	*::after {
+		box-sizing: border-box;
+		margin: 0;
+	}
+	html {
+		-webkit-text-size-adjust: none;
+		text-size-adjust: none;
+	}
+	button,
+	input,
+	select,
+	textarea {
+		font: inherit;
+		color: inherit;
+		letter-spacing: inherit;
+	}
+	button {
+		background: none;
+		border: 0;
+		padding: 0;
+		cursor: pointer;
+	}
+	ol,
+	ul {
+		list-style: none;
+		padding: 0;
+	}
+	img,
+	svg,
+	video {
+		display: block;
+		max-width: 100%;
+	}
+	[popover],
+	dialog {
+		margin: 0;
+		padding: 0;
+		border: 0;
+		color: inherit;
+		background: none;
+		max-width: none;
+		max-height: none;
+		overflow: visible;
+	}
+	[popover] {
+		inset: auto;
+	}
+	[hidden] {
+		display: none;
+	}
+}

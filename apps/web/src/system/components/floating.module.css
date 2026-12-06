@@ -1,0 +1,41 @@
+.surface {
+	position: fixed;
+	min-width: 200px;
+	max-width: min(360px, calc(100vw - 16px));
+	max-height: min(380px, 60dvh);
+	overflow: auto;
+	overscroll-behavior: contain;
+	padding: var(--space-1);
+	border-radius: var(--radius-lg);
+	background: var(--card);
+	box-shadow: var(--e2);
+	opacity: 0;
+	translate: 0 -4px;
+	transition:
+		opacity var(--duration-fast) var(--ease-out),
+		translate var(--duration-fast) var(--ease-out),
+		display var(--duration-fast) allow-discrete,
+		overlay var(--duration-fast) allow-discrete;
+}
+
+.surface[data-side="top"] {
+	translate: 0 4px;
+}
+
+.surface:popover-open {
+	opacity: 1;
+	translate: 0;
+}
+
+@starting-style {
+	.surface:popover-open {
+		opacity: 0;
+		translate: 0 -4px;
+	}
+}
+
+.static {
+	position: static;
+	opacity: 1;
+	translate: 0;
+}

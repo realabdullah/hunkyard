@@ -1,0 +1,54 @@
+@layer base {
+	html {
+		background: var(--canvas);
+		color: var(--ink);
+	}
+	body {
+		min-height: 100dvh;
+		font-family: var(--font-ui);
+		font-size: var(--text-md);
+		line-height: var(--leading-ui);
+		font-optical-sizing: auto;
+		-webkit-font-smoothing: antialiased;
+		-moz-osx-font-smoothing: grayscale;
+		text-rendering: optimizeLegibility;
+	}
+	h1,
+	h2,
+	h3,
+	h4 {
+		font-weight: var(--weight-strong);
+		line-height: var(--leading-tight);
+		text-wrap: balance;
+	}
+	p {
+		text-wrap: pretty;
+	}
+	code,
+	kbd,
+	pre,
+	samp {
+		font-family: var(--font-code);
+		font-size: var(--text-sm);
+		font-variant-ligatures: none;
+		font-feature-settings:
+			"liga" 0,
+			"calt" 0;
+	}
+	::selection {
+		background: color-mix(in oklch, var(--ink) 18%, transparent);
+	}
+	:focus-visible,
+	[data-preview="focus"] {
+		outline: 2px solid var(--focus);
+		outline-offset: 2px;
+	}
+	.visually-hidden {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
+}
