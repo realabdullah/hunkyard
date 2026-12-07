@@ -3,18 +3,23 @@ import { useEffect } from "react";
 import { Button, Kbd } from "../../../system";
 import { shortcut } from "../../keys/keymap";
 import { dismissReasons, isSettled } from "../model/findings";
+import type { FixState } from "../use-fix";
 import styles from "./Lens.module.css";
 
 type DecisionProps = {
 	finding: Finding | null;
 	status: FindingStatus | null;
-	live: boolean;
+	/** Why decisions are closed: a run in progress or an older run. */
+	locked: "live" | "historical" | null;
 	busy: boolean;
+	fix: FixState;
+	fixable: boolean;
 	dismissing: boolean;
 	setDismissing: (value: boolean) => void;
 	accept: () => void;
 	dismiss: (reason: DismissReason) => void;
 	reopen: () => void;
+	discuss: () => void;
 };
 
 /** While the reason picker is open, 1–5 pick a reason and Esc closes it. */
@@ -35,10 +40,50 @@ const useReasonKeys = (dismissing: boolean, dismiss: (reason: DismissReason) => 
 	}, [dismissing, dismiss, cancel]);
 };
 
-/** The decision for the finding in focus: accept or dismiss with a reason, or reopen one already decided. */
-export const DecisionBar = ({ finding, status, live, busy, dismissing, setDismissing, accept, dismiss, reopen }: DecisionProps) => {
+const lockedText = {
+	live: "Decisions open once the reviewers finish.",
+	historical: "An older run, kept as it was. Decisions happen on the latest run.",
+};
+
+/** The next act on the fix in the lens: approve what is shown, write it to disk, or close it once it is done. */
+const FixActions = ({ fix }: { fix: FixState }) => {
+	const saving = fix.working === "saving";
+	if (fix.step === "preview")
+		return (
+			<div className={styles.actions}>
+				<Button variant="primary" shortcut={shortcut("approve")} loading={saving} disabled={!fix.effects} onClick={fix.approve}>
+					Approve
+				</Button>
+				<Button shortcut={shortcut("close")} onClick={fix.close}>
+					Cancel
+				</Button>
+			</div>
+		);
+	if (fix.step === "approved")
+		return (
+			<div className={styles.actions}>
+				<Button variant="primary" shortcut={shortcut("apply")} loading={saving} onClick={fix.apply}>
+					{fix.patch?.isolated ? "Apply in a worktree" : "Apply to my file"}
+				</Button>
+				<Button shortcut={shortcut("close")} onClick={fix.close}>
+					Cancel
+				</Button>
+			</div>
+		);
+	return (
+		<div className={styles.actions}>
+			<Button shortcut={shortcut("close")} disabled={fix.working === "drafting"} onClick={fix.close}>
+				Close the fix
+			</Button>
+		</div>
+	);
+};
+
+/** The decision for the finding in focus: accept, fix or dismiss with a reason, or reopen one already decided. */
+export const DecisionBar = (props: DecisionProps) => {
+	const { finding, status, locked, busy, fix, fixable, dismissing, setDismissing, accept, dismiss, reopen, discuss } = props;
 	useReasonKeys(dismissing, dismiss, () => setDismissing(false));
-	if (live) return <p className={styles.wait}>Decisions open once the reviewers finish.</p>;
+	if (locked) return <p className={styles.wait}>{lockedText[locked]}</p>;
 	if (!finding || !status) return <p className={styles.wait}>No finding in focus. Read the file, then mark it read.</p>;
 	if (dismissing)
 		return (
@@ -55,12 +100,18 @@ export const DecisionBar = ({ finding, status, live, busy, dismissing, setDismis
 				</Button>
 			</fieldset>
 		);
+	if (fix.open && fix.step !== "applied") return <FixActions fix={fix} />;
 	if (isSettled(status))
 		return (
 			<div className={styles.actions}>
 				<Button shortcut={shortcut("undo")} loading={busy} onClick={reopen}>
 					Reopen
 				</Button>
+				{fix.open && (
+					<Button shortcut={shortcut("close")} onClick={fix.close}>
+						Close the fix
+					</Button>
+				)}
 			</div>
 		);
 	return (
@@ -68,8 +119,16 @@ export const DecisionBar = ({ finding, status, live, busy, dismissing, setDismis
 			<Button variant="primary" shortcut={shortcut("accept")} loading={busy} onClick={accept}>
 				Accept
 			</Button>
+			{fixable && (
+				<Button shortcut={shortcut("fix")} disabled={busy} onClick={fix.start}>
+					Fix
+				</Button>
+			)}
 			<Button shortcut={shortcut("dismiss")} disabled={busy} onClick={() => setDismissing(true)}>
 				Dismiss
+			</Button>
+			<Button variant="quiet" shortcut={shortcut("discuss")} className={styles.pushEnd} onClick={discuss}>
+				Discuss
 			</Button>
 		</div>
 	);

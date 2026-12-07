@@ -8,7 +8,7 @@ import { useNarrow } from "../use-narrow";
 import type { SelectionState } from "../use-selection";
 import styles from "./AtlasMap.module.css";
 import { Edges } from "./Edges";
-import { GhostNode, MapNode } from "./MapNode";
+import { GhostNode, type LiveRun, MapNode } from "./MapNode";
 import { useCamera } from "./use-camera";
 
 const laneTitles: Record<Lane, string> = {
@@ -21,7 +21,7 @@ const laneTitles: Record<Lane, string> = {
 const farZoom = 0.7;
 
 /** The change as terrain: files placed by call order, with a camera that follows the file in the lens. */
-export const AtlasMap = ({ model, selection }: { model: ReviewModel; selection: SelectionState }) => {
+export const AtlasMap = ({ model, selection, run }: { model: ReviewModel; selection: SelectionState; run: LiveRun | null }) => {
 	const viewport = useRef<HTMLDivElement>(null);
 	const { layout } = model;
 	const currentPath = selection.current?.stop.path ?? null;
@@ -72,6 +72,7 @@ export const AtlasMap = ({ model, selection }: { model: ReviewModel; selection: 
 									openFile={selection.openFile}
 									focus={selection.focus}
 									positioned={!narrow}
+									run={run}
 								/>
 							);
 						})}

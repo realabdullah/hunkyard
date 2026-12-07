@@ -1,5 +1,5 @@
-import type { DismissReason, Finding, FindingStatus } from "@hunkyard/domain";
-import { useEffect, useRef } from "react";
+import type { DismissReason, Finding, FindingStatus, Interaction } from "@hunkyard/domain";
+import { type ReactNode, useEffect, useRef } from "react";
 import { Button, Icon } from "../../../system";
 import { shortcut } from "../../keys/keymap";
 import { dismissReasons, isSettled, severityWord, toneOf } from "../model/findings";
@@ -12,10 +12,22 @@ type NoteProps = {
 	status: FindingStatus;
 	reason: DismissReason | undefined;
 	trace: TraceData;
+	/** How this finding relates to the run before it, after a rerun. */
+	comparison: Outcome | null;
 	open: boolean;
 	showTrace: boolean;
 	onFocus: () => void;
 	onToggleTrace: () => void;
+	children?: ReactNode;
+};
+
+type Outcome = Interaction["comparisons"][number]["outcome"];
+
+const comparisonWord: Record<Outcome, string | null> = {
+	matched: "seen last run",
+	reintroduced: "back again",
+	uncertain: "maybe seen last run",
+	stale: null,
 };
 
 const circumference = 2 * Math.PI * 6.5;
@@ -38,13 +50,14 @@ const metaOf = (finding: Finding, status: FindingStatus, reason: DismissReason |
 };
 
 /** A finding at its line: a quiet one-line head, opening into the what, why and how it was checked. */
-export const FindingNote = ({ finding, status, reason, trace, open, showTrace, onFocus, onToggleTrace }: NoteProps) => {
+export const FindingNote = ({ finding, status, reason, trace, comparison, open, showTrace, onFocus, onToggleTrace, children }: NoteProps) => {
 	const ref = useRef<HTMLDivElement>(null);
 	useEffect(() => {
 		if (open) ref.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
 	}, [open]);
 	const unseen = trace.unseen.length;
 	const verifier = { kept: "verifier kept it", unchecked: "not verified", none: null }[trace.verifier];
+	const history = comparison ? comparisonWord[comparison] : null;
 	return (
 		<div
 			ref={ref}
@@ -56,7 +69,10 @@ export const FindingNote = ({ finding, status, reason, trace, open, showTrace, o
 			<button type="button" className={styles.noteHead} aria-expanded={open} onClick={onFocus}>
 				<AgreementRing share={trace.flaggedBy / trace.reviewers} />
 				<span className={styles.noteTitle}>{finding.title}</span>
-				<span className={styles.noteMeta}>{metaOf(finding, status, reason)}</span>
+				<span className={styles.noteMeta}>
+					{history && <span data-again={comparison === "reintroduced" || undefined}>{history} · </span>}
+					{metaOf(finding, status, reason)}
+				</span>
 			</button>
 			{open && (
 				<div className={styles.noteBody}>
@@ -83,6 +99,7 @@ export const FindingNote = ({ finding, status, reason, trace, open, showTrace, o
 						</Button>
 					</div>
 					{showTrace && <Trace trace={trace} line={finding.line} />}
+					{children}
 				</div>
 			)}
 		</div>

@@ -15,8 +15,10 @@ const numberOf = (row: Exclude<DiffRow, { kind: "gap" }>) => (row.kind === "del"
 
 const sideWord = { add: "added", del: "removed", ctx: "unchanged" } as const;
 
-/** One row of the diff: line number, the code, and a severity mark when a finding sits on it. */
-export const CodeLine = ({ row, tokens, tone }: { row: DiffRow; tokens: SideTokens; tone: Tone | null }) => {
+type CodeLineProps = { row: DiffRow; tokens: SideTokens; tone: Tone | null; onNote: (() => void) | null };
+
+/** One row of the diff: line number, the code, and a severity mark when a finding sits on it. The number adds a note there. */
+export const CodeLine = ({ row, tokens, tone, onNote }: CodeLineProps) => {
 	if (row.kind === "gap")
 		return (
 			<div className={styles.gap}>
@@ -27,10 +29,18 @@ export const CodeLine = ({ row, tokens, tone }: { row: DiffRow; tokens: SideToke
 	const parts = tokensFor(row, tokens);
 	return (
 		<div className={styles.line} data-kind={row.kind} data-tone={tone ?? undefined}>
-			<span className={styles.number}>
-				<span className="visually-hidden">{sideWord[row.kind]} line </span>
-				{numberOf(row)}
-			</span>
+			{onNote ? (
+				// Out of the tab order: C notes the line in focus, so hundreds of rows don't each take a tab stop.
+				<button type="button" tabIndex={-1} className={styles.number} title="Add a note on this line" onClick={onNote}>
+					<span className="visually-hidden">Add a note on {sideWord[row.kind]} line </span>
+					{numberOf(row)}
+				</button>
+			) : (
+				<span className={styles.number}>
+					<span className="visually-hidden">{sideWord[row.kind]} line </span>
+					{numberOf(row)}
+				</span>
+			)}
 			<code className={styles.code}>
 				{parts
 					? parts.map((token) => (

@@ -1,61 +1,91 @@
 import type { DismissReason, FindingStatus, Interaction, ReviewSession } from "@hunkyard/domain";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useToast } from "../../system";
 import { errorMessage } from "../api/client";
-import { fetchInteraction, fetchSession, markFileRead, setFindingStatus } from "../api/endpoints";
-import { isLive } from "../workspace/session-text";
+import { fetchInteraction, fetchSession, setFindingStatus, updateReadThrough } from "../api/endpoints";
+import { cancelReview, fetchRuns, rerunReview } from "../api/review-actions";
 import type { Loaded } from "../workspace/Workspace";
 import { decisionSteps, runIdOf } from "./model/findings";
+import { useRunEvents } from "./use-run-events";
 
-const livePollEvery = 2000;
+type Review = { latest: ReviewSession; runs: ReviewSession[]; interaction: Interaction };
+type ReadThroughChange = Parameters<typeof updateReadThrough>[1];
 
-type Review = { session: ReviewSession; interaction: Interaction };
+/** Runs the latest load, and once more if another was asked for while it was in flight, so bursts of events cost two loads. */
+const useCoalesced = (load: () => Promise<void>) => {
+	const flight = useRef<Promise<void> | null>(null);
+	const again = useRef(false);
+	return useCallback(() => {
+		if (flight.current) {
+			again.current = true;
+			return flight.current;
+		}
+		const run = async () => {
+			do {
+				again.current = false;
+				await load();
+			} while (again.current);
+			flight.current = null;
+		};
+		flight.current = run();
+		return flight.current;
+	}, [load]);
+};
 
-/** One review and its decisions, refreshed while reviewers are still running, with the actions that change them. */
+/** One review, its runs and decisions, kept current by the review's event stream, with the actions that change them. */
 export const useReview = (id: string) => {
 	const [review, setReview] = useState<Loaded<Review>>({ state: "loading" });
+	const [chosenRun, setChosenRun] = useState<string | null>(null);
 	const [busy, setBusy] = useState(false);
+	const runsKey = useRef("");
 	const toast = useToast();
 
 	const load = useCallback(async () => {
 		try {
-			const [session, interaction] = await Promise.all([fetchSession(id), fetchInteraction(id)]);
-			setReview({ state: "ready", value: { session, interaction } });
+			const [latest, interaction] = await Promise.all([fetchSession(id), fetchInteraction(id)]);
+			// Earlier runs never change, so the list is fetched again only when a run starts or settles.
+			const key = `${runIdOf(latest)}:${latest.status}`;
+			const runs = key === runsKey.current ? null : await fetchRuns(id);
+			runsKey.current = key;
+			setReview((current) => {
+				const kept = current.state === "ready" ? current.value.runs : [];
+				return { state: "ready", value: { latest, interaction, runs: runs ?? kept } };
+			});
 		} catch (cause) {
 			// A failed refresh keeps what is on screen; only a first load turns into an error.
 			setReview((current) => (current.state === "ready" ? current : { state: "error", message: errorMessage(cause, "Couldn’t load this review.") }));
 		}
 	}, [id]);
+	const reload = useCoalesced(load);
+	const { events } = useRunEvents(id, () => void reload());
 
 	useEffect(() => {
-		void load();
-	}, [load]);
-
-	const live = review.state === "ready" && isLive(review.value.session.status);
-	useEffect(() => {
-		if (!live) return;
-		const timer = window.setInterval(() => void load(), livePollEvery);
-		return () => window.clearInterval(timer);
-	}, [live, load]);
+		void reload();
+	}, [reload]);
 
 	const act = useCallback(
-		async (work: () => Promise<void>, failure: string) => {
+		async (work: () => Promise<unknown>, failure: string) => {
 			setBusy(true);
 			try {
 				await work();
-				await load();
+				await reload();
 				return true;
 			} catch (cause) {
+				console.warn(failure, cause);
 				toast({ title: failure, description: errorMessage(cause, "Try again in a moment."), tone: "high" });
+				await reload();
 				return false;
 			} finally {
 				setBusy(false);
 			}
 		},
-		[load, toast],
+		[reload, toast],
 	);
 
-	const session = review.state === "ready" ? review.value.session : null;
+	const latest = review.state === "ready" ? review.value.latest : null;
+	const session = (review.state === "ready" && review.value.runs.find((run) => runIdOf(run) === chosenRun)) || latest;
+	const historical = Boolean(session && latest && runIdOf(session) !== runIdOf(latest));
+
 	const decide = useCallback(
 		(findingId: string, from: FindingStatus, to: FindingStatus, reason?: DismissReason) => {
 			if (!session) return Promise.resolve(false);
@@ -67,13 +97,22 @@ export const useReview = (id: string) => {
 		},
 		[act, id, session],
 	);
-	const markRead = useCallback(
-		(path: string, read: boolean) => {
-			if (!session) return Promise.resolve(false);
-			return act(() => markFileRead(id, session.snapshot.id, path, read), "Couldn’t mark the file read");
-		},
-		[act, id, session],
+	const readThrough = useCallback(
+		(change: ReadThroughChange, failure = "Couldn’t save that") => act(() => updateReadThrough(id, change), failure),
+		[act, id],
 	);
+	const rerun = useCallback(
+		(recapture: { paths?: string[] } | null) => {
+			if (!latest) return Promise.resolve(false);
+			setChosenRun(null);
+			return act(() => rerunReview(id, latest.revision, recapture), "Couldn’t start the rerun");
+		},
+		[act, id, latest],
+	);
+	const cancel = useCallback(() => act(() => cancelReview(id), "Couldn’t stop the review"), [act, id]);
 
-	return { review, busy, reload: load, decide, markRead };
+	const value = review.state === "ready" && session ? { ...review.value, session, historical } : null;
+	return { review, value, events, busy, act, reload, chooseRun: setChosenRun, decide, readThrough, rerun, cancel };
 };
+
+export type ReviewState = ReturnType<typeof useReview>;

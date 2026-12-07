@@ -33,6 +33,8 @@ export const StatusRequestSchema = z
 	})
 	.strict()
 	.refine((value) => value.status !== "dismissed" || value.reason !== undefined, "Dismissal requires a reason");
+/** A frame of the answer stream: text as the model writes it, or the title of the problem that stopped it. */
+export const AnswerFrameSchema = z.object({ text: z.string().optional(), title: z.string().optional() });
 /** The reviewer's own pass over a frozen snapshot: files read, line notes and the final verdict. */
 export const WalkthroughSchema = z.object({
 	reviewed: z

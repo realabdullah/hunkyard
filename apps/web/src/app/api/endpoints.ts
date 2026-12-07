@@ -10,6 +10,7 @@ import {
 	ReviewPlanSchema,
 	SessionSchema,
 	SessionSummarySchema,
+	type WalkthroughRequest,
 } from "@hunkyard/domain";
 import { request } from "./client";
 
@@ -41,15 +42,20 @@ export const fetchSession = (id: string) => request(`/sessions/${id}`, SessionSc
 
 export const fetchInteraction = (id: string) => request(`/sessions/${id}/interaction`, InteractionSchema);
 
-const Accepted = { parse: () => undefined };
+export const Accepted = { parse: () => undefined };
 
-/** Records a decision against the latest interaction revision, so a stale tab can't overwrite a newer one. */
+/** The interaction's current revision: every change is sent against it, so a stale tab can't overwrite a newer one. */
+export const latestRevision = async (id: string) => (await fetchInteraction(id)).revision;
+
 export const setFindingStatus = async (id: string, findingId: string, decision: { runId: string; status: FindingStatus; reason?: DismissReason }) => {
-	const { revision } = await fetchInteraction(id);
+	const revision = await latestRevision(id);
 	await request(`/sessions/${id}/findings/${findingId}/status`, Accepted, { method: "POST", body: { ...decision, revision } });
 };
 
-export const markFileRead = async (id: string, snapshotId: string, path: string, reviewed: boolean) => {
-	const { revision } = await fetchInteraction(id);
-	await request(`/sessions/${id}/walkthrough`, Accepted, { method: "POST", body: { action: "review", revision, snapshotId, path, reviewed } });
+type ReadThroughChange = WalkthroughRequest extends infer Request ? (Request extends unknown ? Omit<Request, "revision"> : never) : never;
+
+/** Marks a file read, adds or removes a note, or records the verdict, in the reviewer's own pass over the snapshot. */
+export const updateReadThrough = async (id: string, change: ReadThroughChange) => {
+	const revision = await latestRevision(id);
+	await request(`/sessions/${id}/walkthrough`, Accepted, { method: "POST", body: { ...change, revision } });
 };

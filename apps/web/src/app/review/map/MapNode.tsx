@@ -3,7 +3,8 @@ import { cx, Icon } from "../../../system";
 import { isSettled, severityWord, toneOf } from "../model/findings";
 import type { Placed } from "../model/map-layout";
 import { splitPath } from "../model/paths";
-import { type FileView, pinsShown } from "../model/review-model";
+import { type Candidate, type FileView, pinsShown } from "../model/review-model";
+import type { ReviewerProgress } from "../model/run-progress";
 import styles from "./AtlasMap.module.css";
 
 type NodeProps = {
@@ -17,6 +18,34 @@ type NodeProps = {
 	focus: (findingId: string) => void;
 	/** False on a phone, where nodes stack as a list instead of sitting at map positions. */
 	positioned: boolean;
+	/** While reviewers run: one tick per reviewer, and what they have flagged in this file so far. */
+	run: LiveRun | null;
+};
+
+export type LiveRun = { reviewers: ReviewerProgress[]; candidates: Map<string, Candidate[]> };
+
+const Ticks = ({ reviewers }: { reviewers: ReviewerProgress[] }) => (
+	<div className={styles.ticks} aria-hidden="true">
+		{reviewers.map((reviewer) => (
+			<span key={reviewer.id} className={styles.tick} data-stage={reviewer.stage} />
+		))}
+	</div>
+);
+
+/** What reviewers have flagged so far, before the verifier checks it: not yet decidable, so not buttons. */
+const CandidatePins = ({ candidates }: { candidates: Candidate[] }) => {
+	if (!candidates.length) return <p className={styles.quiet}>Nothing flagged yet</p>;
+	return (
+		<ul className={styles.pins} aria-label="Flagged so far, waiting for the verifier">
+			{candidates.slice(0, pinsShown).map((candidate) => (
+				<li key={`${candidate.line}${candidate.title}`} className={styles.pin} data-tone={toneOf[candidate.severity]} data-candidate>
+					<span className={styles.candidateDot} aria-hidden="true" />
+					<span className={styles.pinTitle}>{candidate.title}</span>
+					<small>L{candidate.line}</small>
+				</li>
+			))}
+		</ul>
+	);
 };
 
 const position = (place: Placed, positioned: boolean) => (positioned ? { left: place.x, top: place.y, height: place.h } : undefined);
@@ -28,7 +57,7 @@ const describe = (file: FileView, read: boolean) => {
 };
 
 /** One changed file on the map: its place on the route, the shape of its change, and its findings as pins. */
-export const MapNode = ({ file, place, read, current, focusedId, status, openFile, focus, positioned }: NodeProps) => {
+export const MapNode = ({ file, place, read, current, focusedId, status, openFile, focus, positioned, run }: NodeProps) => {
 	const { dir, name } = splitPath(file.stop.path);
 	const more = file.findings.length - pinsShown;
 	return (
@@ -56,7 +85,10 @@ export const MapNode = ({ file, place, read, current, focusedId, status, openFil
 					<i key={cell.at} data-kind={cell.kind} data-tone={cell.tone ?? undefined} />
 				))}
 			</div>
-			{file.findings.length ? (
+			{run && <Ticks reviewers={run.reviewers} />}
+			{run ? (
+				<CandidatePins candidates={run.candidates.get(file.stop.path) ?? []} />
+			) : file.findings.length ? (
 				<ul className={styles.pins}>
 					{file.findings.slice(0, pinsShown).map((finding) => (
 						<li key={finding.id}>

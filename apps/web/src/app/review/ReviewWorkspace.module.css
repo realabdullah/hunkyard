@@ -34,17 +34,18 @@
 	box-shadow: var(--e1);
 }
 
+.statusGroup {
+	display: grid;
+	gap: 2px;
+}
+
 .status {
 	display: flex;
 	flex-wrap: wrap;
-	align-items: baseline;
-	gap: var(--space-1h);
+	align-items: center;
+	gap: var(--space-2) var(--space-3);
 	font-size: var(--text-md);
 	color: var(--ink-2);
-}
-
-.status[data-tone="high"] {
-	color: var(--high-strong);
 }
 
 .count {
@@ -60,26 +61,82 @@
 	color: var(--ink-3);
 }
 
-.spinner {
-	align-self: center;
-	width: 13px;
-	height: 13px;
-	border: 1.5px solid var(--ink-3);
-	border-inline-end-color: transparent;
-	border-radius: var(--radius-full);
-	animation: spin 700ms linear infinite;
+.failed {
+	color: var(--high-strong);
 }
 
-@keyframes spin {
-	to {
-		rotate: 1turn;
+.live {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--space-2);
+	color: var(--ink);
+}
+
+.clock {
+	font-variant-numeric: tabular-nums;
+	color: var(--ink-3);
+}
+
+.dots {
+	display: inline-flex;
+	gap: 3px;
+}
+
+.dots i {
+	width: 4px;
+	height: 4px;
+	border-radius: var(--radius-full);
+	background: var(--ink-2);
+	animation: breathe 1.2s var(--ease-in-out) infinite;
+}
+
+.dots i:nth-child(2) {
+	animation-delay: 150ms;
+}
+
+.dots i:nth-child(3) {
+	animation-delay: 300ms;
+}
+
+@keyframes breathe {
+	50% {
+		opacity: 0.25;
 	}
 }
 
 @media (prefers-reduced-motion: reduce) {
-	.spinner {
-		animation-duration: 2.4s;
+	.dots i {
+		animation: none;
 	}
+}
+
+.runButton {
+	height: var(--control-h-sm);
+	padding-inline: var(--space-2);
+	border-radius: var(--radius-sm);
+	font-size: var(--text-sm);
+	color: var(--ink-2);
+	box-shadow: inset 0 0 0 1px var(--line-control);
+	transition: background-color var(--duration-fast) var(--ease-out);
+}
+
+.runButton:hover {
+	background: var(--hover);
+}
+
+.subline {
+	font-size: var(--text-xs);
+	color: var(--ink-3);
+}
+
+.link {
+	color: var(--ink);
+	text-decoration: underline;
+	text-underline-offset: 2px;
+}
+
+.reviewThread {
+	padding: var(--space-2) var(--space-5) var(--space-4);
 }
 
 .hints {

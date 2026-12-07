@@ -1,5 +1,6 @@
 import type { HealthResponse, SessionSummary } from "@hunkyard/domain";
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import type { Command } from "../../system";
 import { errorMessage } from "../api/client";
 import { fetchHealth, fetchSessions } from "../api/endpoints";
 import { launchRequest } from "../api/token";
@@ -19,6 +20,8 @@ const useWorkspaceState = (disconnect: () => void) => {
 	const [sessions, setSessions] = useState<Loaded<SessionSummary[]>>({ state: "loading" });
 	const [offline, setOffline] = useState(false);
 	const [view, setView] = useState<View>(launchRequest.session ? { kind: "review", id: launchRequest.session } : { kind: "start" });
+	/** Commands the open screen adds to the palette, such as rerunning the review in view. */
+	const [screenCommands, setScreenCommands] = useState<Command[]>([]);
 	const misses = useRef(0);
 	const plan = useReviewPlan(health.state === "ready");
 
@@ -45,8 +48,8 @@ const useWorkspaceState = (disconnect: () => void) => {
 	}, [reload]);
 
 	return useMemo(
-		() => ({ health, sessions, offline, reload, view, go: setView, plan, disconnect }),
-		[health, sessions, offline, reload, view, plan, disconnect],
+		() => ({ health, sessions, offline, reload, view, go: setView, plan, disconnect, screenCommands, setScreenCommands }),
+		[health, sessions, offline, reload, view, plan, disconnect, screenCommands],
 	);
 };
 

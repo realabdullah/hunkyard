@@ -48,6 +48,8 @@ export const PatchApprovalSchema = z
 	.strict();
 export const PatchApplySchema = z.object({ revision: z.number().int().nonnegative(), approvalToken: z.string().uuid() }).strict();
 export type PatchProposal = z.infer<typeof PatchSchema>;
+/** What applying a patch would touch on disk, in the server’s words. */
+export const PatchEffectsSchema = z.object({ description: z.string() });
 export const RuleSuggestionSchema = z.object({
 	id: z.string().uuid(),
 	text: z.string().min(1).max(4000),

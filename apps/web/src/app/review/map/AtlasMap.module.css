@@ -417,3 +417,74 @@
 		width: auto;
 	}
 }
+
+.ticks {
+	display: flex;
+	gap: 4px;
+	margin-block: 2px 4px;
+}
+
+.tick {
+	flex: 1;
+	height: 3px;
+	border-radius: var(--radius-full);
+	background: var(--line-strong);
+}
+
+.tick[data-stage="working"] {
+	background: var(--ink-3);
+	animation: tick 1.2s var(--ease-in-out) infinite;
+}
+
+.tick[data-stage="done"] {
+	background: var(--ink);
+}
+
+.tick[data-stage="failed"] {
+	background: var(--high);
+}
+
+@keyframes tick {
+	50% {
+		opacity: 0.35;
+	}
+}
+
+.pin[data-candidate] {
+	font-weight: var(--weight-regular);
+	color: var(--ink-2);
+	animation: land var(--duration-base) var(--ease-out);
+}
+
+.pin[data-candidate]:hover {
+	background: none;
+}
+
+.candidateDot {
+	width: 9px;
+	height: 9px;
+	border-radius: var(--radius-full);
+	box-shadow: inset 0 0 0 1.5px var(--low);
+}
+
+.pin[data-tone="high"] .candidateDot {
+	box-shadow: inset 0 0 0 1.5px var(--high);
+}
+
+.pin[data-tone="medium"] .candidateDot {
+	box-shadow: inset 0 0 0 1.5px var(--medium);
+}
+
+@keyframes land {
+	from {
+		scale: 0.96;
+		opacity: 0;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.tick[data-stage="working"],
+	.pin[data-candidate] {
+		animation: none;
+	}
+}

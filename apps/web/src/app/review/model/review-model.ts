@@ -1,4 +1,5 @@
 import type { Finding, FindingStatus, Interaction, ReviewSession } from "@hunkyard/domain";
+import { isLive } from "../../workspace/session-text";
 import { type DiffRow, diffRows } from "./diff-rows";
 import { findingsOnRoute, remaining, runIdOf, statusOf } from "./findings";
 import { type Cell, fingerprint } from "./fingerprint";
@@ -10,6 +11,25 @@ export const pinsShown = 3;
 const nodeBase = 78;
 const pinHeight = 26;
 const ghostHeight = 64;
+const ticksHeight = 9;
+
+export type Candidate = { title: string; line: number; severity: Finding["severity"] };
+
+/** While reviewers run, what each has flagged so far, per file and once per line and title. */
+const candidatesOf = (session: ReviewSession) => {
+	const byFile = new Map<string, Candidate[]>();
+	for (const agent of session.orchestration?.agents ?? []) {
+		for (const { file, title, line, severity } of agent.findings) {
+			const list = byFile.get(file) ?? [];
+			if (!list.some((entry) => entry.line === line && entry.title === title)) list.push({ title, line, severity });
+			byFile.set(
+				file,
+				list.sort((a, b) => a.line - b.line),
+			);
+		}
+	}
+	return byFile;
+};
 
 export type FileView = { stop: Stop; order: number; rows: DiffRow[]; findings: Finding[]; print: Cell[] };
 
@@ -33,11 +53,14 @@ export const buildReviewModel = (session: ReviewSession, interaction: Interactio
 			.filter((entry) => entry.kind === "left-out" && !files.has(entry.path))
 			.map((entry) => [entry.path, entry.why]),
 	);
+	const live = isLive(session.status);
+	const candidates = live ? candidatesOf(session) : new Map<string, Candidate[]>();
 	const heightOf = (path: string) => {
 		const file = files.get(path);
 		if (!file) return ghostHeight;
-		const pins = Math.max(1, Math.min(pinsShown, file.findings.length));
-		return nodeBase + pins * pinHeight + (file.findings.length > pinsShown ? pinHeight - 6 : 0);
+		const count = live ? (candidates.get(path)?.length ?? 0) : file.findings.length;
+		const pins = Math.max(1, Math.min(pinsShown, count));
+		return nodeBase + pins * pinHeight + (!live && count > pinsShown ? pinHeight - 6 : 0) + (live ? ticksHeight : 0);
 	};
 	return {
 		runId,
@@ -47,6 +70,7 @@ export const buildReviewModel = (session: ReviewSession, interaction: Interactio
 		files,
 		read,
 		outside,
+		candidates,
 		layout: layoutMap(route, [...outside.keys()], heightOf),
 		left: remaining(route, findings, status, read),
 	};
