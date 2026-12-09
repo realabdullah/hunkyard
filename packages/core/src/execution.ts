@@ -11,10 +11,17 @@ import {
 } from "@hunkyard/domain";
 import { citesOmittedSource } from "./cited-source";
 import { calibrateConfidence } from "./confidence";
-import { runReviewPlan } from "./orchestration";
+import { type CarriedDraft, type IncrementalPlan, planIncrementalReview } from "./incremental";
+import { isIncludedByIncremental, runReviewPlan } from "./orchestration";
+import { collectDismissedPrecedents, type DismissedPrecedent, precedentHints, type SuppressedRecord, suppressFindings } from "./precedents";
 import type { ReviewContext } from "./review-context";
 
-type Draft = FindingDraft & { attributions?: ReviewSession["findings"][number]["attributions"]; verified?: boolean };
+type Draft = FindingDraft & {
+	attributions?: ReviewSession["findings"][number]["attributions"];
+	verified?: boolean;
+	votes?: number | undefined;
+	carriedFrom?: CarriedDraft["carriedFrom"] | undefined;
+};
 
 const claimQueuedSession = (context: ReviewContext, id: string) =>
 	context.serial(async () => {
@@ -60,14 +67,22 @@ const runSingleReviewer = async (
 	session: ReviewSession,
 	instructions: string[],
 	tools: SnapshotToolExecutor | undefined,
+	incremental: IncrementalPlan | null,
+	precedents: DismissedPrecedent[],
 	signal: AbortSignal,
-) => {
+): Promise<{ drafts: Draft[]; suppressed: SuppressedRecord[] }> => {
+	const carried: Draft[] = incremental?.carried ?? [];
+	if (incremental && incremental.includeFiles.length === 0) return { drafts: carried, suppressed: [] };
 	let usedTools = false;
+	const allowed = incremental ? new Set(incremental.includeFiles) : null;
+	const hints = allowed ? precedents.filter((entry) => allowed.has(entry.finding.file)) : precedents;
 	const findings = await context.deps.agent.review({
 		plugin: session.policy.plugin,
 		snapshot: session.snapshot,
 		instructions,
 		context: session.context,
+		...(incremental ? { incremental: { includeFiles: incremental.includeFiles, hunksByFile: incremental.hunksByFile } } : {}),
+		...(hints.length ? { pastDismissals: precedentHints(hints) } : {}),
 		tools,
 		onToolCall: () => {
 			usedTools = true;
@@ -77,25 +92,37 @@ const runSingleReviewer = async (
 		signal,
 		onProgress: (progress) => recordProgress(context, session, `${progress.stage} (attempt ${progress.attempt})`),
 	});
-	return validateFindings(session.snapshot, ReviewOutputSchema.parse({ findings }).findings).map((finding) => ({
+	const validated = validateFindings(session.snapshot, ReviewOutputSchema.parse({ findings }).findings);
+	const fresh = incremental ? validated.filter((finding) => isIncludedByIncremental(finding, incremental, session.snapshot)) : validated;
+	const calibrated = fresh.map((finding) => ({
 		...finding,
 		...calibrateConfidence(finding, { verified: false, agreeingAgents: 1, usedTools }),
 	}));
+	const { kept, suppressed } = suppressFindings(session.snapshot, calibrated, precedents);
+	return { drafts: [...carried, ...kept], suppressed };
 };
 
-const runPlannedReviewers = (
+const runPlannedReviewers = async (
 	context: ReviewContext,
 	session: ReviewSession & { plan: ReviewPlan },
 	instructions: string[],
 	tools: SnapshotToolExecutor | undefined,
+	incremental: IncrementalPlan | null,
+	precedents: DismissedPrecedent[],
 	signal: AbortSignal,
-): Promise<Draft[]> => {
+): Promise<{ drafts: Draft[]; suppressed: SuppressedRecord[] }> => {
 	const { deps } = context;
-	return runReviewPlan({
+	let suppressed: SuppressedRecord[] = [];
+	const drafts = await runReviewPlan({
 		session,
 		agent: deps.agent,
 		instructions,
 		tools,
+		incremental,
+		precedents,
+		onSuppressed: (items) => {
+			suppressed = items;
+		},
 		signal,
 		authorize: async (route) => {
 			const current = await deps.loadTarget(deps.root);
@@ -110,22 +137,31 @@ const runPlannedReviewers = (
 				await recordProgress(context, session, message);
 			}),
 	});
+	return { drafts, suppressed };
 };
 
-const reviewDrafts = async (context: ReviewContext, session: ReviewSession, signal: AbortSignal): Promise<Draft[]> => {
+const reviewDrafts = async (
+	context: ReviewContext,
+	session: ReviewSession,
+	signal: AbortSignal,
+): Promise<{ drafts: Draft[]; suppressed: SuppressedRecord[]; incremental: ReviewSession["incremental"] }> => {
 	const { deps } = context;
 	const currentTarget = await deps.loadTarget(deps.root);
 	assertCurrentAuthorization(session.target, currentTarget);
 	const files = reviewRulePaths(session.snapshot, session.context?.files ?? session.snapshot.files);
 	const instructions = deps.prepareInstructions ? deps.prepareInstructions(session.policy, files) : session.instructions;
 	const tools = deps.createSnapshotTools ? await deps.createSnapshotTools(session.snapshot, session.policy.exclusions) : undefined;
+	const runs = deps.store.runs ? await deps.store.runs(session.id) : [];
+	const incremental = planIncrementalReview(runs, session);
+	const precedents = await collectDismissedPrecedents(deps.store, session);
 	const { plan } = session;
-	const drafts = plan
-		? await runPlannedReviewers(context, { ...session, plan }, instructions, tools, signal)
-		: await runSingleReviewer(context, session, instructions, tools, signal);
-	if (drafts.some((finding) => citesOmittedSource(session, finding))) throw new Error("Model cited a source omitted by the context budget.");
-	if (drafts.some((finding) => excludedPath(finding.file, session.policy.exclusions))) throw new Error("Model cited an excluded source.");
-	return drafts;
+	const result = plan
+		? await runPlannedReviewers(context, { ...session, plan }, instructions, tools, incremental, precedents, signal)
+		: await runSingleReviewer(context, session, instructions, tools, incremental, precedents, signal);
+	if (result.drafts.some((finding) => citesOmittedSource(session, finding))) throw new Error("Model cited a source omitted by the context budget.");
+	if (result.drafts.some((finding) => excludedPath(finding.file, session.policy.exclusions))) throw new Error("Model cited an excluded source.");
+	const incrementalMeta = incremental ? { carriedCount: incremental.carried.length, skippedFiles: incremental.skippedFiles } : undefined;
+	return { ...result, incremental: incrementalMeta };
 };
 
 const storedFinding = (session: ReviewSession, finding: Draft): ReviewSession["findings"][number] => {
@@ -153,9 +189,11 @@ export const createReviewExecutor = (context: ReviewContext) => async (id: strin
 	const controller = context.controllers.get(id);
 	if (!controller) return;
 	try {
-		const drafts = await reviewDrafts(context, session, controller.signal);
+		const result = await reviewDrafts(context, session, controller.signal);
 		await finishRun(context, session, (current) => {
-			current.findings = drafts.map((finding) => storedFinding(session, finding));
+			current.findings = result.drafts.map((finding) => storedFinding(session, finding));
+			if (result.suppressed.length) current.suppressedFindings = result.suppressed;
+			if (result.incremental) current.incremental = result.incremental;
 			current.status = "completed";
 		});
 	} catch (error) {

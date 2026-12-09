@@ -10,6 +10,14 @@ export {
 } from "./config";
 export { grammarSources } from "./graph/languages";
 export { scopedInstructions } from "./instructions";
+export {
+	approveLearnedRule,
+	dismissLearnedSuggestion,
+	isHunkyardRuleSourceEnabled,
+	readApprovedLearnedRules,
+	readDismissedSuggestions,
+	removeLearnedRule,
+} from "./learned-rules";
 export { projectSettings, resolvePolicy } from "./policy";
 
 import { resolvePolicy } from "./policy";

@@ -1,5 +1,7 @@
 import {
 	type ConfigUpdateRequest,
+	type LearnedRuleAction,
+	LearnedRulesResponseSchema,
 	ModelListResponseSchema,
 	ModelTargetSchema,
 	PolicyResponseSchema,
@@ -27,6 +29,11 @@ export const probeModel = () => request("/models/probe", ProbeResultSchema, { me
 export const probeModelCapabilities = () => request("/models/capabilities", ProbeResultSchema, { method: "POST" });
 
 export const fetchPolicy = () => request("/policy", PolicyResponseSchema);
+
+export const fetchLearnedRules = () => request("/learned-rules", LearnedRulesResponseSchema);
+
+export const decideLearnedRule = (action: LearnedRuleAction) =>
+	request("/learned-rules", LearnedRulesResponseSchema, { method: "POST", body: action });
 
 export const fetchStorageUsage = () => request("/storage", StorageUsageSchema);
 

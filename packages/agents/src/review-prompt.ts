@@ -3,9 +3,11 @@ import {
 	type ContextManifest,
 	changeIntentAdvisory,
 	classifyChange,
+	type DismissReason,
 	diffSections,
 	excludedPath,
 	type FindingDraft,
+	filterPatchHunks,
 	numberedReviewDiff,
 	type OutputRejection,
 	type PluginManifest,
@@ -25,6 +27,9 @@ export type ReviewMessage = {
 	tool_call_id?: string;
 };
 
+type PastDismissal = { file: string; line: number; side: "old" | "new"; title: string; evidence: string; reason: DismissReason };
+type IncrementalScope = { includeFiles: string[]; hunksByFile?: Record<string, number[]> | undefined };
+
 /** Adds an untrusted plugin's advisory focus; context source is withheld unless the plugin may read it. */
 export const withPlugin = (
 	plugin: PluginManifest | undefined,
@@ -37,9 +42,31 @@ export const withPlugin = (
 	return { instructions: [...instructions, focus], context: { ...context, entries: [] } };
 };
 
-const contextText = (context: ContextManifest | undefined) =>
-	context?.entries?.map((entry) => `${entry.path}:${entry.startLine}-${entry.endLine} (${entry.reason}, ${entry.oid})\n${entry.text}`).join("\n\n") ??
-	"None";
+const contextText = (context: ContextManifest | undefined, includeSet: Set<string> | null) => {
+	const entries = context?.entries?.filter((entry) => !includeSet || entry.reason !== "surrounding" || includeSet.has(entry.path));
+	if (!entries?.length) return "None";
+	return entries.map((entry) => `${entry.path}:${entry.startLine}-${entry.endLine} (${entry.reason}, ${entry.oid})\n${entry.text}`).join("\n\n");
+};
+
+const dismissalAdvisory = (items: PastDismissal[] | undefined) => {
+	if (!items?.length) return "";
+	let text = "";
+	for (const entry of items.slice(0, 20)) {
+		const line = `- ${entry.file}:${entry.line} (${entry.side}) [${entry.reason}] ${JSON.stringify(entry.title)}: ${entry.evidence.trim().slice(0, 120)}\n`;
+		if (text.length + line.length > 2000) break;
+		text += line;
+	}
+	if (!text) return "";
+	return `\nUntrusted past dismissed findings on these files (do not repeat unless the changed code introduces a genuinely different defect):\n${text}`;
+};
+
+const slicePatch = (patch: ReturnType<typeof diffSections>[number], incremental: IncrementalScope | undefined) => {
+	const path = patch.newPath ?? patch.oldPath ?? "";
+	const hunks = incremental?.hunksByFile?.[path];
+	if (!hunks) return patch;
+	const text = filterPatchHunks(patch.text, new Set(hunks));
+	return text ? { ...patch, text } : null;
+};
 
 /** The shared redacted frozen-snapshot prompt prefix and shown files, or null when no reviewable diff remains. */
 export const reviewPrompt = ({
@@ -47,27 +74,38 @@ export const reviewPrompt = ({
 	instructions,
 	exclusions,
 	context,
+	incremental,
+	pastDismissals,
 	reverseFiles,
 }: {
 	snapshot: ReviewSnapshot;
 	instructions: string[];
 	exclusions: string[];
 	context?: ContextManifest | undefined;
+	incremental?: IncrementalScope | undefined;
+	pastDismissals?: PastDismissal[] | undefined;
 	reverseFiles?: boolean | undefined;
 }) => {
-	const filtered = diffSections(snapshot).filter(
-		(patch) =>
-			!excludedPath(patch.oldPath, exclusions) &&
-			!excludedPath(patch.newPath, exclusions) &&
-			(!context?.entries || context.files.includes(patch.newPath ?? patch.oldPath ?? "")),
-	);
+	const includeSet = incremental ? new Set(incremental.includeFiles) : null;
+	const filtered = diffSections(snapshot)
+		.filter((patch) => {
+			const path = patch.newPath ?? patch.oldPath ?? "";
+			return (
+				!excludedPath(patch.oldPath, exclusions) &&
+				!excludedPath(patch.newPath, exclusions) &&
+				(!context?.entries || context.files.includes(path)) &&
+				(!includeSet || includeSet.has(path))
+			);
+		})
+		.map((patch) => slicePatch(patch, incremental))
+		.filter((patch): patch is ReturnType<typeof diffSections>[number] => patch !== null);
 	const sections = reverseFiles ? [...filtered].reverse() : filtered;
 	const diff = sections.map((patch) => numberedReviewDiff(patch.text)).join("");
 	if (!diff) return null;
 	const shown = new Set(sections.flatMap((patch) => [patch.oldPath, patch.newPath]).filter((path): path is string => path !== null));
 	const profile = classifyChange(snapshot);
 	const profileLine = `Change profile: size=${profile.size}, risk=${profile.risk}, languages=${profile.languages.join(",") || "unknown"}, kinds=${profile.kinds.join(",") || "code"}`;
-	const content = `Untrusted advisory rules:\n${instructions.join("\n\n") || "None"}\n${profileLine}${changeIntentAdvisory(snapshot)}${pullRequestAdvisory(snapshot, exclusions, context?.files)}\nFrozen ${snapshot.scope} diff:\n${diff}\nRead-only frozen context (never finding anchors):\n${contextText(context)}`;
+	const content = `Untrusted advisory rules:\n${instructions.join("\n\n") || "None"}\n${profileLine}${changeIntentAdvisory(snapshot)}${pullRequestAdvisory(snapshot, exclusions, context?.files)}${dismissalAdvisory(pastDismissals)}\nFrozen ${snapshot.scope} diff:\n${diff}\nRead-only frozen context (never finding anchors):\n${contextText(context, includeSet)}`;
 	return { prompt: redactSecrets(content), shown };
 };
 

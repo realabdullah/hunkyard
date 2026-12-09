@@ -9,19 +9,27 @@ import {
 	probeModelCapabilities,
 } from "@hunkyard/agents";
 import {
+	approveLearnedRule,
+	dismissLearnedSuggestion,
 	globalRules,
+	isHunkyardRuleSourceEnabled,
 	loadAuthorizedProviderSecret,
 	loadReviewOptions,
 	loadTarget,
+	readApprovedLearnedRules,
+	readDismissedSuggestions,
+	removeLearnedRule,
 	resolvePolicy,
 	saveProviderSecret,
 	scopedInstructions,
 	updateConfig,
 	withSharedPolicy,
 } from "@hunkyard/context";
-import { createReviewService } from "@hunkyard/core";
+import { createReviewService, suggestLearnedRules } from "@hunkyard/core";
 import type { ReviewServiceDependencies } from "@hunkyard/core/ports";
 import {
+	type LearnedRuleAction,
+	type LearnedRulesResponse,
 	type ModelTarget,
 	type PluginManifest,
 	PluginManifestSchema,
@@ -154,6 +162,43 @@ export const createRuntime = async (cwd: string, options: RuntimeOptions = {}) =
 	};
 };
 
+type Runtime = Awaited<ReturnType<typeof createRuntime>>;
+
+const historyItems = async (runtime: Runtime) => {
+	const sessions = await runtime.service.list();
+	return Promise.all(
+		sessions.map(async (session) => ({
+			runs: await runtime.store.runs(session.id),
+			interaction: await runtime.store.interaction(session.id),
+		})),
+	);
+};
+
+const loadLearnedRules = async (runtime: Runtime): Promise<LearnedRulesResponse> => {
+	const [items, approved, dismissed, enabled] = await Promise.all([
+		historyItems(runtime),
+		readApprovedLearnedRules(runtime.root),
+		readDismissedSuggestions(runtime.root),
+		isHunkyardRuleSourceEnabled(runtime.root),
+	]);
+	return {
+		suggestions: suggestLearnedRules({ items, approved, dismissed }),
+		approved,
+		...(enabled ? {} : { sourceDisabled: true }),
+	};
+};
+
+const handleLearnedRuleAction = async (runtime: Runtime, action: LearnedRuleAction): Promise<LearnedRulesResponse> => {
+	if (action.action === "approve") await approveLearnedRule(runtime.root, { id: action.id, text: action.text });
+	else if (action.action === "dismiss") await dismissLearnedSuggestion(runtime.root, { id: action.id, count: action.count });
+	else {
+		const rawSuggestions = suggestLearnedRules({ items: await historyItems(runtime), approved: [], dismissed: {} });
+		const count = rawSuggestions.find((entry) => entry.id === action.id)?.count;
+		await removeLearnedRule(runtime.root, { id: action.id, text: action.text, count });
+	}
+	return loadLearnedRules(runtime);
+};
+
 export const startServer = async (cwd: string, port = 4317, options: RuntimeOptions = {}) => {
 	const runtime = await createRuntime(cwd, options);
 	const { root, service } = runtime;
@@ -174,6 +219,8 @@ export const startServer = async (cwd: string, port = 4317, options: RuntimeOpti
 				...(extra?.rules !== undefined ? { rules: extra.rules } : {}),
 			}),
 		policy: async () => ({ policy: await resolvePolicy(root), userRules: await globalRules() }),
+		learnedRules: () => loadLearnedRules(runtime),
+		decideLearnedRule: (action) => handleLearnedRuleAction(runtime, action),
 		probe: async () => probeModel(await loadTarget(root), { resolveSecret }),
 		listModels: async ({ provider, endpoint }) => listModels(await loadTarget(root), provider, endpoint, undefined, resolveSecret),
 		probeCapabilities: async () => probeModelCapabilities(await loadTarget(root), { resolveSecret }),

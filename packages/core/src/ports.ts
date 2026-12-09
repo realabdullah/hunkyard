@@ -1,6 +1,7 @@
 import type {
 	AgentId,
 	ContextManifest,
+	DismissReason,
 	DomainEvent,
 	FindingDraft,
 	Interaction,
@@ -31,6 +32,8 @@ export type ReviewAgent = {
 		target: ModelTarget;
 		exclusions: string[];
 		context?: ContextManifest | undefined;
+		incremental?: { includeFiles: string[]; hunksByFile?: Record<string, number[]> | undefined } | undefined;
+		pastDismissals?: { file: string; line: number; side: "old" | "new"; title: string; evidence: string; reason: DismissReason }[] | undefined;
 		signal: AbortSignal;
 		onProgress?: (progress: { stage: "request" | "tool" | "response" | "repair"; attempt: number }) => void | Promise<void>;
 	}): Promise<FindingDraft[]>;

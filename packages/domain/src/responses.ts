@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { ModelTargetSchema } from "./model-config";
-import { PolicySchema } from "./policy";
+import { ApprovedLearnedRuleSchema, LearnedRuleSuggestionSchema, PolicySchema } from "./policy";
 
 /** `GET /health`: the repository's model target and its folder name, for display only. */
 export const HealthResponseSchema = z.object({ ok: z.literal(true), target: ModelTargetSchema, name: z.string().nullable() });
@@ -36,6 +36,14 @@ export const PolicyResponseSchema = z.object({
 	userRules: z.array(z.string()),
 });
 export type PolicyResponse = z.infer<typeof PolicyResponseSchema>;
+
+/** `GET /learned-rules` and `POST /learned-rules`: pending suggestions and approved `.hunkyard/review.md` rules. */
+export const LearnedRulesResponseSchema = z.object({
+	suggestions: z.array(LearnedRuleSuggestionSchema),
+	approved: z.array(ApprovedLearnedRuleSchema),
+	sourceDisabled: z.boolean().optional(),
+});
+export type LearnedRulesResponse = z.infer<typeof LearnedRulesResponseSchema>;
 
 /** `POST /retention`. */
 export const RetentionResponseSchema = z.object({ deleted: z.number().int().nonnegative() });

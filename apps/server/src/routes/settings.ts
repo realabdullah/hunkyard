@@ -1,4 +1,4 @@
-import { ConfigUpdateRequestSchema, SecretRequestSchema } from "@hunkyard/domain";
+import { ConfigUpdateRequestSchema, LearnedRuleActionSchema, SecretRequestSchema } from "@hunkyard/domain";
 import { problem, readBody } from "../http";
 import { type ApiRoute, apiRoute } from "./api";
 
@@ -9,6 +9,14 @@ export const settingsRoutes: ApiRoute[] = [
 	apiRoute("GET", "/api/v1/policy", async (c, { policy }) => {
 		if (!policy) return problem(c, 404, "Policy inspection unavailable");
 		return c.json(await policy());
+	}),
+	apiRoute("GET", "/api/v1/learned-rules", async (c, { learnedRules }) => {
+		if (!learnedRules) return problem(c, 404, "Learned rules unavailable");
+		return c.json(await learnedRules());
+	}),
+	apiRoute("POST", "/api/v1/learned-rules", async (c, { decideLearnedRule }) => {
+		if (!decideLearnedRule) return problem(c, 404, "Learned rules unavailable");
+		return c.json(await decideLearnedRule(await readBody(c, LearnedRuleActionSchema)));
 	}),
 	apiRoute("POST", "/api/v1/config", async (c, { configure }) => {
 		const input = await readBody(c, ConfigUpdateRequestSchema);

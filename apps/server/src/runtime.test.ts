@@ -1,12 +1,14 @@
-import { createHash } from "node:crypto";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { createHash, randomUUID } from "node:crypto";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { withSharedPolicy } from "@hunkyard/context";
 import { PluginManifestSchema, ShareablePolicySchema } from "@hunkyard/domain";
+import { createSqliteSessionStore } from "@hunkyard/storage";
 import { createGitFixture, createLocalModelFixture, withUserConfig } from "@hunkyard/testing";
 import { expect, test } from "vitest";
-import { createRuntime } from "./runtime";
+import { createRuntime, startServer } from "./runtime";
 
 test("durable service reruns retained or recaptured snapshots without rewriting older run provenance", async () => {
 	const fixture = await createLocalModelFixture();
@@ -120,5 +122,96 @@ test("shared policies cannot supply privacy or endpoints; explicit grant freezes
 		else process.env.HUNKYARD_USER_CONFIG = old;
 		await fixture.dispose();
 		await rm(directory, { recursive: true, force: true });
+	}
+});
+
+test("startServer learned-rules endpoints synthesize suggestions, gate .hunkyard/review.md writes on approval, and support removal", async () => {
+	const fixture = await createLocalModelFixture();
+	const reservation = createServer();
+	await new Promise<void>((resolve) => reservation.listen(0, "127.0.0.1", resolve));
+	const address = reservation.address();
+	if (!address || typeof address === "string") throw new Error("Missing API port");
+	await new Promise<void>((resolve) => reservation.close(() => resolve()));
+	const server = await startServer(fixture.root, address.port);
+	try {
+		const baseSession = await server.service.start();
+		await server.service.execute(baseSession.id);
+		const completed = await server.service.get(baseSession.id);
+		if (!completed) throw new Error("Missing completed session");
+		const store = createSqliteSessionStore(fixture.root);
+		for (let count = 0; count < 2; count += 1) {
+			const sid = randomUUID();
+			const runId = randomUUID();
+			const finding = {
+				id: randomUUID(),
+				file: "example.ts",
+				line: 1,
+				side: "new" as const,
+				severity: "low" as const,
+				title: "Nit style preference",
+				explanation: "Stylistic note",
+				evidence: "export const value = 2;",
+				recommendation: "Keep as is",
+				status: "open" as const,
+				snapshotId: completed.snapshot.id,
+				runId,
+				model: completed.target.model,
+				provider: completed.target.provider,
+				policyHash: completed.policy.hash,
+				promptVersion: "correctness-v2" as const,
+			};
+			const storeSession = {
+				...completed,
+				id: sid,
+				runId,
+				revision: 0,
+				findings: [finding],
+				orchestration: undefined,
+				plan: undefined,
+			};
+			await store.save(storeSession);
+			const state = await server.service.interaction.read(sid);
+			await server.service.interaction.transition(sid, finding.id, {
+				revision: state.revision,
+				runId,
+				status: "dismissed",
+				reason: "preference",
+			});
+		}
+		const headers = {
+			authorization: `Bearer ${server.token}`,
+			origin: server.origin,
+			"x-hunkyard-csrf": "1",
+			"content-type": "application/json",
+		};
+		const listed = await (await fetch(`${server.origin}/api/v1/learned-rules`, { headers })).json();
+		expect(listed.suggestions).toHaveLength(1);
+		expect(listed.approved).toEqual([]);
+		const suggestion = listed.suggestions[0];
+
+		const approvedRes = await fetch(`${server.origin}/api/v1/learned-rules`, {
+			method: "POST",
+			headers,
+			body: JSON.stringify({ action: "approve", id: suggestion.id, text: suggestion.text, consent: true }),
+		});
+		expect(approvedRes.status).toBe(200);
+		const approvedBody = await approvedRes.json();
+		expect(approvedBody.suggestions).toEqual([]);
+		expect(approvedBody.approved).toEqual([{ id: suggestion.id, text: suggestion.text }]);
+		expect(await readFile(join(fixture.root, ".hunkyard", "review.md"), "utf8")).toContain(suggestion.text);
+
+		const policyBody = await (await fetch(`${server.origin}/api/v1/policy`, { headers })).json();
+		expect(policyBody.policy.sources.some((source: { path: string }) => source.path === ".hunkyard/review.md")).toBe(true);
+
+		const removedRes = await fetch(`${server.origin}/api/v1/learned-rules`, {
+			method: "POST",
+			headers,
+			body: JSON.stringify({ action: "remove", id: suggestion.id, text: suggestion.text }),
+		});
+		expect(removedRes.status).toBe(200);
+		expect(await removedRes.json()).toEqual({ suggestions: [], approved: [] });
+	} finally {
+		await server.close();
+		await fixture.dispose();
 	}
 });

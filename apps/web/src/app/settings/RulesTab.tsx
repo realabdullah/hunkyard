@@ -1,26 +1,133 @@
-import type { PolicyResponse } from "@hunkyard/domain";
+import type { DismissReason, LearnedRuleAction, LearnedRulesResponse, PolicyResponse } from "@hunkyard/domain";
 import { useCallback, useEffect, useState } from "react";
-import { Badge, Button, EmptyState, ErrorState, Field, IconButton, LoadingState, useToast } from "../../system";
+import { Badge, Button, EmptyState, ErrorState, Field, Icon, IconButton, LoadingState, useToast } from "../../system";
 import { errorMessage } from "../api/client";
-import { fetchPolicy, saveConfig } from "../api/settings-actions";
+import { decideLearnedRule, fetchLearnedRules, fetchPolicy, saveConfig } from "../api/settings-actions";
 import styles from "./Settings.module.css";
 
-/** Active repository rules, user-level rules editor and the learned-rules section. */
+const reasonLabels: Record<DismissReason, string> = {
+	"false-positive": "wrong",
+	preference: "not our style",
+	"accepted-risk": "accepted risk",
+	duplicate: "duplicate",
+	"out-of-scope": "out of scope",
+};
+
+const LearnedRulesSection = ({
+	learned,
+	busyId,
+	onAction,
+}: {
+	learned: LearnedRulesResponse;
+	busyId: string | null;
+	onAction: (action: LearnedRuleAction, successTitle: string) => void;
+}) => {
+	const hasAny = learned.suggestions.length > 0 || learned.approved.length > 0;
+	return (
+		<section className={styles.section} aria-labelledby="rules-learned-title">
+			<h2 id="rules-learned-title" className={styles.sectionTitle}>
+				Learned rules
+			</h2>
+			<p className={styles.note}>
+				Suggested from findings you dismiss repeatedly. Approved rules are saved locally in <code className={styles.code}>.hunkyard/review.md</code>{" "}
+				and apply to future reviews.
+			</p>
+			{learned.sourceDisabled && (
+				<p className={styles.notice} data-tone="warn">
+					<Icon name="alert" size={16} />
+					<span>
+						<code className={styles.code}>.hunkyard/review.md</code> is turned off by <code className={styles.code}>instructionSources</code> in{" "}
+						<code className={styles.code}>.hunkyard/config.json</code>.
+					</span>
+				</p>
+			)}
+			{!hasAny && (
+				<EmptyState
+					title="No learned rules for this repository"
+					description="When you dismiss the same pattern twice or more, suggestions appear here for your approval before affecting future reviews."
+				/>
+			)}
+			{learned.suggestions.length > 0 && (
+				<>
+					<span className={styles.groupLabel}>Suggested for approval</span>
+					<ul className={styles.ruleList}>
+						{learned.suggestions.map((suggestion) => (
+							<li key={suggestion.id} className={styles.learnedRow}>
+								<div className={styles.learnedCopy}>
+									<span>{suggestion.text}</span>
+									<span className={styles.learnedMeta}>
+										Dismissed {suggestion.count}× as {reasonLabels[suggestion.reason]} · {suggestion.scope}
+									</span>
+								</div>
+								<div className={styles.actionRow}>
+									<Button
+										size="sm"
+										variant="secondary"
+										loading={busyId === suggestion.id}
+										disabled={busyId !== null}
+										onClick={() =>
+											onAction({ action: "approve", id: suggestion.id, text: suggestion.text, consent: true }, "Rule added to .hunkyard/review.md")
+										}
+									>
+										Approve
+									</Button>
+									<IconButton
+										icon="close"
+										label="Dismiss suggestion"
+										size="sm"
+										disabled={busyId !== null}
+										onClick={() => onAction({ action: "dismiss", id: suggestion.id, count: suggestion.count }, "Suggestion dismissed")}
+									/>
+								</div>
+							</li>
+						))}
+					</ul>
+				</>
+			)}
+			{learned.approved.length > 0 && (
+				<>
+					<span className={styles.groupLabel}>
+						Approved in <code className={styles.code}>.hunkyard/review.md</code>
+					</span>
+					<ul className={styles.ruleList}>
+						{learned.approved.map((rule) => (
+							<li key={rule.id} className={styles.ruleRow}>
+								<span className={styles.ruleText}>{rule.text}</span>
+								<IconButton
+									icon="trash"
+									label="Remove learned rule"
+									size="sm"
+									disabled={busyId !== null}
+									onClick={() => onAction({ action: "remove", id: rule.id, text: rule.text }, "Learned rule removed")}
+								/>
+							</li>
+						))}
+					</ul>
+				</>
+			)}
+		</section>
+	);
+};
+
+/** active repository rules, user-level rules editor and the approval-gated learned-rules section. */
 export const RulesTab = () => {
 	const push = useToast();
 	const [data, setData] = useState<PolicyResponse | null>(null);
+	const [learned, setLearned] = useState<LearnedRulesResponse | null>(null);
 	const [error, setError] = useState("");
 	const [loading, setLoading] = useState(true);
 	const [rules, setRules] = useState<{ id: string; text: string }[]>([]);
 	const [draftRule, setDraftRule] = useState("");
 	const [busy, setBusy] = useState(false);
+	const [learnedBusyId, setLearnedBusyId] = useState<string | null>(null);
 
 	const load = useCallback(async () => {
 		setLoading(true);
 		setError("");
 		try {
-			const response = await fetchPolicy();
+			const [response, learnedResponse] = await Promise.all([fetchPolicy(), fetchLearnedRules()]);
 			setData(response);
+			setLearned(learnedResponse);
 			setRules(response.userRules.map((text) => ({ id: crypto.randomUUID(), text })));
 		} catch (cause) {
 			setError(errorMessage(cause, "Couldn’t load repository rules."));
@@ -56,6 +163,20 @@ export const RulesTab = () => {
 		}
 	};
 
+	const runLearnedAction = async (action: LearnedRuleAction, successTitle: string) => {
+		setLearnedBusyId(action.id);
+		try {
+			const nextLearned = await decideLearnedRule(action);
+			setLearned(nextLearned);
+			setData(await fetchPolicy());
+			push({ title: successTitle });
+		} catch (cause) {
+			push({ tone: "high", title: "Couldn’t update learned rules", description: errorMessage(cause, "Try again.") });
+		} finally {
+			setLearnedBusyId(null);
+		}
+	};
+
 	if (loading) return <LoadingState title="Loading repository rules…" />;
 	if (error) {
 		return (
@@ -70,7 +191,7 @@ export const RulesTab = () => {
 			/>
 		);
 	}
-	if (!data) return null;
+	if (!data || !learned) return null;
 
 	const { policy } = data;
 
@@ -132,7 +253,7 @@ export const RulesTab = () => {
 					<ul className={styles.ruleList}>
 						{rules.map((rule) => (
 							<li key={rule.id} className={styles.ruleRow}>
-								<span>{rule.text}</span>
+								<span className={styles.ruleText}>{rule.text}</span>
 								<IconButton
 									icon="trash"
 									label="Remove rule"
@@ -162,15 +283,7 @@ export const RulesTab = () => {
 				</div>
 			</section>
 
-			<section className={styles.section} aria-labelledby="rules-learned-title">
-				<h2 id="rules-learned-title" className={styles.sectionTitle}>
-					Learned rules
-				</h2>
-				<EmptyState
-					title="No learned rules for this repository"
-					description="Rules learned from your dismissed findings appear here so reviewers stop repeating patterns you have already ruled out."
-				/>
-			</section>
+			<LearnedRulesSection learned={learned} busyId={learnedBusyId} onAction={(action, title) => void runLearnedAction(action, title)} />
 
 			{dirty && (
 				<div className={styles.saveBar}>

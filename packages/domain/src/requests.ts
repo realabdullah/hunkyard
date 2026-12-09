@@ -29,3 +29,12 @@ export const ConfigUpdateRequestSchema = z
 	.strict()
 	.refine((value) => value.model !== undefined || value.review !== undefined || value.rules !== undefined, "Expected configuration update");
 export type ConfigUpdateRequest = z.infer<typeof ConfigUpdateRequestSchema>;
+
+export const LearnedRuleActionSchema = z.discriminatedUnion("action", [
+	z
+		.object({ action: z.literal("approve"), id: z.string().min(1).max(128), text: z.string().trim().min(1).max(1000), consent: z.literal(true) })
+		.strict(),
+	z.object({ action: z.literal("dismiss"), id: z.string().min(1).max(128), count: z.number().int().positive() }).strict(),
+	z.object({ action: z.literal("remove"), id: z.string().min(1).max(128), text: z.string().trim().min(1).max(1000) }).strict(),
+]);
+export type LearnedRuleAction = z.infer<typeof LearnedRuleActionSchema>;

@@ -1,13 +1,16 @@
 import {
 	type AgentId,
+	diffSections,
 	excludedPath,
 	type FindingDraft,
 	findingKey,
 	type ModelTarget,
 	type Orchestration,
+	parseDiffHunks,
 	ReviewOutputSchema,
 	type ReviewPlan,
 	type ReviewSession,
+	type ReviewSnapshot,
 	type SnapshotToolExecutor,
 	validateFindings,
 } from "@hunkyard/domain";
@@ -15,7 +18,14 @@ import { recordReportedUsage, reserveSharedBudget } from "./budget";
 import { citesOmittedSource } from "./cited-source";
 import { calibrateConfidence } from "./confidence";
 import { type AttributedDraft, mergeFindings } from "./dedupe";
+import type { CarriedDraft, IncrementalPlan } from "./incremental";
 import type { ReviewAgent } from "./ports";
+import { type DismissedPrecedent, precedentHints, type SuppressedRecord, suppressFindings } from "./precedents";
+
+export type PlannedDraft = AttributedDraft & {
+	votes?: number | undefined;
+	carriedFrom?: CarriedDraft["carriedFrom"] | undefined;
+};
 
 type Severity = FindingDraft["severity"];
 type Route = ReviewPlan["agents"][number];
@@ -25,11 +35,18 @@ type PlanRun = {
 	agent: ReviewAgent;
 	instructions: string[];
 	tools?: SnapshotToolExecutor | undefined;
+	incremental?: IncrementalPlan | null | undefined;
+	precedents?: DismissedPrecedent[] | undefined;
+	onSuppressed?: ((suppressed: SuppressedRecord[]) => void) | undefined;
 	signal: AbortSignal;
 	authorize: (target: ModelTarget) => Promise<void>;
 	changed: (state: Orchestration, message: string) => Promise<void>;
 };
-type Run = PlanRun & { state: Orchestration; notify: (message: string) => Promise<void> };
+type Run = PlanRun & {
+	state: Orchestration;
+	freshFindings: Map<AgentId, FindingDraft[]>;
+	notify: (message: string) => Promise<void>;
+};
 
 const severityAliases: Partial<Record<Severity, Severity>> = { major: "high", minor: "low" };
 
@@ -47,6 +64,24 @@ const validateAgentFindings = (session: ReviewSession, drafts: unknown) => {
 	return valid;
 };
 
+const stripCarriedMeta = ({ attributions: _a, verified: _v, votes: _votes, carriedFrom: _cf, ...draft }: CarriedDraft): FindingDraft => draft;
+
+export const isIncludedByIncremental = (finding: FindingDraft, incremental: IncrementalPlan, snapshot: ReviewSnapshot): boolean => {
+	if (!incremental.includeFiles.includes(finding.file)) return false;
+	const keptHunks = incremental.hunksByFile[finding.file];
+	if (!keptHunks) return true;
+	const section = diffSections(snapshot).find((entry) => (entry.newPath ?? entry.oldPath) === finding.file);
+	if (!section) return false;
+	const hunks = parseDiffHunks(section.text).hunks;
+	return keptHunks.some((index) => {
+		const hunk = hunks[index];
+		if (!hunk) return false;
+		const start = finding.side === "new" ? hunk.newStart : hunk.oldStart;
+		const count = Math.max(1, finding.side === "new" ? hunk.newCount : hunk.oldCount);
+		return finding.line >= start && finding.line < start + count;
+	});
+};
+
 const sameCandidate = (left: FindingDraft, right: FindingDraft) =>
 	left.file === right.file &&
 	left.line === right.line &&
@@ -60,6 +95,20 @@ const sameCandidate = (left: FindingDraft, right: FindingDraft) =>
 const changesCandidates = (findings: FindingDraft[], candidates: FindingDraft[]) =>
 	findings.some((finding) => !candidates.some((candidate) => sameCandidate(candidate, finding)));
 
+const reviewHintsFor = (run: Run) => {
+	const list = run.precedents ?? [];
+	if (!list.length) return undefined;
+	const allowed = run.incremental ? new Set(run.incremental.includeFiles) : null;
+	const filtered = allowed ? list.filter((entry) => allowed.has(entry.finding.file)) : list;
+	return filtered.length ? precedentHints(filtered) : undefined;
+};
+
+const carriedForRoute = (run: Run, id: AgentId): FindingDraft[] => {
+	if (!run.incremental) return [];
+	if (id === "verifier") return run.incremental.carried.filter((entry) => entry.verified).map(stripCarriedMeta);
+	return run.incremental.carried.filter((entry) => entry.attributions?.some((attr) => attr.agent === id)).map(stripCarriedMeta);
+};
+
 const requestAgent = async (run: Run, route: Route, result: AgentState, deadline: AbortSignal, candidates?: FindingDraft[]) => {
 	const { session, state } = run;
 	const raw = await run.agent.review({
@@ -71,6 +120,8 @@ const requestAgent = async (run: Run, route: Route, result: AgentState, deadline
 		signal: deadline,
 		agentId: route.id,
 		context: session.context,
+		...(run.incremental ? { incremental: { includeFiles: run.incremental.includeFiles, hunksByFile: run.incremental.hunksByFile } } : {}),
+		...(candidates ? {} : { pastDismissals: reviewHintsFor(run) }),
 		candidates,
 		tools: run.tools,
 		maxToolCalls: session.plan.maxToolCalls,
@@ -83,11 +134,15 @@ const requestAgent = async (run: Run, route: Route, result: AgentState, deadline
 		onProgress: (progress) => run.notify(`${route.id}: ${progress.stage} (attempt ${progress.attempt})`),
 	});
 	deadline.throwIfAborted();
-	result.findings = validateAgentFindings(session, raw);
-	if (candidates && changesCandidates(result.findings, candidates)) throw new Error("Verifier changed or invented a candidate.");
+	const validated = validateAgentFindings(session, raw);
+	if (candidates && changesCandidates(validated, candidates)) throw new Error("Verifier changed or invented a candidate.");
+	const incremental = !candidates ? run.incremental : null;
+	const fresh = incremental ? validated.filter((finding) => isIncludedByIncremental(finding, incremental, session.snapshot)) : validated;
+	if (!candidates) run.freshFindings.set(route.id, fresh);
+	result.findings = [...carriedForRoute(run, route.id), ...fresh];
 	result.status = "completed";
 	await run.notify(`${route.id}: completed`);
-	return result.findings;
+	return fresh;
 };
 
 const requestWithRetries = async (run: Run, route: Route, result: AgentState, candidates?: FindingDraft[]) => {
@@ -112,6 +167,12 @@ const requestWithRetries = async (run: Run, route: Route, result: AgentState, ca
 const runAgent = async (run: Run, route: Route, candidates?: FindingDraft[]) => {
 	const result = agentState(run.state, route.id);
 	if (!result) throw new Error("Missing agent state.");
+	if (!candidates && run.incremental && run.incremental.includeFiles.length === 0) {
+		result.findings = carriedForRoute(run, route.id);
+		result.status = "completed";
+		await run.notify(`${route.id}: completed`);
+		return [] as FindingDraft[];
+	}
 	try {
 		run.signal.throwIfAborted();
 		result.status = "running";
@@ -155,13 +216,16 @@ const applyConfidence = (state: Orchestration, findings: AttributedDraft[]): Att
 	});
 };
 
-const verifyFindings = async (run: Run, merged: AttributedDraft[]) => {
+const verifyFresh = async (run: Run, merged: AttributedDraft[]): Promise<AttributedDraft[]> => {
 	const verifier = run.session.plan.agents.find((route) => route.id === "verifier");
 	if (!verifier || run.signal.aborted || run.state.agents.some((entry) => entry.status === "failed")) return merged;
 	const candidates = merged.map(({ attributions: _attributions, verified: _verified, ...finding }) => finding);
 	if (!candidates.length) {
 		const result = agentState(run.state, "verifier");
-		if (result) result.status = "completed";
+		if (result) {
+			result.findings = carriedForRoute(run, "verifier");
+			result.status = "completed";
+		}
 		await run.notify("verifier: completed");
 		return [];
 	}
@@ -171,7 +235,17 @@ const verifyFindings = async (run: Run, merged: AttributedDraft[]) => {
 		.map((finding) => ({ ...finding, verified: true }));
 };
 
-export const runReviewPlan = async (input: PlanRun): Promise<AttributedDraft[]> => {
+const mergeFreshFindings = (run: Run, specialists: Route[]): AttributedDraft[] => {
+	const freshState: Orchestration = {
+		...run.state,
+		agents: run.state.agents.map((entry) => ({ ...entry, findings: run.freshFindings.get(entry.id) ?? [] })),
+	};
+	return mergeFindings(freshState, specialists);
+};
+
+const toPlannedCarried = (carried: CarriedDraft[]): PlannedDraft[] => carried.map((entry) => ({ ...entry, attributions: entry.attributions ?? [] }));
+
+export const runReviewPlan = async (input: PlanRun): Promise<PlannedDraft[]> => {
 	const state: Orchestration = {
 		reservedTokens: 0,
 		estimatedCostUsd: 0,
@@ -181,15 +255,23 @@ export const runReviewPlan = async (input: PlanRun): Promise<AttributedDraft[]> 
 		costComplete: true,
 		agents: input.session.plan.agents.map(({ id }) => ({ id, status: "queued", attempts: 0, findings: [] })),
 	};
-	const run: Run = { ...input, state, notify: (message) => input.changed(structuredClone(state), message) };
+	const run: Run = {
+		...input,
+		state,
+		freshFindings: new Map(),
+		notify: (message) => input.changed(structuredClone(state), message),
+	};
 	const specialists = input.session.plan.agents.filter((route) => route.id !== "verifier");
 	await run.notify("Agents queued");
 	await runSpecialists(run, specialists);
-	const confirmed = await verifyFindings(run, mergeFindings(state, specialists));
+	const { kept: unsuppressed, suppressed } = suppressFindings(input.session.snapshot, mergeFreshFindings(run, specialists), input.precedents ?? []);
+	if (suppressed.length) input.onSuppressed?.(suppressed);
+	const verifiedFresh = await verifyFresh(run, unsuppressed);
 	for (const entry of state.agents) if (entry.status === "queued") entry.status = "cancelled";
 	await run.notify("Agents finished");
 	input.signal.throwIfAborted();
 	const failed = state.agents.find((entry) => entry.status === "failed");
 	if (failed) throw new Error(`${failed.id}: ${failed.error ?? "Agent failed."}`);
-	return applyConfidence(state, confirmed);
+	const carried = toPlannedCarried(input.incremental?.carried ?? []);
+	return [...carried, ...applyConfidence(state, verifiedFresh)];
 };

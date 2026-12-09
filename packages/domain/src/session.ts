@@ -1,6 +1,8 @@
 import { z } from "zod";
+import { safePath } from "./capture";
 import { ContextManifestSchema } from "./context-manifest";
 import { FindingSchema } from "./finding";
+import { DismissReasonSchema } from "./interaction";
 import { ModelTargetSchema } from "./model-config";
 import { PolicySchema } from "./policy";
 import { ProviderSchema } from "./providers";
@@ -95,8 +97,35 @@ export const SessionSchema = z.object({
 				.optional(),
 			verified: z.boolean().optional(),
 			votes: z.number().int().positive().optional(),
+			carriedFrom: z
+				.object({
+					runId: z.string().uuid(),
+					findingId: z.string().uuid(),
+					snapshotId: z.string().uuid(),
+				})
+				.optional(),
 		}),
 	),
+	suppressedFindings: z
+		.array(
+			z.object({
+				file: safePath,
+				line: z.number().int().positive(),
+				side: z.enum(["old", "new"]),
+				title: z.string().min(1).max(300),
+				reason: DismissReasonSchema,
+				sourceSessionId: z.string().uuid(),
+				sourceRunId: z.string().uuid(),
+				sourceFindingId: z.string().uuid(),
+			}),
+		)
+		.optional(),
+	incremental: z
+		.object({
+			carriedCount: z.number().int().nonnegative(),
+			skippedFiles: z.array(safePath),
+		})
+		.optional(),
 	instructions: z.array(z.string()),
 	createdAt: z.string().datetime(),
 	completedAt: z.string().datetime().optional(),
