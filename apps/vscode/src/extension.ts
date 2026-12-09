@@ -1,6 +1,6 @@
 import type { ReviewSession } from "@hunkyard/domain";
 import * as vscode from "vscode";
-import { frozenFindingSource } from "./bridge";
+import { CliError, frozenFindingSource } from "./bridge";
 import { buildFindingsViewState, parseWebviewAction, type WebviewAction } from "./findings-model";
 import { renderFindingsHtml } from "./findings-view";
 import { chooseCli, sessionLoaders } from "./session-commands";
@@ -32,6 +32,15 @@ export const activate = (context: vscode.ExtensionContext) => {
 		});
 	};
 
+	const reportError = (error: unknown) => {
+		const message = error instanceof Error ? error.message : "Hunkyard failed.";
+		output.appendLine(message);
+		if (error instanceof CliError && error.details) output.appendLine(error.details);
+		void vscode.window.showErrorMessage(message, "Show Output").then((choice) => {
+			if (choice === "Show Output") output.show(true);
+		});
+	};
+
 	const invoke = async (kind: keyof typeof sessionLoaders) => {
 		if (running) {
 			void vscode.window.showInformationMessage("A Hunkyard command is already running.");
@@ -50,9 +59,7 @@ export const activate = (context: vscode.ExtensionContext) => {
 			);
 			await vscode.commands.executeCommand("hunkyard.findings.focus");
 		} catch (error) {
-			const message = error instanceof Error ? error.message : "Hunkyard failed.";
-			output.appendLine(message);
-			void vscode.window.showErrorMessage(message);
+			reportError(error);
 		} finally {
 			running = false;
 			renderView();

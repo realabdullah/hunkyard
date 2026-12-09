@@ -21,11 +21,29 @@ const plannedReview = async (cli: Cli) => {
 		throw new Error("Invalid CLI target configuration.");
 	return { plan: ReviewPlanSchema.parse(config.plan), fingerprint: config.fingerprint };
 };
+const formatRoute = (id: string, target: { provider: string; model: string; endpoint: string; privacy: string }) =>
+	`${id}: ${target.provider}/${target.model} at ${target.endpoint} (${target.privacy})`;
+
+const planDestinations = (plan: ReturnType<typeof ReviewPlanSchema.parse>) => {
+	const listed = new Set<string>(plan.agents.map((route) => route.id));
+	const routes = plan.agents.map((route) => formatRoute(route.id, route.target));
+	for (const [id, override] of Object.entries(plan.options.agentModels)) {
+		if (!override || listed.has(id)) continue;
+		routes.push(
+			formatRoute(id, {
+				provider: override.provider ?? plan.baseTarget.provider,
+				model: override.model ?? plan.baseTarget.model,
+				endpoint: override.endpoint ?? plan.baseTarget.endpoint,
+				privacy: plan.baseTarget.privacy,
+			}),
+		);
+	}
+	return routes.join("; ");
+};
+
 const reviewStaged = async (cli: Cli): Promise<ReviewSession | undefined> => {
 	const { plan, fingerprint } = await plannedReview(cli);
-	const destinations = plan.agents
-		.map((route) => `${route.id}: ${route.target.provider}/${route.target.model} at ${route.target.endpoint} (${route.target.privacy})`)
-		.join("; ");
+	const destinations = planDestinations(plan);
 	const consent = await vscode.window.showWarningMessage(
 		`Review staged Git changes in ${cli.folder.uri.fsPath}? Source, rules and related frozen context go to ${destinations}. Uses existing CLI consent; no code edits or publication.`,
 		{ modal: true },
