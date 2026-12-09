@@ -1,4 +1,4 @@
-import { AgentIdSchema, type ReviewOptions, ReviewOptionsSchema } from "@hunkyard/domain";
+import { AgentIdSchema, type ReviewOptions, ReviewOptionsObjectSchema, ReviewOptionsSchema } from "@hunkyard/domain";
 import type { CliArgs } from "./args";
 
 const optionFlags = {
@@ -31,7 +31,7 @@ const flagOptions = ({ has, value }: CliArgs) => {
 
 export const reviewOptionsFromArgs = (args: CliArgs, defaults: ReviewOptions): ReviewOptions => {
 	const json = args.value("--review-options");
-	const overrides = json ? ReviewOptionsSchema.partial().parse(JSON.parse(json)) : {};
+	const overrides = json ? ReviewOptionsObjectSchema.partial().parse(JSON.parse(json)) : {};
 	const agentModels = agentModelsFromArgs(args, { ...defaults.agentModels, ...overrides.agentModels });
 	return ReviewOptionsSchema.parse({ ...defaults, ...overrides, agentModels, ...flagOptions(args) });
 };

@@ -13,12 +13,17 @@ import type {
 	ReviewPolicyBundle,
 	ReviewSession,
 	ReviewSnapshot,
+	SnapshotToolExecutor,
+	ToolCallRecord,
 } from "@hunkyard/domain";
 export type ReviewAgent = {
 	review(input: {
 		plugin?: PluginManifest | undefined;
 		agentId?: AgentId;
 		candidates?: FindingDraft[] | undefined;
+		tools?: SnapshotToolExecutor | undefined;
+		maxToolCalls?: number | undefined;
+		onToolCall?: ((record: ToolCallRecord) => void) | undefined;
 		reserve?: (input: number, output: number) => void;
 		onUsage?: (input: number | undefined, output: number | undefined) => void;
 		snapshot: ReviewSnapshot;
@@ -27,7 +32,7 @@ export type ReviewAgent = {
 		exclusions: string[];
 		context?: ContextManifest | undefined;
 		signal: AbortSignal;
-		onProgress?: (progress: { stage: "request" | "response" | "repair"; attempt: number }) => void | Promise<void>;
+		onProgress?: (progress: { stage: "request" | "tool" | "response" | "repair"; attempt: number }) => void | Promise<void>;
 	}): Promise<FindingDraft[]>;
 };
 export type SessionStore = {
@@ -53,6 +58,7 @@ export type ReviewServiceDependencies = {
 	captureStaged: (root: string) => Promise<ReviewSnapshot>;
 	capture?: (root: string, request: unknown, exclusions: string[]) => Promise<ReviewSnapshot>;
 	buildContext?: (snapshot: ReviewSnapshot, policy: ReviewPolicyBundle, target: ModelTarget, previous?: ContextManifest) => Promise<ContextManifest>;
+	createSnapshotTools?: (snapshot: ReviewSnapshot, exclusions: string[]) => Promise<SnapshotToolExecutor> | SnapshotToolExecutor;
 	prepareInstructions?: (policy: ReviewPolicyBundle, files: string[]) => string[];
 	resolvePolicy: (root: string, files?: string[]) => Promise<ReviewPolicyBundle>;
 	loadTarget: (root: string) => Promise<ModelTarget>;

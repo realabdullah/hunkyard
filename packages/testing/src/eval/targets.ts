@@ -29,6 +29,6 @@ export const evalTarget = (input: {
 			...(input.provider === "deepseek" ? { structuredOutput: "json" } : {}),
 			repository: `eval:${item.repo}`,
 			timeoutMs: 600_000,
-			maxReviewTokens: 400_000,
+			maxReviewTokens: 800_000,
 		});
 };

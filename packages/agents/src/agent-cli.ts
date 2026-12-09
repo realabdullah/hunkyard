@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { constants, type Stats } from "node:fs";
-import { access, lstat, mkdir, mkdtemp, readdir, realpath, rm } from "node:fs/promises";
+import { access, lstat, mkdir, mkdtemp, readdir, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { delimiter, isAbsolute, join } from "node:path";
 import {
@@ -10,7 +10,18 @@ import {
 	CodexCliModelCatalogSchema,
 	type ModelTarget,
 	type Provider,
+	type SnapshotToolExecutor,
+	type ToolCallRecord,
 } from "@hunkyard/domain";
+import { type SnapshotMcpServer, startSnapshotMcpServer } from "./snapshot-mcp";
+import { snapshotToolDefinitions } from "./snapshot-tool-defs";
+
+export type CliMcpOptions = {
+	tools: SnapshotToolExecutor;
+	maxCalls?: number | undefined;
+	onToolCall?: ((record: ToolCallRecord) => void) | undefined;
+};
+type McpContext = { server: SnapshotMcpServer; configPath: string };
 
 type Message = { role: string; content: string };
 type RunDirectory = { root: string; cwd: string; home: string; temp: string };
@@ -22,9 +33,9 @@ type Adapter = {
 	label: string;
 	binary: string;
 	binaryOverride: string;
-	args: (target: ModelTarget, system: string, run: RunDirectory) => string[];
+	args: (target: ModelTarget, system: string, run: RunDirectory, mcp?: McpContext) => string[];
 	input: (system: string, conversation: string) => string;
-	env: (run: RunDirectory, token: string | undefined) => Record<string, string>;
+	env: (run: RunDirectory, token: string | undefined, mcp?: McpContext) => Record<string, string>;
 	parse: (stdout: string) => CliReply;
 	login: (token: string | undefined, run: Run) => Promise<Login>;
 	models: (run: Run, live: boolean) => Promise<string[]>;
@@ -92,12 +103,14 @@ const parseCodex = (stdout: string): CliReply => {
 	return reply;
 };
 
+const claudeAllowedMcpTools = snapshotToolDefinitions.map((tool) => `mcp__hunkyard__${tool.name}`).join(",");
+
 const adapters: Partial<Record<Provider, Adapter>> = {
 	"claude-code": {
 		label: "Claude Code",
 		binary: "claude",
 		binaryOverride: "HUNKYARD_CLAUDE_CODE_BIN",
-		args: (target, system) => [
+		args: (target, system, _run, mcp) => [
 			"-p",
 			"--output-format",
 			"json",
@@ -107,6 +120,7 @@ const adapters: Partial<Record<Provider, Adapter>> = {
 			"--setting-sources",
 			"",
 			"--strict-mcp-config",
+			...(mcp ? ["--mcp-config", mcp.configPath, "--allowedTools", claudeAllowedMcpTools] : []),
 			"--disable-slash-commands",
 			"--system-prompt",
 			system,
@@ -133,7 +147,7 @@ const adapters: Partial<Record<Provider, Adapter>> = {
 		label: "Codex",
 		binary: "codex",
 		binaryOverride: "HUNKYARD_CODEX_BIN",
-		args: (target, _system, run) => [
+		args: (target, _system, run, mcp) => [
 			"exec",
 			"--json",
 			"--sandbox",
@@ -142,6 +156,7 @@ const adapters: Partial<Record<Provider, Adapter>> = {
 			"--ignore-user-config",
 			"--ignore-rules",
 			"--skip-git-repo-check",
+			...(mcp ? ["-c", `mcp_servers.hunkyard.url=${mcp.server.url}`, "-c", "mcp_servers.hunkyard.bearer_token_env_var=HUNKYARD_MCP_TOKEN"] : []),
 			"-C",
 			run.cwd,
 			...(target.model ? ["-m", target.model] : []),
@@ -149,12 +164,13 @@ const adapters: Partial<Record<Provider, Adapter>> = {
 		],
 		input: (system, conversation) => `${system}\n\n${conversation}`,
 		// Codex keeps its login in the user's Codex home, so that home is passed through unchanged.
-		env: () => {
+		env: (_run, _token, mcp) => {
 			const home = process.env.HOME;
 			if (!home) throw new Error("Codex needs HOME to find its login.");
 			return {
 				HOME: home,
 				...(process.env.CODEX_HOME ? { CODEX_HOME: process.env.CODEX_HOME } : {}),
+				...(mcp ? { HUNKYARD_MCP_TOKEN: mcp.server.token } : {}),
 			};
 		},
 		parse: parseCodex,
@@ -273,7 +289,7 @@ const conversationText = (messages: Message[]) =>
 export const agentCliToken = async (target: ModelTarget, resolveSecret?: (target: ModelTarget) => Promise<string | undefined>) =>
 	target.provider === "claude-code" ? (process.env.CLAUDE_CODE_OAUTH_TOKEN ?? (await resolveSecret?.(target))) : undefined;
 
-const childEnv = (adapter: Adapter, run: RunDirectory, token: string | undefined) => {
+const childEnv = (adapter: Adapter, run: RunDirectory, token: string | undefined, mcp?: McpContext) => {
 	return {
 		...Object.fromEntries(
 			passthroughEnv.flatMap((key) => {
@@ -283,12 +299,21 @@ const childEnv = (adapter: Adapter, run: RunDirectory, token: string | undefined
 		),
 		TERM: "dumb",
 		TMPDIR: run.temp,
-		...adapter.env(run, token),
+		...adapter.env(run, token, mcp),
 	};
 };
 
-/** Answers one chat request through the user's coding-agent CLI, with no tools and no repository access. */
-export const runAgentCli = async (target: ModelTarget, body: unknown, signal: AbortSignal, token: string | undefined) => {
+const prepareMcp = async (run: RunDirectory, options: CliMcpOptions | undefined): Promise<McpContext | undefined> => {
+	if (!options) return undefined;
+	const server = await startSnapshotMcpServer(options.tools, { maxCalls: options.maxCalls, onToolCall: options.onToolCall });
+	const configPath = join(run.root, "mcp-config.json");
+	const config = { mcpServers: { hunkyard: { type: "http", url: server.url, headers: { Authorization: `Bearer ${server.token}` } } } };
+	await writeFile(configPath, JSON.stringify(config), { mode: 0o600 });
+	return { server, configPath };
+};
+
+/** Answers one chat request through the user's coding-agent CLI, optionally with Hunkyard's read-only snapshot MCP server. */
+export const runAgentCli = async (target: ModelTarget, body: unknown, signal: AbortSignal, token: string | undefined, mcpOptions?: CliMcpOptions) => {
 	const adapter = adapterFor(target);
 	if (target.provider === "claude-code" && !token) throw new Error(missingToken);
 	const executable = await resolveExecutable(adapter);
@@ -299,25 +324,30 @@ export const runAgentCli = async (target: ModelTarget, body: unknown, signal: Ab
 		.join("\n\n");
 	const conversation = conversationText(messages.filter((message) => message.role !== "system"));
 	return withRunDirectory(async (run) => {
-		const result = await execute(
-			executable,
-			adapter.args(target, system, run),
-			adapter.input(system, conversation),
-			childEnv(adapter, run, token),
-			run.cwd,
-			signal,
-		);
-		const exited = () =>
-			new Error(
-				`${adapter.label} exited with code ${result.code ?? "unknown"}: ${result.stderr.trim().split("\n")[0]?.slice(0, 300) || "no details"}`,
+		const mcp = await prepareMcp(run, mcpOptions);
+		try {
+			const result = await execute(
+				executable,
+				adapter.args(target, system, run, mcp),
+				adapter.input(system, conversation),
+				childEnv(adapter, run, token, mcp),
+				run.cwd,
+				signal,
 			);
-		if (result.code !== 0 && !result.stdout.trim()) throw exited();
-		const reply = adapter.parse(result.stdout);
-		if (result.code !== 0) throw exited();
-		return {
-			choices: [{ message: { role: "assistant", content: unfence(reply.text) }, finish_reason: "stop" }],
-			usage: { prompt_tokens: reply.inputTokens, completion_tokens: reply.outputTokens },
-		};
+			const exited = () =>
+				new Error(
+					`${adapter.label} exited with code ${result.code ?? "unknown"}: ${result.stderr.trim().split("\n")[0]?.slice(0, 300) || "no details"}`,
+				);
+			if (result.code !== 0 && !result.stdout.trim()) throw exited();
+			const reply = adapter.parse(result.stdout);
+			if (result.code !== 0) throw exited();
+			return {
+				choices: [{ message: { role: "assistant", content: unfence(reply.text) }, finish_reason: "stop" }],
+				usage: { prompt_tokens: reply.inputTokens, completion_tokens: reply.outputTokens },
+			};
+		} finally {
+			await mcp?.server.close();
+		}
 	});
 };
 

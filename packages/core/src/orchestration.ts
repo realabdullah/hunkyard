@@ -8,28 +8,29 @@ import {
 	ReviewOutputSchema,
 	type ReviewPlan,
 	type ReviewSession,
+	type SnapshotToolExecutor,
 	validateFindings,
 } from "@hunkyard/domain";
 import { recordReportedUsage, reserveSharedBudget } from "./budget";
 import { citesOmittedSource } from "./cited-source";
+import { calibrateConfidence } from "./confidence";
+import { type AttributedDraft, mergeFindings } from "./dedupe";
 import type { ReviewAgent } from "./ports";
 
 type Severity = FindingDraft["severity"];
 type Route = ReviewPlan["agents"][number];
 type AgentState = Orchestration["agents"][number];
-type Attribution = NonNullable<ReviewSession["findings"][number]["attributions"]>[number];
-type AttributedDraft = FindingDraft & { attributions: Attribution[]; verified?: boolean };
 type PlanRun = {
 	session: ReviewSession & { plan: ReviewPlan };
 	agent: ReviewAgent;
 	instructions: string[];
+	tools?: SnapshotToolExecutor | undefined;
 	signal: AbortSignal;
 	authorize: (target: ModelTarget) => Promise<void>;
 	changed: (state: Orchestration, message: string) => Promise<void>;
 };
 type Run = PlanRun & { state: Orchestration; notify: (message: string) => Promise<void> };
 
-const severityRank: Record<Severity, number> = { critical: 6, high: 5, major: 5, medium: 4, low: 3, minor: 3, info: 2 };
 const severityAliases: Partial<Record<Severity, Severity>> = { major: "high", minor: "low" };
 
 const agentState = (state: Orchestration, id: AgentId) => state.agents.find((entry) => entry.id === id);
@@ -46,8 +47,18 @@ const validateAgentFindings = (session: ReviewSession, drafts: unknown) => {
 	return valid;
 };
 
+const sameCandidate = (left: FindingDraft, right: FindingDraft) =>
+	left.file === right.file &&
+	left.line === right.line &&
+	left.side === right.side &&
+	left.severity === right.severity &&
+	left.title.trim() === right.title.trim() &&
+	left.explanation.trim() === right.explanation.trim() &&
+	left.evidence.trim() === right.evidence.trim() &&
+	left.recommendation.trim() === right.recommendation.trim();
+
 const changesCandidates = (findings: FindingDraft[], candidates: FindingDraft[]) =>
-	findings.some((finding) => !candidates.some((candidate) => JSON.stringify(candidate) === JSON.stringify(finding)));
+	findings.some((finding) => !candidates.some((candidate) => sameCandidate(candidate, finding)));
 
 const requestAgent = async (run: Run, route: Route, result: AgentState, deadline: AbortSignal, candidates?: FindingDraft[]) => {
 	const { session, state } = run;
@@ -61,6 +72,11 @@ const requestAgent = async (run: Run, route: Route, result: AgentState, deadline
 		agentId: route.id,
 		context: session.context,
 		candidates,
+		tools: run.tools,
+		onToolCall: (record) => {
+			result.toolCalls ??= [];
+			result.toolCalls.push(record);
+		},
 		reserve: reserveSharedBudget(state, session.plan, route, deadline),
 		onUsage: recordReportedUsage(state),
 		onProgress: (progress) => run.notify(`${route.id}: ${progress.stage} (attempt ${progress.attempt})`),
@@ -126,23 +142,16 @@ const runSpecialists = async (run: Run, routes: Route[]) => {
 	}
 };
 
-const addFinding = (findings: Map<string, AttributedDraft>, finding: FindingDraft, route: Route) => {
-	const attribution: Attribution = { agent: route.id, target: route.target, promptVersion: "specialists-v2" };
-	const key = findingKey(finding);
-	const previous = findings.get(key);
-	if (!previous) {
-		findings.set(key, { ...finding, attributions: [attribution] });
-		return;
-	}
-	if (severityRank[finding.severity] > severityRank[previous.severity]) previous.severity = finding.severity;
-	if (!previous.attributions.some((entry) => entry.agent === route.id)) previous.attributions.push(attribution);
-};
-
-const mergeFindings = (state: Orchestration, routes: Route[]) => {
-	const findings = new Map<string, AttributedDraft>();
-	for (const route of routes) for (const finding of agentState(state, route.id)?.findings ?? []) addFinding(findings, finding, route);
-	// Sorting makes the order independent of which agent finished first.
-	return [...findings.values()].sort((a, b) => findingKey(a).localeCompare(findingKey(b)));
+const applyConfidence = (state: Orchestration, findings: AttributedDraft[]): AttributedDraft[] => {
+	const toolsByAgent = new Set(state.agents.filter((entry) => (entry.toolCalls?.length ?? 0) > 0).map((entry) => entry.id));
+	return findings.map((finding) => {
+		const usedTools =
+			(finding.verified && toolsByAgent.has("verifier")) || finding.attributions.some((attribution) => toolsByAgent.has(attribution.agent));
+		return {
+			...finding,
+			...calibrateConfidence(finding, { verified: finding.verified, agreeingAgents: finding.attributions.length, usedTools }),
+		};
+	});
 };
 
 const verifyFindings = async (run: Run, merged: AttributedDraft[]) => {
@@ -181,5 +190,5 @@ export const runReviewPlan = async (input: PlanRun): Promise<AttributedDraft[]> 
 	input.signal.throwIfAborted();
 	const failed = state.agents.find((entry) => entry.status === "failed");
 	if (failed) throw new Error(`${failed.id}: ${failed.error ?? "Agent failed."}`);
-	return confirmed;
+	return applyConfidence(state, confirmed);
 };

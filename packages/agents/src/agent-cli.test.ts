@@ -161,7 +161,7 @@ test("a Codex review goes through the ordinary reviewer and reports Codex failur
 	const run = await readRecord();
 	expect(run.argv).toEqual(expect.arrayContaining(["exec", "--json", "--ephemeral", "--sandbox", "read-only", "-m", "fixture-model"]));
 	expect(run.argv[run.argv.indexOf("-C") + 1]).toBe(run.cwd);
-	expect(run.stdin).toMatch(/^You are the read-only correctness reviewer[\s\S]*Frozen [a-z-]+ diff:[\s\S]*example\.ts/);
+	expect(run.stdin).toMatch(/Frozen [a-z-]+ diff:[\s\S]*example\.ts[\s\S]*Role: You are the read-only Correctness reviewer/);
 	expect(run.env.OPENAI_API_KEY).toBeUndefined();
 	expect(usage).toEqual([[40, 2]]);
 
@@ -261,4 +261,39 @@ test("repository consent for Claude Code grants only the Anthropic origin and re
 		await rm(directory, { recursive: true, force: true });
 		await rm(root, { recursive: true, force: true });
 	}
+});
+
+test("Claude Code receives localhost MCP config for read-only snapshot tools while keeping built-in tools disabled", async () => {
+	vi.stubEnv(
+		"HUNKYARD_CLAUDE_CODE_BIN",
+		await fakeCli(
+			"claude",
+			`const configFlag = process.argv.indexOf('--mcp-config');
+const config = JSON.parse(fs.readFileSync(process.argv[configFlag + 1], 'utf8'));
+const server = config.mcpServers.hunkyard;
+fetch(server.url, {
+  method: 'POST',
+  headers: { 'content-type': 'application/json', ...server.headers },
+  body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'list_dir', arguments: {} } }),
+}).then((r) => r.json()).then(() => {
+  process.stdout.write(JSON.stringify({ type: 'result', is_error: false, result: '{"findings":[]}', usage: { input_tokens: 10, output_tokens: 2 } }));
+});`,
+		),
+	);
+	const recorded: string[] = [];
+	const gateway = createModelGateway({ resolveSecret: async () => "stored-token" });
+	await gateway.request(
+		cliTarget("claude-code"),
+		"/v1/chat/completions",
+		{ messages: [{ role: "user", content: "Frozen diff" }] },
+		new AbortController().signal,
+		{
+			tools: { call: async (name) => `ok:${name}` },
+			onToolCall: (record) => recorded.push(record.tool),
+		},
+	);
+	const run = await readRecord();
+	expect(run.argv).toEqual(expect.arrayContaining(["--tools", "", "--strict-mcp-config", "--mcp-config", "--allowedTools"]));
+	expect(run.argv[run.argv.indexOf("--allowedTools") + 1]).toContain("mcp__hunkyard__read_file");
+	expect(recorded).toEqual(["list_dir"]);
 });

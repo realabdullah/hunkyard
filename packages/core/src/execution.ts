@@ -6,9 +6,11 @@ import {
 	type ReviewPlan,
 	type ReviewSession,
 	reviewRulePaths,
+	type SnapshotToolExecutor,
 	validateFindings,
 } from "@hunkyard/domain";
 import { citesOmittedSource } from "./cited-source";
+import { calibrateConfidence } from "./confidence";
 import { runReviewPlan } from "./orchestration";
 import type { ReviewContext } from "./review-context";
 
@@ -53,24 +55,39 @@ const recordProgress = async ({ deps }: ReviewContext, session: ReviewSession, m
 	if (session.runId && deps.store.progress) await deps.store.progress(session.id, session.runId, message);
 };
 
-const runSingleReviewer = async (context: ReviewContext, session: ReviewSession, instructions: string[], signal: AbortSignal) => {
+const runSingleReviewer = async (
+	context: ReviewContext,
+	session: ReviewSession,
+	instructions: string[],
+	tools: SnapshotToolExecutor | undefined,
+	signal: AbortSignal,
+) => {
+	let usedTools = false;
 	const findings = await context.deps.agent.review({
 		plugin: session.policy.plugin,
 		snapshot: session.snapshot,
 		instructions,
 		context: session.context,
+		tools,
+		onToolCall: () => {
+			usedTools = true;
+		},
 		target: session.target,
 		exclusions: session.policy.exclusions,
 		signal,
 		onProgress: (progress) => recordProgress(context, session, `${progress.stage} (attempt ${progress.attempt})`),
 	});
-	return validateFindings(session.snapshot, ReviewOutputSchema.parse({ findings }).findings);
+	return validateFindings(session.snapshot, ReviewOutputSchema.parse({ findings }).findings).map((finding) => ({
+		...finding,
+		...calibrateConfidence(finding, { verified: false, agreeingAgents: 1, usedTools }),
+	}));
 };
 
 const runPlannedReviewers = (
 	context: ReviewContext,
 	session: ReviewSession & { plan: ReviewPlan },
 	instructions: string[],
+	tools: SnapshotToolExecutor | undefined,
 	signal: AbortSignal,
 ): Promise<Draft[]> => {
 	const { deps } = context;
@@ -78,6 +95,7 @@ const runPlannedReviewers = (
 		session,
 		agent: deps.agent,
 		instructions,
+		tools,
 		signal,
 		authorize: async (route) => {
 			const current = await deps.loadTarget(deps.root);
@@ -100,10 +118,11 @@ const reviewDrafts = async (context: ReviewContext, session: ReviewSession, sign
 	assertCurrentAuthorization(session.target, currentTarget);
 	const files = reviewRulePaths(session.snapshot, session.context?.files ?? session.snapshot.files);
 	const instructions = deps.prepareInstructions ? deps.prepareInstructions(session.policy, files) : session.instructions;
+	const tools = deps.createSnapshotTools ? await deps.createSnapshotTools(session.snapshot, session.policy.exclusions) : undefined;
 	const { plan } = session;
 	const drafts = plan
-		? await runPlannedReviewers(context, { ...session, plan }, instructions, signal)
-		: await runSingleReviewer(context, session, instructions, signal);
+		? await runPlannedReviewers(context, { ...session, plan }, instructions, tools, signal)
+		: await runSingleReviewer(context, session, instructions, tools, signal);
 	if (drafts.some((finding) => citesOmittedSource(session, finding))) throw new Error("Model cited a source omitted by the context budget.");
 	if (drafts.some((finding) => excludedPath(finding.file, session.policy.exclusions))) throw new Error("Model cited an excluded source.");
 	return drafts;

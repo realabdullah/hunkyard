@@ -6,6 +6,7 @@ import { PolicySchema } from "./policy";
 import { ProviderSchema } from "./providers";
 import { AgentIdSchema, ReviewPlanSchema } from "./review-plan";
 import { SnapshotSchema } from "./snapshot";
+import { ToolCallRecordSchema } from "./tool-call";
 
 const RunStatusSchema = z.enum(["queued", "running", "completed", "failed", "cancelled"]);
 
@@ -22,6 +23,7 @@ export const OrchestrationSchema = z.object({
 			status: RunStatusSchema,
 			attempts: z.number().int().nonnegative(),
 			findings: z.array(FindingSchema),
+			toolCalls: z.array(ToolCallRecordSchema).optional(),
 			error: z.string().optional(),
 		}),
 	),
@@ -92,6 +94,7 @@ export const SessionSchema = z.object({
 				.max(6)
 				.optional(),
 			verified: z.boolean().optional(),
+			votes: z.number().int().positive().optional(),
 		}),
 	),
 	instructions: z.array(z.string()),

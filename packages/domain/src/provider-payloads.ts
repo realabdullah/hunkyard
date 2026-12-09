@@ -2,8 +2,18 @@ import { z } from "zod";
 
 const tokenCount = z.number().int().nonnegative();
 
+const OllamaToolCallSchema = z.object({
+	function: z.object({
+		name: z.string(),
+		arguments: z.union([z.record(z.string(), z.unknown()), z.string()]),
+	}),
+});
+
 export const OllamaChatSchema = z.object({
-	message: z.object({ content: z.string() }),
+	message: z.object({
+		content: z.string().default(""),
+		tool_calls: z.array(OllamaToolCallSchema).optional(),
+	}),
 	done_reason: z.string().optional(),
 });
 export const OllamaChatChunkSchema = z.union([
@@ -16,11 +26,23 @@ export const OllamaChatChunkSchema = z.union([
 ]);
 export const OllamaModelsSchema = z.object({ models: z.array(z.object({ name: z.string() })) });
 
+const OpenAIToolCallSchema = z.object({
+	id: z.string(),
+	type: z.literal("function").optional(),
+	function: z.object({
+		name: z.string(),
+		arguments: z.string(),
+	}),
+});
+
 export const OpenAIChatSchema = z.object({
 	choices: z
 		.array(
 			z.object({
-				message: z.object({ content: z.string().nullable() }),
+				message: z.object({
+					content: z.string().nullable().optional(),
+					tool_calls: z.array(OpenAIToolCallSchema).optional(),
+				}),
 				finish_reason: z.string().optional(),
 			}),
 		)

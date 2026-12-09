@@ -8,6 +8,27 @@ import { validateTarget } from "./targets";
 
 const normalizedText = (text: string) => text.trim().toLowerCase().replace(/\s+/g, " ");
 
+const stopWords = new Set(["the", "and", "for", "with", "that", "this", "from", "into", "when", "will", "not", "can", "may", "are", "was", "has"]);
+
+const rootTokens = (finding: FindingDraft) => {
+	const words = `${finding.title} ${finding.explanation}`
+		.toLowerCase()
+		.split(/[^a-z0-9_]+/)
+		.filter((word) => word.length >= 3 && !stopWords.has(word));
+	return new Set(words);
+};
+
+export const sameRootCause = (left: FindingDraft, right: FindingDraft) => {
+	if (left.file !== right.file || left.side !== right.side) return false;
+	if (Math.abs(left.line - right.line) > 3) return false;
+	const a = rootTokens(left);
+	const b = rootTokens(right);
+	if (!a.size || !b.size) return false;
+	let shared = 0;
+	for (const token of a) if (b.has(token)) shared += 1;
+	return shared / (a.size + b.size - shared) >= 0.35;
+};
+
 export const findingKey = (finding: FindingDraft) =>
 	JSON.stringify([
 		finding.file,
@@ -103,7 +124,9 @@ const assertFindingProvenance = (finding: Finding, plan: ReviewPlan, state: Orch
 	if (new Set(finding.attributions.map((entry) => entry.agent)).size !== finding.attributions.length) throw new Error("Repeated agent attribution.");
 	const key = findingKey(finding);
 	const agentFound = (agent: AgentId) =>
-		state.agents.find((entry) => entry.id === agent)?.findings.some((candidate) => findingKey(candidate) === key) ?? false;
+		state.agents
+			.find((entry) => entry.id === agent)
+			?.findings.some((candidate) => findingKey(candidate) === key || sameRootCause(candidate, finding)) ?? false;
 	if (finding.attributions.some((attribution) => attribution.agent === "verifier" || !agentFound(attribution.agent)))
 		throw new Error("Finding attribution has no matching validated candidate.");
 	if (finding.verified !== undefined && (!plan.options.verify || !agentFound("verifier")))

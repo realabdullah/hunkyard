@@ -23,4 +23,5 @@ export * from "./review-quality";
 export * from "./session";
 export * from "./snapshot";
 export * from "./targets";
+export * from "./tool-call";
 export * from "./workspaces";

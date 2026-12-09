@@ -118,7 +118,7 @@ test("repair shares review budget and context limits stop requests before infere
 	});
 	const input = {
 		snapshot,
-		target: { ...target("compatible"), maxReviewTokens: 1800 },
+		target: { ...target("compatible"), maxReviewTokens: 2800 },
 		instructions: [],
 		exclusions: [],
 		signal: new AbortController().signal,

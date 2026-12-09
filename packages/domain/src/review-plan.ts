@@ -71,11 +71,11 @@ export const WorkflowSchema = z
 		for (const message of workflowErrors(graph.nodes)) ctx.addIssue({ code: "custom", message });
 	});
 
-export const ReviewOptionsSchema = z
+export const ReviewOptionsObjectSchema = z
 	.object({
 		profile: z.enum(["quick", "standard", "deep"]).default("quick"),
 		workflow: WorkflowSchema.optional(),
-		verify: z.boolean().default(false),
+		verify: z.boolean().optional(),
 		priority: z.enum(["interactive", "background"]).default("interactive"),
 		concurrency: z.number().int().min(1).max(8).default(1),
 		retries: z.number().int().min(0).max(2).default(0),
@@ -90,6 +90,12 @@ export const ReviewOptionsSchema = z
 			.default({}),
 	})
 	.strict();
+
+export const ReviewOptionsSchema = ReviewOptionsObjectSchema.transform((options) => ({
+	...options,
+	// Standard and deep enable verification by default unless a custom workflow or explicit flag overrides it.
+	verify: options.verify ?? (!options.workflow && options.profile !== "quick"),
+}));
 export type ReviewOptions = z.infer<typeof ReviewOptionsSchema>;
 
 export const ReviewPlanSchema = z.object({

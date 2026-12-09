@@ -1,11 +1,23 @@
-import type { AgentId, ContextManifest, FindingDraft, ModelTarget, PluginManifest, ReviewSnapshot } from "@hunkyard/domain";
+import type {
+	AgentId,
+	ContextManifest,
+	FindingDraft,
+	ModelTarget,
+	PluginManifest,
+	ReviewSnapshot,
+	SnapshotToolExecutor,
+	ToolCallRecord,
+} from "@hunkyard/domain";
 
-export type ReviewProgress = { stage: "request" | "response" | "repair"; attempt: number };
+export type ReviewProgress = { stage: "request" | "tool" | "response" | "repair"; attempt: number };
 
 export type ReviewInput = {
 	plugin?: PluginManifest | undefined;
 	agentId?: AgentId;
 	candidates?: FindingDraft[] | undefined;
+	tools?: SnapshotToolExecutor | undefined;
+	maxToolCalls?: number | undefined;
+	onToolCall?: ((record: ToolCallRecord) => void) | undefined;
 	reserve?: (input: number, output: number) => void;
 	onUsage?: (input: number | undefined, output: number | undefined) => void;
 	snapshot: ReviewSnapshot;

@@ -7,7 +7,7 @@ import { loadProviderSecret } from "@hunkyard/context";
 import { createReviewService } from "@hunkyard/core";
 import { type ModelTarget, ReviewOptionsSchema, type ReviewSession } from "@hunkyard/domain";
 import { captureSnapshot } from "@hunkyard/git";
-import { buildFrozenContext } from "@hunkyard/server/context";
+import { buildFrozenContext, createFrozenSnapshotTools } from "@hunkyard/server/context";
 import { createSqliteSessionStore } from "@hunkyard/storage";
 import { caseRepoPath } from "./fetch";
 import type { RubricJudge } from "./judge";
@@ -49,9 +49,10 @@ const reviewCase = async (item: EvalCase, options: EvalRunOptions, storeRoot: st
 		captureStaged: () => Promise.reject(new Error("Eval runs capture a pinned commit range only.")),
 		capture: captureSnapshot,
 		buildContext: (snapshot, policy, contextTarget, previous) => buildFrozenContext(snapshot, policy, contextTarget, previous),
+		createSnapshotTools: createFrozenSnapshotTools,
 		resolvePolicy: async () => emptyPolicy,
 		loadTarget: async () => target,
-		loadReviewOptions: async () => ReviewOptionsSchema.parse({ profile: options.profile, verify: options.verify }),
+		loadReviewOptions: async () => ReviewOptionsSchema.parse({ profile: options.profile, verify: options.verify, retries: 2 }),
 		agent: createCorrectnessReviewer({
 			resolveSecret: options.resolveSecret ?? ((route) => loadProviderSecret(root, route.provider)),
 		}),
@@ -59,7 +60,7 @@ const reviewCase = async (item: EvalCase, options: EvalRunOptions, storeRoot: st
 	try {
 		const session = await service.start(
 			{ kind: "commit-range", from: item.parent, to: item.commit },
-			{ profile: options.profile, verify: options.verify },
+			{ profile: options.profile, verify: options.verify, retries: 2 },
 		);
 		await service.execute(session.id);
 		const result = await service.get(session.id);

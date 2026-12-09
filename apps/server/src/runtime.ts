@@ -42,7 +42,7 @@ import {
 import { createGitHubProvider, ghTransport } from "@hunkyard/providers";
 import { createSqliteSessionStore } from "@hunkyard/storage";
 import { createApi } from "./app";
-import { buildFrozenContext, withSessionRules } from "./context";
+import { buildFrozenContext, createFrozenSnapshotTools, withSessionRules } from "./context";
 import { listenOnLoopback } from "./listen";
 import { assertPluginGranted, withPluginPolicy } from "./plugin-policy";
 import { reviewDiagnosticWriter } from "./review-diagnostics";
@@ -115,6 +115,7 @@ export const createRuntime = async (cwd: string, options: RuntimeOptions = {}) =
 		capture: captureSnapshot,
 		prepareInstructions: scopedInstructions,
 		buildContext: (snapshot, policy, target, previous) => buildFrozenContext(snapshot, policy, target, previous, semantic),
+		createSnapshotTools: createFrozenSnapshotTools,
 		resolvePolicy: async (root, files) => {
 			const base = await resolvePolicy(root, files);
 			const policy = sharedPolicy ? withSharedPolicy(base, sharedPolicy) : base;

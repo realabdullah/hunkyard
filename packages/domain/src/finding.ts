@@ -13,6 +13,7 @@ export const FindingSchema = z.object({
 	side: z.enum(["old", "new"]).default("new"),
 	severity: z.enum(["critical", "high", "medium", "low", "info", "major", "minor"]),
 	confidence: z.enum(["low", "medium", "high"]).optional(),
+	confidenceScore: z.number().min(0).max(1).optional(),
 	title: z.string().min(1).max(300),
 	explanation: z.string().min(1).max(8000),
 	evidence: z.string().min(1).max(4000),

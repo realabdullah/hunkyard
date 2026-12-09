@@ -1,7 +1,7 @@
 import { request as httpRequest, type IncomingMessage } from "node:http";
 import { request as httpsRequest } from "node:https";
 import { isAgentCliProvider, isHostedProvider, type ModelTarget, OpenAIChatSchema, validateTarget } from "@hunkyard/domain";
-import { agentCliToken, inspectAgentCli, runAgentCli } from "./agent-cli";
+import { agentCliToken, type CliMcpOptions, inspectAgentCli, runAgentCli } from "./agent-cli";
 
 export type ModelTransport = (url: URL, body: unknown | undefined, signal: AbortSignal, key?: string) => Promise<unknown>;
 /** Streams the raw response body as text; framing is parsed by the caller. */
@@ -105,6 +105,7 @@ const requestCli = async (
 	body: unknown | undefined,
 	signal: AbortSignal,
 	resolveSecret: SecretResolver | undefined,
+	mcp?: CliMcpOptions,
 ) => {
 	validateTarget(target);
 	const token = await agentCliToken(target, resolveSecret);
@@ -114,7 +115,7 @@ const requestCli = async (
 		return { data: login.ready ? [{ id: target.model }] : [] };
 	}
 	if (path !== "/v1/chat/completions") throw new Error("Undeclared model operation.");
-	return runAgentCli(target, body, signal, token);
+	return runAgentCli(target, body, signal, token, mcp);
 };
 
 export const createModelGateway = ({
@@ -127,8 +128,8 @@ export const createModelGateway = ({
 	streamTransport?: ModelStreamTransport | undefined;
 } = {}) => {
 	return {
-		request: async (target: ModelTarget, path: string, body: unknown | undefined, signal: AbortSignal): Promise<unknown> => {
-			if (isAgentCliProvider(target.provider)) return requestCli(target, path, body, signal, resolveSecret);
+		request: async (target: ModelTarget, path: string, body: unknown | undefined, signal: AbortSignal, mcp?: CliMcpOptions): Promise<unknown> => {
+			if (isAgentCliProvider(target.provider)) return requestCli(target, path, body, signal, resolveSecret, mcp);
 			const { url, key } = await resolveDestination(target, path, resolveSecret);
 			return transport(url, body, signal, key);
 		},

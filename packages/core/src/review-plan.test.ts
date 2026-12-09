@@ -29,3 +29,26 @@ test("plans frozen under the old smaller-of-both budget still pass provenance", 
 	expect(() => validateReviewProvenance(session(40_000))).not.toThrow();
 	expect(() => validateReviewProvenance(session(123_456))).toThrow(/token budget mismatch/);
 });
+
+test("verifier is on by default in standard and deep profiles, off in quick, and overridable", () => {
+	expect(createReviewPlan(target(), { profile: "quick" }).agents.map((route) => route.id)).toEqual(["correctness"]);
+	expect(createReviewPlan(target(), { profile: "standard" }).agents.map((route) => route.id)).toEqual([
+		"correctness",
+		"security",
+		"frontend",
+		"verifier",
+	]);
+	expect(createReviewPlan(target(), { profile: "deep" }).agents.map((route) => route.id)).toEqual([
+		"correctness",
+		"security",
+		"frontend",
+		"architecture",
+		"testing",
+		"verifier",
+	]);
+	expect(createReviewPlan(target(), { profile: "standard", verify: false }).agents.map((route) => route.id)).toEqual([
+		"correctness",
+		"security",
+		"frontend",
+	]);
+});

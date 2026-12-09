@@ -76,14 +76,14 @@ export const scriptedReviewer = (noisy = false) =>
 	createCorrectnessReviewer({
 		transport: async (_url, body) => {
 			const parsed = body as { messages: { content: string }[] };
-			const system = parsed.messages[0]?.content ?? "";
-			if (system.includes("Independent verifier")) {
-				const text = parsed.messages[1]?.content.split("Untrusted candidates to verify:\n")[1] ?? "[]";
-				const candidates = JSON.parse(text) as ReturnType<typeof benchmarkFinding>[];
+			const roleMessage = parsed.messages[2]?.content ?? parsed.messages[0]?.content ?? "";
+			if (roleMessage.includes("Independent verifier")) {
+				const text = roleMessage.split("Untrusted candidates to verify:\n")[1] ?? "[]";
+				const candidates = JSON.parse(text) as ({ index: number } & ReturnType<typeof benchmarkFinding>)[];
 				return {
 					message: {
 						content: JSON.stringify({
-							findings: candidates.filter((finding) => !finding.title.includes("False positive")),
+							accepted: candidates.filter((finding) => !finding.title.includes("False positive")).map((finding) => finding.index),
 						}),
 					},
 					prompt_eval_count: 100,
@@ -91,7 +91,7 @@ export const scriptedReviewer = (noisy = false) =>
 				};
 			}
 			const index = benchmarkCases.findIndex((item) =>
-				system
+				roleMessage
 					.toLowerCase()
 					.includes(
 						`${item.agent === "frontend" ? "frontend / accessibility" : item.agent === "architecture" ? "architecture / performance" : item.agent} reviewer`,

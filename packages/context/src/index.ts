@@ -25,4 +25,5 @@ export {
 export type { SemanticRetriever } from "./semantic";
 export { semanticRank } from "./semantic";
 export { withSharedPolicy } from "./shared-policy";
+export { createSnapshotTools } from "./snapshot-tools";
 export { listWorkspaces, recordWorkspace } from "./workspaces";

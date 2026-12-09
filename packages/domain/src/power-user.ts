@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { safePath } from "./capture";
-import { ReviewOptionsSchema } from "./review-plan";
+import { ReviewOptionsObjectSchema } from "./review-plan";
 
 export const ShareablePolicySchema = z
 	.object({
@@ -8,7 +8,7 @@ export const ShareablePolicySchema = z
 		name: z.string().trim().min(1).max(100),
 		rules: z.array(z.string().trim().min(1).max(4000)).max(20),
 		exclude: z.array(safePath).max(100),
-		review: ReviewOptionsSchema.omit({ agentModels: true, prices: true }),
+		review: ReviewOptionsObjectSchema.omit({ agentModels: true, prices: true }),
 	})
 	.strict();
 export type ShareablePolicy = z.infer<typeof ShareablePolicySchema>;

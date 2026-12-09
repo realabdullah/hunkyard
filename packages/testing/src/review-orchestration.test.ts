@@ -12,7 +12,10 @@ test("profiles route frozen model targets, dedup deterministically, persist attr
 	const fixture = await createSeededReviewFixture();
 	try {
 		const service = fixture.service(scriptedReviewer());
-		const initial = await service.start({}, { profile: "deep", concurrency: 3, agentModels: { security: { model: "security-fixture" } } });
+		const initial = await service.start(
+			{},
+			{ profile: "deep", verify: false, concurrency: 3, agentModels: { security: { model: "security-fixture" } } },
+		);
 		await expect(
 			fixture.store.save({
 				...initial,

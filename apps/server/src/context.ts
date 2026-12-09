@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { join } from "node:path";
-import { collectContext, projectSettings, type SemanticRetriever } from "@hunkyard/context";
-import type { ContextManifest, ModelTarget, ReviewPolicyBundle, ReviewSnapshot } from "@hunkyard/domain";
+import { collectContext, createSnapshotTools, projectSettings, type SemanticRetriever } from "@hunkyard/context";
+import type { ContextManifest, ModelTarget, ReviewPolicyBundle, ReviewSnapshot, SnapshotToolExecutor } from "@hunkyard/domain";
 import { runBytes, treeEntries } from "@hunkyard/git";
 
 const frozenTreeEntries = async (snapshot: ReviewSnapshot) => {
@@ -49,6 +49,17 @@ export const buildFrozenContext = async (
 			reason: "Frozen Git navigation tree unavailable (for example after pruning); retained changed sources remain reviewable",
 		});
 	return context;
+};
+
+export const createFrozenSnapshotTools = async (snapshot: ReviewSnapshot, exclusions: string[]): Promise<SnapshotToolExecutor> => {
+	const entries = (await frozenTreeEntries(snapshot)) ?? [];
+	return createSnapshotTools({
+		snapshot,
+		exclusions,
+		entries,
+		read: (oid) => readSmallTextBlob(snapshot.repoRoot, oid),
+		...(entries.length ? { cachePath: join(snapshot.repoRoot, ".hunkyard", "sqlite", "code-graph.db") } : {}),
+	});
 };
 
 export const withSessionRules = (policy: ReviewPolicyBundle, rules: string[]): ReviewPolicyBundle => {
