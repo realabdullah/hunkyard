@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.3.0
+
+### Minor Changes
+
+- 20a33e4: Review with your Claude Code or Codex plan: `--provider claude-code` or `--provider codex` runs the installed CLI with its tools off, from a temporary folder outside your repository that is removed afterwards, with a minimal environment. Both need cloud mode and repository consent. Claude Code uses a token from `claude setup-token` and a temporary home folder. Codex uses your `codex login`. `doctor` shows the CLI, its version and whether its login is usable.
+- 20a33e4: Add OpenRouter provider (`--provider openrouter`, `https://openrouter.ai/api/v1`, `OPENROUTER_API_KEY`) with exact-origin repository consent, model listing and upstream forwarding disclosure.
+- 20a33e4: Turn the model field in **Models & privacy** into a dropdown for every provider. Local runtimes list what they serve. OpenAI, DeepSeek and OpenRouter list their models once the repository has cloud consent for them. Codex lists the models it ships with, or your account's current list after consent. Claude Code offers its `sonnet`, `opus` and `haiku` aliases. **Other…** still accepts any name.
+- 20a33e4: Remove the AgentRouter provider (`agentrouter`).
+- 20a33e4: Move SQLite history to schema 12 so older readers refuse sessions from the new providers. Backups need the matching release.
+
+### Patch Changes
+
+- 480d874: Claude Code and Codex reviewers now start on Windows, including when installed through npm.
+- 480d874: Update the bundled Hono web server to 4.13.24 to fix published security advisories.
+- 480d874: Files with open findings now stand out on the review map with a count badge and a severity edge, and a "files with findings" button (or O) lists every finding by file so you can jump straight to one.
+- 20a33e4: List images and media files, including SVG, in a review without sending them to reviewers.
+- 480d874: The start screen now keeps Start review and Read it myself together below the inputs, so turning on the verifier no longer pushes Start review onto its own line.
+- 480d874: Fix VS Code staged reviews failing the plan-fingerprint check after adaptive reviewer routing, and show actual CLI error details with a Show Output button in VS Code.
+
 ## 0.2.0 - 2026-11-02
 
 ### Security
