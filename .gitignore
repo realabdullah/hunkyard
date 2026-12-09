@@ -15,5 +15,6 @@ dist
 # Internal docs (PRD, progress, ADRs, guides) stay local
 docs/
 
-# Changesets working copy of CHANGELOG.md (see scripts/version-packages.ts)
+# Changesets working copies of CHANGELOG.md (see scripts/version-packages.ts)
 apps/cli/CHANGELOG.md
+apps/vscode/CHANGELOG.md

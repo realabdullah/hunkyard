@@ -4,6 +4,7 @@ import { resolve } from "node:path";
 
 const rootChangelog = resolve("CHANGELOG.md");
 const cliChangelog = resolve("apps/cli/CHANGELOG.md");
+const vscodeChangelog = resolve("apps/vscode/CHANGELOG.md");
 const cliManifestPath = resolve("apps/cli/package.json");
 const vscodeManifestPath = resolve("apps/vscode/package.json");
 
@@ -18,10 +19,11 @@ const readVersion = async (path: string): Promise<string> => {
 	return raw.version;
 };
 
-// The copy stays (git-ignored) because changesets/action reads it after this script to build the PR body.
+// The copies stay (git-ignored): changesets/action reads the changelog of every bumped package to build the PR body.
 await cp(rootChangelog, cliChangelog);
 execFileSync(process.execPath, [pnpm, "exec", "changeset", "version"], { stdio: "inherit" });
 await cp(cliChangelog, rootChangelog);
+await cp(cliChangelog, vscodeChangelog);
 
 const version = await readVersion(cliManifestPath);
 const vscodeManifest = JSON.parse(await readFile(vscodeManifestPath, "utf8")) as Record<string, unknown>;
