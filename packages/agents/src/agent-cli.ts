@@ -1,8 +1,8 @@
 import { spawn } from "node:child_process";
-import { constants, type Stats } from "node:fs";
-import { access, lstat, mkdir, mkdtemp, readdir, realpath, rm, writeFile } from "node:fs/promises";
+import type { Stats } from "node:fs";
+import { lstat, mkdir, mkdtemp, readdir, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { delimiter, isAbsolute, join } from "node:path";
+import { join } from "node:path";
 import {
 	AgentCliChatBodySchema,
 	ClaudeCliResultSchema,
@@ -13,6 +13,7 @@ import {
 	type SnapshotToolExecutor,
 	type ToolCallRecord,
 } from "@hunkyard/domain";
+import { type CliLaunch, resolveCliLaunch } from "./cli-launch";
 import { type SnapshotMcpServer, startSnapshotMcpServer } from "./snapshot-mcp";
 import { snapshotToolDefinitions } from "./snapshot-tool-defs";
 
@@ -62,6 +63,11 @@ const passthroughEnv = [
 	"SSL_CERT_FILE",
 	"SSL_CERT_DIR",
 	"NODE_EXTRA_CA_CERTS",
+	"SystemRoot",
+	"windir",
+	"PATHEXT",
+	"COMSPEC",
+	"USERPROFILE",
 ];
 
 const parseJson = (text: string, label: string): unknown => {
@@ -132,6 +138,7 @@ const adapters: Partial<Record<Provider, Adapter>> = {
 		env: (run, token) => {
 			return {
 				HOME: run.home,
+				USERPROFILE: run.home,
 				CLAUDE_CONFIG_DIR: join(run.home, ".claude"),
 				CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
 				...(token ? { CLAUDE_CODE_OAUTH_TOKEN: token } : {}),
@@ -165,7 +172,7 @@ const adapters: Partial<Record<Provider, Adapter>> = {
 		input: (system, conversation) => `${system}\n\n${conversation}`,
 		// Codex keeps its login in the user's Codex home, so that home is passed through unchanged.
 		env: (_run, _token, mcp) => {
-			const home = process.env.HOME;
+			const home = process.env.HOME ?? process.env.USERPROFILE;
 			if (!home) throw new Error("Codex needs HOME to find its login.");
 			return {
 				HOME: home,
@@ -197,25 +204,6 @@ const adapterFor = (target: ModelTarget) => {
 	const adapter = adapters[target.provider];
 	if (!adapter) throw new Error("This provider has no coding-agent CLI.");
 	return adapter;
-};
-
-const resolveExecutable = async (adapter: Adapter) => {
-	const override = process.env[adapter.binaryOverride];
-	if (override !== undefined && !isAbsolute(override)) throw new Error(`${adapter.binaryOverride} must be an absolute path.`);
-	const candidates = override
-		? [override]
-		: (process.env.PATH ?? "")
-				.split(delimiter)
-				.filter(isAbsolute)
-				.map((directory) => join(directory, adapter.binary));
-	for (const candidate of candidates) {
-		try {
-			const path = await realpath(candidate);
-			await access(path, constants.X_OK);
-			return path;
-		} catch {}
-	}
-	throw new Error(`${adapter.label} CLI (\`${adapter.binary}\`) was not found on PATH.`);
 };
 
 const isStaleRunFolder = (stat: Stats, uid: number | undefined) =>
@@ -250,10 +238,10 @@ const withRunDirectory = async <T>(operation: (run: RunDirectory) => Promise<T>)
 	}
 };
 
-const execute = (executable: string, args: string[], input: string, env: Record<string, string>, cwd: string, signal: AbortSignal) =>
+const execute = (launch: CliLaunch, args: string[], input: string, env: Record<string, string>, cwd: string, signal: AbortSignal) =>
 	new Promise<{ code: number | null; stdout: string; stderr: string }>((resolve, reject) => {
 		signal.throwIfAborted();
-		const child = spawn(executable, args, { cwd, env, shell: false, stdio: "pipe" });
+		const child = spawn(launch.command, [...launch.leadingArgs, ...args], { cwd, env, shell: false, stdio: "pipe" });
 		let stdout = "";
 		let stderr = "";
 		let failure: Error | undefined;
@@ -299,6 +287,8 @@ const childEnv = (adapter: Adapter, run: RunDirectory, token: string | undefined
 		),
 		TERM: "dumb",
 		TMPDIR: run.temp,
+		TEMP: run.temp,
+		TMP: run.temp,
 		...adapter.env(run, token, mcp),
 	};
 };
@@ -316,7 +306,7 @@ const prepareMcp = async (run: RunDirectory, options: CliMcpOptions | undefined)
 export const runAgentCli = async (target: ModelTarget, body: unknown, signal: AbortSignal, token: string | undefined, mcpOptions?: CliMcpOptions) => {
 	const adapter = adapterFor(target);
 	if (target.provider === "claude-code" && !token) throw new Error(missingToken);
-	const executable = await resolveExecutable(adapter);
+	const launch = await resolveCliLaunch(adapter);
 	const { messages } = AgentCliChatBodySchema.parse(body);
 	const system = messages
 		.filter((message) => message.role === "system")
@@ -327,7 +317,7 @@ export const runAgentCli = async (target: ModelTarget, body: unknown, signal: Ab
 		const mcp = await prepareMcp(run, mcpOptions);
 		try {
 			const result = await execute(
-				executable,
+				launch,
 				adapter.args(target, system, run, mcp),
 				adapter.input(system, conversation),
 				childEnv(adapter, run, token, mcp),
@@ -358,11 +348,11 @@ export const inspectAgentCli = async (
 	signal: AbortSignal = AbortSignal.timeout(10_000),
 ): Promise<AgentCliStatus> => {
 	const adapter = adapterFor(target);
-	const executable = await resolveExecutable(adapter);
+	const launch = await resolveCliLaunch(adapter);
 	return withRunDirectory(async (run) => {
-		const exec: Run = (args) => execute(executable, args, "", childEnv(adapter, run, token), run.cwd, signal);
+		const exec: Run = (args) => execute(launch, args, "", childEnv(adapter, run, token), run.cwd, signal);
 		const version = (await exec(["--version"])).stdout.trim().split("\n")[0] ?? "";
-		return { executable, version, login: await adapter.login(token, exec) };
+		return { executable: launch.path, version, login: await adapter.login(token, exec) };
 	});
 };
 
@@ -372,8 +362,8 @@ export const inspectAgentCli = async (
  */
 export const listAgentCliModels = async (target: ModelTarget, live: boolean, signal: AbortSignal = AbortSignal.timeout(15_000)) => {
 	const adapter = adapterFor(target);
-	const executable = await resolveExecutable(adapter);
+	const launch = await resolveCliLaunch(adapter);
 	return withRunDirectory(async (run) =>
-		adapter.models((args) => execute(executable, args, "", childEnv(adapter, run, undefined), run.cwd, signal), live),
+		adapter.models((args) => execute(launch, args, "", childEnv(adapter, run, undefined), run.cwd, signal), live),
 	);
 };

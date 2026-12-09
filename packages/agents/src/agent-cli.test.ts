@@ -27,9 +27,10 @@ const record = () => join(fixtures, "record.json");
 const readRecord = async (): Promise<Recorded> => JSON.parse(await readFile(record(), "utf8"));
 const runFolders = async () => (await readdir(tmpdir())).filter((name) => name.startsWith("hunkyard-cli-"));
 
-/** Writes an executable stand-in for a CLI that records how it was started, then runs `body`. */
+/** Writes a stand-in for a CLI that records how it was started, then runs `body`; on Windows it sits behind an npm-style .cmd shim. */
 const fakeCli = async (name: string, body: string) => {
-	const path = join(fixtures, name);
+	const windows = process.platform === "win32";
+	const path = join(fixtures, windows ? `${name}.js` : name);
 	await writeFile(
 		path,
 		`#!/usr/bin/env node
@@ -43,7 +44,10 @@ process.stdin.on('end', () => {
 `,
 	);
 	await chmod(path, 0o755);
-	return path;
+	if (!windows) return path;
+	const shim = join(fixtures, `${name}.cmd`);
+	await writeFile(shim, `@ECHO off\r\n"node" "%~dp0\\${name}.js" %*\r\n`);
+	return shim;
 };
 
 beforeEach(async () => {
@@ -109,7 +113,7 @@ test("Claude Code runs tool-less in a throwaway home with a scrubbed environment
 	expect(run.argv).toEqual(expect.arrayContaining(["-p", "--tools", "", "--no-session-persistence", "--strict-mcp-config"]));
 	expect(run.argv[run.argv.indexOf("--system-prompt") + 1]).toBe("Review rules");
 	expect(run.stdin).toBe("Frozen diff");
-	expect(run.cwd).toMatch(/hunkyard-cli-[^/]+\/cwd$/);
+	expect(run.cwd).toMatch(/hunkyard-cli-[^/\\]+[/\\]cwd$/);
 	expect(run.env.HOME).toBe(run.cwd.replace(/cwd$/, "home"));
 	expect(run.env.CLAUDE_CONFIG_DIR?.startsWith(run.env.HOME ?? "-")).toBe(true);
 	expect(run.env.CLAUDE_CODE_OAUTH_TOKEN).toBe("stored-token");
