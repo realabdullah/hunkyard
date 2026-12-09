@@ -1,6 +1,6 @@
 import type { Finding, FindingStatus } from "@hunkyard/domain";
 import { cx, Icon } from "../../../system";
-import { isSettled, severityWord, toneOf } from "../model/findings";
+import { isSettled, severityWord, type Tone, toneOf } from "../model/findings";
 import type { Placed } from "../model/map-layout";
 import { splitPath } from "../model/paths";
 import { type Candidate, type FileView, pinsShown } from "../model/review-model";
@@ -48,6 +48,13 @@ const CandidatePins = ({ candidates }: { candidates: Candidate[] }) => {
 	);
 };
 
+const toneRank: Record<Tone, number> = { high: 3, medium: 2, low: 1 };
+
+const worstTone = (findings: Finding[]) => {
+	const tones = findings.map((finding) => toneOf[finding.severity]);
+	return tones.sort((a, b) => toneRank[b] - toneRank[a])[0];
+};
+
 const position = (place: Placed, positioned: boolean) => (positioned ? { left: place.x, top: place.y, height: place.h } : undefined);
 
 const describe = (file: FileView, read: boolean) => {
@@ -60,6 +67,8 @@ const describe = (file: FileView, read: boolean) => {
 export const MapNode = ({ file, place, read, current, focusedId, status, openFile, focus, positioned, run }: NodeProps) => {
 	const { dir, name } = splitPath(file.stop.path);
 	const more = file.findings.length - pinsShown;
+	const open = run ? [] : file.findings.filter((finding) => !isSettled(status(finding)));
+	const tone = worstTone(open);
 	const nodeHint =
 		file.findings.length > 0 ? `Open ${name} · ${file.findings.length} finding${file.findings.length === 1 ? "" : "s"}` : `Open ${name}`;
 	return (
@@ -68,6 +77,7 @@ export const MapNode = ({ file, place, read, current, focusedId, status, openFil
 			style={position(place, positioned)}
 			data-current={current || undefined}
 			data-read={read || undefined}
+			data-tone={tone}
 			data-hint={nodeHint}
 		>
 			<button
@@ -84,6 +94,11 @@ export const MapNode = ({ file, place, read, current, focusedId, status, openFil
 					<span className={styles.dir}>{dir}</span>
 					<b>{name}</b>
 				</code>
+				{tone && (
+					<span className={styles.count} data-tone={tone} aria-hidden="true">
+						{open.length}
+					</span>
+				)}
 				<span className={styles.delta} aria-hidden="true">
 					<span className={styles.add}>+{file.stop.added}</span> <span className={styles.del}>−{file.stop.removed}</span>
 				</span>
