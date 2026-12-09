@@ -13,6 +13,7 @@
 		"@hunkyard/agents": "workspace:*",
 		"@hunkyard/server": "workspace:*",
 		"@hunkyard/providers": "workspace:*",
-		"hunkyard-vscode": "workspace:*"
+		"hunkyard-vscode": "workspace:*",
+		"zod": "^4.6.6"
 	}
 }

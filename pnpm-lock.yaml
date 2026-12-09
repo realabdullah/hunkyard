@@ -227,6 +227,9 @@ importers:
       hunkyard-vscode:
         specifier: workspace:*
         version: link:../../apps/vscode
+      zod:
+        specifier: ^4.6.6
+        version: 4.6.7
 
 packages:
 

@@ -1,0 +1,1336 @@
+{
+	"version": 1,
+	"cases": [
+		{
+			"id": "ts-axios-1c6a86d",
+			"kind": "bug",
+			"language": "typescript",
+			"repo": "https://github.com/axios/axios",
+			"license": "MIT",
+			"commit": "1c6a86dd2c0623ee1af043a8491dbc96d40e883b",
+			"parent": "5b5c19689209cfd4aa20b14274a6cb03c66ed749",
+			"changedLines": 219,
+			"bug": {
+				"file": "lib/core/AxiosError.js",
+				"startLine": 15,
+				"endLine": 34,
+				"description": "The refactor to extend native Error made AxiosError.message non-enumerable, so spreading or serialising errors drops the message (backward-compat break)."
+			},
+			"fix": "822e3e40b4f9287b5a787f5d1dfb3ae7f8a0faa3",
+			"source": "fix-cites-commit"
+		},
+		{
+			"id": "ts-prettier-409d4b6",
+			"kind": "bug",
+			"language": "typescript",
+			"repo": "https://github.com/prettier/prettier",
+			"license": "MIT",
+			"commit": "409d4b6eb541ab51f42817ca759e175c752a93cc",
+			"parent": "3aa267d5e8c2d31cb34e878c701ca3a2f87ff2db",
+			"changedLines": 164,
+			"bug": {
+				"file": "src/printer.js",
+				"startLine": 627,
+				"endLine": 627,
+				"description": "Uses line instead of softline in the group, so prettier prints spurious whitespace when the group fits on one line."
+			},
+			"fix": "b4f1649d1a6261378ca163e10865de94711f2b05",
+			"source": "fix-cites-commit"
+		},
+		{
+			"id": "ts-prettier-5927216",
+			"kind": "bug",
+			"language": "typescript",
+			"repo": "https://github.com/prettier/prettier",
+			"license": "MIT",
+			"commit": "5927216227411bc2cdaf30d50559e0a475ab4832",
+			"parent": "43432349d41a61937ff1e719a025c17439b62d1f",
+			"changedLines": 194,
+			"bug": {
+				"file": "src/language-markdown/print/whitespace.js",
+				"startLine": 301,
+				"endLine": 307,
+				"description": "isLineBreakAmbiguous reads previous.kind and next.kind without optional chaining, throwing a runtime TypeError when one neighbour is missing."
+			},
+			"fix": "ccdf5e4558206091a7a86ece76aa14065998e6a9",
+			"source": "fix-cites-commit"
+		},
+		{
+			"id": "ts-prometheus-5e8d57b",
+			"kind": "bug",
+			"language": "typescript",
+			"repo": "https://github.com/prometheus/prometheus",
+			"license": "Apache-2.0",
+			"commit": "5e8d57bec1a21c39b55f20c67425c065405f8153",
+			"parent": "6eecee55b71d7ad0c2bfb5da2e25c34af4bef9ba",
+			"changedLines": 2,
+			"bug": {
+				"file": "web/static/js/graph.js",
+				"startLine": 61,
+				"endLine": 61,
+				"description": "options.tab defaults with ||, so a tab value of 0 (the console tab) is treated as missing and replaced by 1."
+			},
+			"fix": "ffa2e73803001d54c0a8251283abea464c20b871",
+			"source": "fix-cites-commit"
+		},
+		{
+			"id": "ts-vite-476e572",
+			"kind": "bug",
+			"language": "typescript",
+			"repo": "https://github.com/vitejs/vite",
+			"license": "MIT",
+			"commit": "476e57241413411b2f0817dcd54d17e869495c75",
+			"parent": "2836276dc0e132c4d64dc4c08fc730058406f2c0",
+			"changedLines": 18,
+			"bug": {
+				"file": "packages/vite/src/node/server/hmr.ts",
+				"startLine": 77,
+				"endLine": 77,
+				"description": "handleHMRUpdate checks the env-file list against fileName instead of the full file path, so editing a .env file no longer triggers a reload."
+			},
+			"fix": "d1b143fd58bed0e50ddf80609da3fcbcccf5c76d",
+			"source": "fix-cites-commit"
+		},
+		{
+			"id": "ts-hono-0af31fa",
+			"kind": "clean",
+			"language": "typescript",
+			"repo": "https://github.com/honojs/hono",
+			"license": "MIT",
+			"commit": "0af31fa5c3fbc64d191cf243528c8ff763495e4a",
+			"parent": "f8c9b6e5cb87d9b260d5c4ff3c4cf4389c47ebb2",
+			"changedLines": 18,
+			"note": "No later commit cites or reverts it: refactor(types): remove SimplifyDeepArray from json types (#4406)"
+		},
+		{
+			"id": "ts-vite-fc21af7",
+			"kind": "clean",
+			"language": "typescript",
+			"repo": "https://github.com/vitejs/vite",
+			"license": "MIT",
+			"commit": "fc21af7a42dd559a95f54b6165d34f36883eaa7f",
+			"parent": "d6362207ba817a210cbcea1253a174542a6c8c68",
+			"changedLines": 37,
+			"note": "No later commit cites or reverts it: feat(dev): support HTTP2 even if proxy feature is used (#20869)"
+		},
+		{
+			"id": "py-click-695ca34",
+			"kind": "bug",
+			"language": "python",
+			"repo": "https://github.com/pallets/click",
+			"license": "BSD-3-Clause",
+			"commit": "695ca3406ba7ef12f5c49eeaa226f4cd13408f03",
+			"parent": "9c57c9e1c0dd65c9121baced96d27876c0cb1e0d",
+			"changedLines": 92,
+			"bug": {
+				"file": "click/decorators.py",
+				"startLine": 15,
+				"endLine": 27,
+				"description": "pass_obj is wrapped with @pass_context as well, so the decorated function receives both ctx and ctx.obj instead of only ctx.obj."
+			},
+			"fix": "c2933658a64464bbb518eb723c239c1ab6196aa2",
+			"source": "fix-cites-commit"
+		},
+		{
+			"id": "py-dbt-core-2c6ebb7",
+			"kind": "bug",
+			"language": "python",
+			"repo": "https://github.com/dbt-labs/dbt-core",
+			"license": "Apache-2.0",
+			"commit": "2c6ebb7b1f77323dafafc25e0ebb10ca7d6deb44",
+			"parent": "516d8a6ad833e9c672615efa0ba8ea824e32896a",
+			"changedLines": 69,
+			"bug": {
+				"file": "core/dbt/task/compile.py",
+				"startLine": 95,
+				"endLine": 102,
+				"description": "show/compile task_end_messages filter results by raw --select names, so a selector with graph operators (+, @) filters out every result."
+			},
+			"fix": "93cdb9b0618099bc65ed979586ed3e3e44b4effe",
+			"source": "fix-cites-commit"
+		},
+		{
+			"id": "py-flask-e6178fe",
+			"kind": "bug",
+			"language": "python",
+			"repo": "https://github.com/pallets/flask",
+			"license": "BSD-3-Clause",
+			"commit": "e6178fe489b7828acc2bb8fd4b56a70b11ab6c6a",
+			"parent": "d4076cf07c70d7fccf82aba5c5acae3f3fb99447",
+			"changedLines": 4,
+			"bug": {
+				"file": "src/flask/helpers.py",
+				"startLine": 1004,
+				"endLine": 1004,
+				"description": "static_folder setter calls value.rstrip() directly, raising AttributeError when a pathlib.Path is passed."
+			},
+			"fix": "7ba35c4d4fe99418cee9c87900bd0d3b38cf5bd0",
+			"source": "fix-cites-commit"
+		},
+		{
+			"id": "py-requests-85400d8",
+			"kind": "bug",
+			"language": "python",
+			"repo": "https://github.com/psf/requests",
+			"license": "Apache-2.0",
+			"commit": "85400d8d6751071ef78f042d1efa72bdcf76cc0e",
+			"parent": "ad65b0cb19124b5ae4dd01bf19d82c16ffb2485d",
+			"changedLines": 106,
+			"bug": {
+				"file": "requests/utils.py",
+				"startLine": 637,
+				"endLine": 637,
+				"description": "get_environ_proxies gained a required no_proxy parameter, breaking existing callers that pass only the URL (public API regression)."
+			},
+			"fix": "a9470fe31f0c9590dafeac4b53f91fbf11fd6677",
+			"source": "fix-cites-commit"
+		},
+		{
+			"id": "py-requests-8f59168",
+			"kind": "bug",
+			"language": "python",
+			"repo": "https://github.com/psf/requests",
+			"license": "Apache-2.0",
+			"commit": "8f591682e6a901baf0cc8a0393b5930252f0318a",
+			"parent": "6c2d09dc2f3b9f2035abf71ad7df3f52449a1e08",
+			"changedLines": 10,
+			"bug": {
+				"file": "requests/adapters.py",
+				"startLine": 401,
+				"endLine": 404,
+				"description": "Chunked-upload path calls conn.getresponse() on the pool connection instead of low_conn, the connection the request was actually sent on."
+			},
+			"fix": "e67cd15bc81943cba10786cb3f5de0473d9e8550",
+			"source": "fix-cites-commit"
+		},
+		{
+			"id": "py-click-029bbed",
+			"kind": "clean",
+			"language": "python",
+			"repo": "https://github.com/pallets/click",
+			"license": "BSD-3-Clause",
+			"commit": "029bbeda76aa824149f110408d56de7b402a87ed",
+			"parent": "a2b699a134ae4f2459808290f62e96e5b3c1d54f",
+			"changedLines": 18,
+			"note": "No later commit cites or reverts it: Hide UNSET in the callback"
+		},
+		{
+			"id": "py-httpx-83a8518",
+			"kind": "clean",
+			"language": "python",
+			"repo": "https://github.com/encode/httpx",
+			"license": "BSD-3-Clause",
+			"commit": "83a85189c79708b732d04e7b906e388fb0fbde94",
+			"parent": "66225539796d819b5114ead2fd5e4d61865ab708",
+			"changedLines": 79,
+			"note": "No later commit cites or reverts it: Move normalize header functions from _utils.py to _models.py (#3382)"
+		},
+		{
+			"id": "go-caddy-59cbb2c",
+			"kind": "bug",
+			"language": "go",
+			"repo": "https://github.com/caddyserver/caddy",
+			"license": "Apache-2.0",
+			"commit": "59cbb2c83a03b6fe352ae0b5d05581d9148a4d24",
+			"parent": "a8b0dfa8da5616837f7e028578ddb9b7ad36b64e",
+			"changedLines": 98,
+			"bug": {
+				"file": "modules/caddytls/matchers.go",
+				"startLine": 54,
+				"endLine": 58,
+				"description": "MatchServerName type-asserts ctx.Value(ReplacerCtxKey) to *caddy.Replacer without a nil check, panicking when the context has no replacer."
+			},
+			"fix": "7cf8376e638948490be3e9eb5c7d58ce2a4b93b3",
+			"source": "fix-cites-commit"
+		},
+		{
+			"id": "go-caddy-a28f061",
+			"kind": "bug",
+			"language": "go",
+			"repo": "https://github.com/caddyserver/caddy",
+			"license": "Apache-2.0",
+			"commit": "a28f061462ae394b2b488af2692c76f7fe7e9159",
+			"parent": "857d5731f381bf9e4fbae06377503fce1bf25058",
+			"changedLines": 381,
+			"bug": {
+				"file": "modules/caddyhttp/idletimeout.go",
+				"startLine": 204,
+				"endLine": 204,
+				"description": "Clearing a handler read deadline re-arms read_body as a hard deadline, truncating responses of requests that run longer than read_body."
+			},
+			"fix": "edcdfa0ed88f7dcc1c53720d25218fde9d63eb1e",
+			"source": "fix-cites-commit"
+		},
+		{
+			"id": "go-prometheus-61b4080",
+			"kind": "bug",
+			"language": "go",
+			"repo": "https://github.com/prometheus/prometheus",
+			"license": "Apache-2.0",
+			"commit": "61b4080a14c12cd5334ee4e6a31c1b8df20503e1",
+			"parent": "775d955919e56988200f9188b988dd0d855ced2d",
+			"changedLines": 85,
+			"bug": {
+				"file": "tsdb/compact.go",
+				"startLine": 185,
+				"endLine": 190,
+				"description": "NewLeveledCompactorWithOptions only sets maxBlockChunkSegmentSize and the postings encoder when the option is unset, so caller-supplied values are ignored."
+			},
+			"fix": "7852a7c5162a7ebd21a8766e3a75d7de1ac1cf3c",
+			"source": "fix-cites-commit"
+		},
+		{
+			"id": "go-chi-9b9fb55",
+			"kind": "clean",
+			"language": "go",
+			"repo": "https://github.com/go-chi/chi",
+			"license": "MIT",
+			"commit": "9b9fb55def404397748a9fc7e044efe9db1d618e",
+			"parent": "0265fcd786c95e79fe50423a35fa2770ef36683a",
+			"changedLines": 15,
+			"note": "No later commit cites or reverts it: Replace methodTypString func with reverseMethodMap (#1018)"
+		},
+		{
+			"id": "go-gin-41d8591",
+			"kind": "clean",
+			"language": "go",
+			"repo": "https://github.com/gin-gonic/gin",
+			"license": "MIT",
+			"commit": "41d8591eb16bf23732de9ae2b699d6cae54c2ae8",
+			"parent": "848e1cdd0d1525ce0a99b7e6a2a1cf0d84d76156",
+			"changedLines": 126,
+			"note": "No later commit cites or reverts it: refactor(context): refactor `Keys` type to `map[any]any` (#3963)"
+		},
+		{
+			"id": "rs-clap-4a694f3",
+			"kind": "bug",
+			"language": "rust",
+			"repo": "https://github.com/clap-rs/clap",
+			"license": "Apache-2.0",
+			"commit": "4a694f3592b702f86c7a6846b867b61d9feff5fe",
+			"parent": "805cce74c6dc5d5be738b86406de73c9121a8edc",
+			"changedLines": 8,
+			"bug": {
+				"file": "src/parser/arg_matcher.rs",
+				"startLine": 77,
+				"endLine": 78,
+				"description": "Global args only propagate from the parent when the child has no explicit value, so an env-var-sourced child value wins over an explicit global from the parent."
+			},
+			"fix": "72d206e4d90e39e106965c8cf0c10e1e6a8f88c7",
+			"source": "fix-cites-commit"
+		},
+		{
+			"id": "rs-clap-8a5a9ba",
+			"kind": "bug",
+			"language": "rust",
+			"repo": "https://github.com/clap-rs/clap",
+			"license": "Apache-2.0",
+			"commit": "8a5a9ba931dd45a4976a5600eb24a91b202472f3",
+			"parent": "9eb72ea5b6bc8931fba6ef78c4e02b27861812f9",
+			"changedLines": 18,
+			"bug": {
+				"file": "clap_derive/src/item.rs",
+				"startLine": 133,
+				"endLine": 133,
+				"description": "Doc comments are only applied for Kind::Command, not Kind::Subcommand, so #[command(subcommand)] fields lose their doc-comment help text."
+			},
+			"fix": "7ceb08ac70fa6ebaab6dc60415cc8542da8387ce",
+			"source": "fix-cites-commit"
+		},
+		{
+			"id": "rs-dbt-core-49e6f31",
+			"kind": "bug",
+			"language": "rust",
+			"repo": "https://github.com/dbt-labs/dbt-core",
+			"license": "Apache-2.0",
+			"commit": "49e6f31170f9a1c6878c4953b57394b6e685d2a9",
+			"parent": "18180ae7f9ec995cf6f92bffb351e4a393a5862a",
+			"changedLines": 61,
+			"bug": {
+				"file": "crates/dbt-schemas/src/schemas/dbt_column.rs",
+				"startLine": 549,
+				"endLine": 557,
+				"description": "process_columns copies the parent resource meta onto columns without their own meta, unlike dbt-core where column metadata is local."
+			},
+			"fix": "ddf9608855d257805bcf53ec4b688fdae00162c6",
+			"source": "fix-cites-commit"
+		},
+		{
+			"id": "rs-pgmq-6d5d695",
+			"kind": "bug",
+			"language": "rust",
+			"repo": "https://github.com/tembo-io/pgmq",
+			"license": "PostgreSQL",
+			"commit": "6d5d695ccba0687839624a41f1878465e6ac7fdf",
+			"parent": "b7016743d482d43ca95554bc42e5183e8b6c81a9",
+			"changedLines": 2,
+			"bug": {
+				"file": "src/metrics.rs",
+				"startLine": 110,
+				"endLine": 110,
+				"description": "Total-messages metric uses last_value - 1, which is wrong when the sequence was never used (is_called false), producing an off-by-one count."
+			},
+			"fix": "381b507e963e59a82da948cc548ae9f913a27df9",
+			"source": "fix-cites-commit"
+		},
+		{
+			"id": "rs-ripgrep-c5e744c",
+			"kind": "bug",
+			"language": "rust",
+			"repo": "https://github.com/BurntSushi/ripgrep",
+			"license": "Unlicense",
+			"commit": "c5e744cb436c4d0cc590676551cf1bc08cd1a560",
+			"parent": "fada8f9386df39e7fc9d0e407de764f005900ce0",
+			"changedLines": 3,
+			"bug": {
+				"file": "crates/ignore/src/gitignore.rs",
+				"startLine": 351,
+				"endLine": 351,
+				"description": "GitignoreBuilder::build returns Gitignore::empty() with an empty root when no globs were added, so later path() calls on that matcher use the wrong root."
+			},
+			"fix": "7c7ffc02b0a598b4038380e676fd2233d384add2",
+			"source": "fix-cites-commit"
+		},
+		{
+			"id": "rs-clap-93e3559",
+			"kind": "clean",
+			"language": "rust",
+			"repo": "https://github.com/clap-rs/clap",
+			"license": "Apache-2.0",
+			"commit": "93e3559b1e4c8c81377f3598f7249b7708f4c379",
+			"parent": "b1c46e633c04f5cb0d819b15f25c1fde1a6e42c4",
+			"changedLines": 18,
+			"note": "No later commit cites or reverts it: refactor(help): Clarify that we're carrying over indentation"
+		},
+		{
+			"id": "rs-ripgrep-5b88515",
+			"kind": "clean",
+			"language": "rust",
+			"repo": "https://github.com/BurntSushi/ripgrep",
+			"license": "Unlicense",
+			"commit": "5b88515faf67b1a9e5541a2130a6bebf3bd21c89",
+			"parent": "92c81b122548ab42586314ea535bb46ea41f1b10",
+			"changedLines": 50,
+			"note": "No later commit cites or reverts it: build: a bit of clean-up"
+		},
+		{
+			"id": "java-commons-lang-1dddec8",
+			"kind": "bug",
+			"language": "java",
+			"repo": "https://github.com/apache/commons-lang",
+			"license": "Apache-2.0",
+			"commit": "1dddec8ba867bc31233ba194f0753ea35818cbfd",
+			"parent": "deb5f817af5a310512660d0b9f5fcf1d55f088a5",
+			"changedLines": 203,
+			"bug": {
+				"file": "src/main/java/org/apache/commons/lang3/builder/ToStringStyle.java",
+				"startLine": 627,
+				"endLine": 634,
+				"description": "ToStringStyle handles non-empty collections only through the JSON path after the change, so non-JSON styles print collections incorrectly."
+			},
+			"fix": "772f97c4378613d241ecacc2076fdda20d59e982",
+			"source": "fix-cites-commit"
+		},
+		{
+			"id": "java-gson-b8f616c",
+			"kind": "bug",
+			"language": "java",
+			"repo": "https://github.com/google/gson",
+			"license": "Apache-2.0",
+			"commit": "b8f616c939c652b8540c95fa2b377b8c628ef3ff",
+			"parent": "a300148003e3a067875b1444e8268b6e0f0e0e02",
+			"changedLines": 153,
+			"bug": {
+				"file": "gson/src/main/java/com/google/gson/DefaultDateTypeAdapter.java",
+				"startLine": 95,
+				"endLine": 95,
+				"description": "DefaultDateTypeAdapter no longer handles null: write() fails on a null Date and read() throws on a JSON null instead of returning null."
+			},
+			"fix": "7a9fd5962dce7f277efa15fcc996606be0733bac",
+			"source": "fix-cites-commit"
+		},
+		{
+			"id": "java-okhttp-022173a",
+			"kind": "bug",
+			"language": "java",
+			"repo": "https://github.com/square/okhttp",
+			"license": "Apache-2.0",
+			"commit": "022173a44406f1492c674dc9450423581a21d675",
+			"parent": "fc9f0ed5921ab3a72fbda7adc2e2d9547d40d9e4",
+			"changedLines": 97,
+			"bug": {
+				"file": "okhttp/src/main/java/com/squareup/okhttp/internal/Platform.java",
+				"startLine": 139,
+				"endLine": 139,
+				"description": "Reflection looks up getSelectedProtocol instead of getNpnSelectedProtocol on OpenSSLSocket, so NPN protocol selection silently stops working."
+			},
+			"fix": "efc791b84afa4d6a6083e0913dc550c8698d1f73",
+			"source": "fix-cites-commit"
+		},
+		{
+			"id": "java-commons-lang-7c8d26d",
+			"kind": "clean",
+			"language": "java",
+			"repo": "https://github.com/apache/commons-lang",
+			"license": "Apache-2.0",
+			"commit": "7c8d26daac0c08e888249d506e5ef4e655898166",
+			"parent": "5bcedccec3ed93586947a5df0d49775aee7a37c7",
+			"changedLines": 32,
+			"note": "No later commit cites or reverts it: Fail-fast for a null DiffBuilder in ReflectionDiffBuilder.ReflectionDiffBuilder(DiffBuilder, String[]) instead of getting a NullPointerException in ReflectionDiffBuilder instance methods"
+		},
+		{
+			"id": "java-gson-676b005",
+			"kind": "clean",
+			"language": "java",
+			"repo": "https://github.com/google/gson",
+			"license": "Apache-2.0",
+			"commit": "676b005ace2a44fbf821157b6211197ddbcb614c",
+			"parent": "164ac9dfe1e9b056faf5e37ec1a2baaf4681dc4f",
+			"changedLines": 144,
+			"note": "No later commit cites or reverts it: Remove internal class `GsonPreconditions` and improve exception messages (#2879)"
+		},
+		{
+			"id": "kt-okhttp-b2cbae7",
+			"kind": "bug",
+			"language": "kotlin",
+			"repo": "https://github.com/square/okhttp",
+			"license": "Apache-2.0",
+			"commit": "b2cbae722dee8222ba3897f4aa657011a0548ecb",
+			"parent": "6846f1f6795c393c278aa2c04ed8d4928d7c6520",
+			"changedLines": 190,
+			"bug": {
+				"file": "okhttp-dnsoverhttps/src/main/kotlin/okhttp3/dnsoverhttps/DnsOverHttps.kt",
+				"startLine": 104,
+				"endLine": 104,
+				"description": "DnsOverHttps.lookup lets invalid-hostname IllegalArgumentException propagate instead of translating it to UnknownHostException as required by Dns.lookup."
+			},
+			"fix": "25e213cac2d9edd182b0943770209408cad497c4",
+			"source": "issue-linked-fix"
+		},
+		{
+			"id": "kt-moshi-32932cf",
+			"kind": "clean",
+			"language": "kotlin",
+			"repo": "https://github.com/square/moshi",
+			"license": "Apache-2.0",
+			"commit": "32932cfb40abb8aac692b3c518150704fc9937bc",
+			"parent": "56e1ae640452f0aed10b31833754378675491591",
+			"changedLines": 128,
+			"note": "No later commit cites or reverts it: Convert exceptions to Kotlin (#1483)"
+		},
+		{
+			"id": "kt-okhttp-d82e875",
+			"kind": "clean",
+			"language": "kotlin",
+			"repo": "https://github.com/square/okhttp",
+			"license": "Apache-2.0",
+			"commit": "d82e8750c40bb54fcd60459b94fcfc922198922b",
+			"parent": "d4a5be134ef9083a88a80a2e135ec6a730b49673",
+			"changedLines": 73,
+			"note": "No later commit cites or reverts it: Put Brotli and Gzip in top-level files (#9116)"
+		},
+		{
+			"id": "cs-efcore-246b2d2",
+			"kind": "bug",
+			"language": "csharp",
+			"repo": "https://github.com/dotnet/efcore",
+			"license": "MIT",
+			"commit": "246b2d268367aa6fcb37535937fc944279ad82e6",
+			"parent": "4acc0b2dc37b012086a1bf981d399f5d98070a3d",
+			"changedLines": 88,
+			"bug": {
+				"file": "src/EFCore.Relational/Query/QuerySqlGenerator.cs",
+				"startLine": 1371,
+				"endLine": 1374,
+				"description": "Set operations nested inside a set operation of the same type but different distinctness (UNION inside UNION ALL) are emitted without parentheses, changing evaluation order."
+			},
+			"fix": "7a337e9946d6ace40456d61d7691624d7a759ea1",
+			"source": "fix-cites-commit"
+		},
+		{
+			"id": "cs-fluentvalidation-1726f06",
+			"kind": "clean",
+			"language": "csharp",
+			"repo": "https://github.com/FluentValidation/FluentValidation",
+			"license": "Apache-2.0",
+			"commit": "1726f06f6bd24343b90c5c6d402fe1aee51cbe52",
+			"parent": "5c36e71f6b43d02758e4d04c0709cc392594d385",
+			"changedLines": 70,
+			"note": "No later commit cites or reverts it: add tamil language"
+		},
+		{
+			"id": "cs-polly-1358076",
+			"kind": "clean",
+			"language": "csharp",
+			"repo": "https://github.com/App-vNext/Polly",
+			"license": "BSD-3-Clause",
+			"commit": "13580762b72aed28ba9972b5883f2aac00d33ab2",
+			"parent": "e5622c0867f891f8ad370f51b5a95f3f74204270",
+			"changedLines": 140,
+			"note": "No later commit cites or reverts it: ResilienceContextPool improvements (#1493)"
+		},
+		{
+			"id": "rb-jekyll-4b108df",
+			"kind": "bug",
+			"language": "ruby",
+			"repo": "https://github.com/jekyll/jekyll",
+			"license": "MIT",
+			"commit": "4b108df3ab99c9637d881a0b50027e5a4d5ad27f",
+			"parent": "279fb6af110bc64af870207e1215fc25f95c2073",
+			"changedLines": 4,
+			"bug": {
+				"file": "lib/jekyll/convertible.rb",
+				"startLine": 61,
+				"endLine": 61,
+				"description": "read_yaml no longer returns self.data after the change, so callers relying on its return value get the wrong object."
+			},
+			"fix": "c76c4e478bd14d4ac54af109b09c986c826356d2",
+			"source": "fix-cites-commit"
+		},
+		{
+			"id": "rb-jekyll-67f8425",
+			"kind": "bug",
+			"language": "ruby",
+			"repo": "https://github.com/jekyll/jekyll",
+			"license": "MIT",
+			"commit": "67f842546efa980146778c85fb613e6c9b53dcb4",
+			"parent": "1298ba6908e9beaa30462ae0d6ba45e776c7e806",
+			"changedLines": 42,
+			"bug": {
+				"file": "lib/jekyll/utils.rb",
+				"startLine": 17,
+				"endLine": 17,
+				"description": "titleize_slug uses capitalize!, which returns nil for words already capitalized, so those words are dropped from the title."
+			},
+			"fix": "e4aa45b03f0791068368252169079e5cf3f06258",
+			"source": "fix-cites-commit"
+		},
+		{
+			"id": "rb-rack-f043f32",
+			"kind": "bug",
+			"language": "ruby",
+			"repo": "https://github.com/rack/rack",
+			"license": "MIT",
+			"commit": "f043f32ce99c060d5bfac6e974cc050d1c327161",
+			"parent": "5851aac3e4b4e803b7042131d3d528c5b3bae0fc",
+			"changedLines": 7,
+			"bug": {
+				"file": "lib/rack/utils.rb",
+				"startLine": 7,
+				"endLine": 7,
+				"description": "RUBY_VERSION parts are compared as strings instead of integers, so version checks like minor >= 9 go wrong for multi-digit parts."
+			},
+			"fix": "97ee1dea85472f6264de64389af12cd80f95b3f6",
+			"source": "fix-cites-commit"
+		},
+		{
+			"id": "rb-rack-a36655e",
+			"kind": "clean",
+			"language": "ruby",
+			"repo": "https://github.com/rack/rack",
+			"license": "MIT",
+			"commit": "a36655e7796b2bba686a0984ba1d840096ce5f25",
+			"parent": "0b1722336d248d43e88671ca562938ff67adc699",
+			"changedLines": 19,
+			"note": "No later commit cites or reverts it: Drop support for `filename*` in th multipart parser. (#2398)"
+		},
+		{
+			"id": "php-composer-304107d",
+			"kind": "bug",
+			"language": "php",
+			"repo": "https://github.com/composer/composer",
+			"license": "MIT",
+			"commit": "304107dbc3cd361377c564e2f2f1dd5637f45914",
+			"parent": "c50807e2fab7cf05e664018e952f59bd6cb065a0",
+			"changedLines": 3,
+			"bug": {
+				"file": "src/Composer/Package/Version/VersionBumper.php",
+				"startLine": 76,
+				"endLine": 76,
+				"description": "The major-version regex {^([1-9]+|0\\.\\d+).*} stops at the first zero, so versions like 2025.1.x get the wrong major (\"2\") when bumping."
+			},
+			"fix": "b47b0b71a4c46d72bfdf9756f9d941aebc620fc3",
+			"source": "fix-cites-commit"
+		},
+		{
+			"id": "php-composer-dd54f29",
+			"kind": "bug",
+			"language": "php",
+			"repo": "https://github.com/composer/composer",
+			"license": "MIT",
+			"commit": "dd54f295fe859dd76e330994d54a86570f0dc89d",
+			"parent": "d56387edb7bbeb6dd67394d2f2c7dc199d50cde7",
+			"changedLines": 14,
+			"bug": {
+				"file": "src/Composer/Installer/InstallationManager.php",
+				"startLine": 467,
+				"endLine": 467,
+				"description": "waitOnPromises shows the progress bar only when output is decorated is inverted (isDecorated instead of !isDecorated), so progress handling breaks in the wrong mode."
+			},
+			"fix": "8874ca0e5a58c585a10a5092059d40e24d0818c8",
+			"source": "fix-cites-commit"
+		},
+		{
+			"id": "php-framework-0de8734",
+			"kind": "bug",
+			"language": "php",
+			"repo": "https://github.com/laravel/framework",
+			"license": "MIT",
+			"commit": "0de8734170de48926e5a65c44e898b7078a0da0e",
+			"parent": "9fed2b4a323d9fb74f37d735fadd8f058b0aa37f",
+			"changedLines": 7,
+			"bug": {
+				"file": "src/Illuminate/Console/Application.php",
+				"startLine": 98,
+				"endLine": 100,
+				"description": "Console run() binds the definition of $this->find($commandName) even when no command name is given, so \"php artisan --version\" fails."
+			},
+			"fix": "912a40979dba77f51348a3358e6f1751cd521df7",
+			"source": "fix-cites-commit"
+		},
+		{
+			"id": "php-framework-2155a63",
+			"kind": "bug",
+			"language": "php",
+			"repo": "https://github.com/laravel/framework",
+			"license": "MIT",
+			"commit": "2155a6330bca67e3e42dcc75c97cb359caf98b18",
+			"parent": "ea0ca86b43150edea3510b9d6da81b2fa752f94e",
+			"changedLines": 7,
+			"bug": {
+				"file": "src/Illuminate/Database/Eloquent/Builder.php",
+				"startLine": 1016,
+				"endLine": 1016,
+				"description": "paginate() uses ?? so a closure returning 0 for perPage is kept instead of falling back to the model default, causing a division by zero."
+			},
+			"fix": "1af7e221c6ea35f7da99a79a9b973da7e56a2a41",
+			"source": "fix-cites-commit"
+		},
+		{
+			"id": "php-framework-306e7e4",
+			"kind": "bug",
+			"language": "php",
+			"repo": "https://github.com/laravel/framework",
+			"license": "MIT",
+			"commit": "306e7e4225656e9f60b5c8d74827f9dc6b4c4a57",
+			"parent": "7a5127c6689a37ab0f190383d2b531323da71d03",
+			"changedLines": 67,
+			"bug": {
+				"file": "src/Illuminate/Routing/Exceptions/StreamedResponseException.php",
+				"startLine": 28,
+				"endLine": 28,
+				"description": "StreamedResponseException reads $originalException->message, a protected/undefined property on Throwable, instead of getMessage()."
+			},
+			"fix": "d6822c45bd7c2966af0cff70d45e621a64e5669c",
+			"source": "fix-cites-commit"
+		},
+		{
+			"id": "php-framework-bb7e7dd",
+			"kind": "bug",
+			"language": "php",
+			"repo": "https://github.com/laravel/framework",
+			"license": "MIT",
+			"commit": "bb7e7ddabdf5fdbc813f19b08ea15c0833a51bea",
+			"parent": "07ebd92a30f23c636cca2b0e97d4762087a4c451",
+			"changedLines": 83,
+			"bug": {
+				"file": "src/Illuminate/Events/Dispatcher.php",
+				"startLine": 582,
+				"endLine": 586,
+				"description": "queueHandler always calls viaConnection/viaQueue with $arguments[0], which is undefined for listeners queued without arguments (BC break, undefined index)."
+			},
+			"fix": "71fbb3027733ef95c7b6c39660b4902b0e249817",
+			"source": "fix-cites-commit"
+		},
+		{
+			"id": "php-composer-be7d9ab",
+			"kind": "clean",
+			"language": "php",
+			"repo": "https://github.com/composer/composer",
+			"license": "MIT",
+			"commit": "be7d9abc666e81e7d077fe0399faf048effbe655",
+			"parent": "12031542ba8e529925d1ffdc1714acf28a43758a",
+			"changedLines": 127,
+			"note": "No later commit cites or reverts it: Improve interactive package updates (#11990)"
+		},
+		{
+			"id": "php-guzzle-04ff56e",
+			"kind": "clean",
+			"language": "php",
+			"repo": "https://github.com/guzzle/guzzle",
+			"license": "MIT",
+			"commit": "04ff56e86bbd1af8ce754ed538cf02948586a23b",
+			"parent": "e37fdb8cadea10793d2c0685be77bee04f8b76d4",
+			"changedLines": 31,
+			"note": "No later commit cites or reverts it: [8.0] Remove dynamic call method (#3213)"
+		},
+		{
+			"id": "c-curl-195b63f",
+			"kind": "bug",
+			"language": "c-cpp",
+			"repo": "https://github.com/curl/curl",
+			"license": "curl",
+			"commit": "195b63f99c2fe3df4c4f73216c01fb2332e9b107",
+			"parent": "1deac31eba752536769e6eb48cee514d9ec85819",
+			"changedLines": 161,
+			"bug": {
+				"file": "lib/imap.c",
+				"startLine": 2317,
+				"endLine": 2317,
+				"description": "IMAP URL option parsing loops on *ptr without checking ptr for NULL, crashing (segfault) when no options are present."
+			},
+			"fix": "cf2051764c5acd745fb4693e9be78e89fb5dd0b5",
+			"source": "fix-cites-commit"
+		},
+		{
+			"id": "c-curl-23b0804",
+			"kind": "bug",
+			"language": "c-cpp",
+			"repo": "https://github.com/curl/curl",
+			"license": "curl",
+			"commit": "23b080401a25b34eb5889f7f1f66bb3e7657f195",
+			"parent": "c257831471a6cc6846aea7329fd7a2b4d8cb108a",
+			"changedLines": 30,
+			"bug": {
+				"file": "src/tool_getparam.c",
+				"startLine": 993,
+				"endLine": 993,
+				"description": "--rate accepts text after the count without the '/' unit separator, so \"2.5/s\" is parsed as 2 per hour instead of being rejected."
+			},
+			"fix": "121bdbaa4f325a7c74a38838a5c09861164e1a01",
+			"source": "fix-cites-commit"
+		},
+		{
+			"id": "c-curl-67d2802",
+			"kind": "bug",
+			"language": "c-cpp",
+			"repo": "https://github.com/curl/curl",
+			"license": "curl",
+			"commit": "67d2802deabd179552bf957d344b7dd74cbb64d8",
+			"parent": "96a822f6e2de3df00c94bd74a5981032678da70a",
+			"changedLines": 24,
+			"bug": {
+				"file": "lib/hostip.c",
+				"startLine": 547,
+				"endLine": 554,
+				"description": "curl: with USE_RESOLVE_ON_IPS a numeric IP literal sets addr to NULL without freeing the already-built address info, leaking memory."
+			},
+			"fix": "cba70628aefbfee68b329f199eace7ae950e2286",
+			"source": "fix-cites-commit"
+		},
+		{
+			"id": "c-curl-e200034",
+			"kind": "bug",
+			"language": "c-cpp",
+			"repo": "https://github.com/curl/curl",
+			"license": "curl",
+			"commit": "e200034425a7625b1bc65928ac6a42b6afe064e4",
+			"parent": "b499973c7bb9f8e7a5d12acf899a60a2dcdf4631",
+			"changedLines": 4,
+			"bug": {
+				"file": "src/tool_operate.c",
+				"startLine": 1847,
+				"endLine": 1847,
+				"description": "curl -q check uses || instead of &&, so the \"-q must be first\" condition misfires and ~/.curlrc handling for -q regresses."
+			},
+			"fix": "6dbc23cfd86bbf8c1616759068a5909ced3dcc99",
+			"source": "fix-cites-commit"
+		},
+		{
+			"id": "c-jq-b279713",
+			"kind": "bug",
+			"language": "c-cpp",
+			"repo": "https://github.com/jqlang/jq",
+			"license": "MIT",
+			"commit": "b279713e47c5950d786b84cb6f0c77fe1c691231",
+			"parent": "3504bd9a2a9e9cb1e4864b69821b446d15fab85d",
+			"changedLines": 86,
+			"bug": {
+				"file": "src/execute.c",
+				"startLine": 1079,
+				"endLine": 1079,
+				"description": "args2obj passes kk and vk to jv_object_get, which consumes them, so later loop iterations read freed memory and the final jv_free double-frees."
+			},
+			"fix": "3985b80ce50bd75c6eb5a97cb3348c3f835ca8e0",
+			"source": "fix-cites-commit"
+		},
+		{
+			"id": "c-libuv-2f82750",
+			"kind": "bug",
+			"language": "c-cpp",
+			"repo": "https://github.com/libuv/libuv",
+			"license": "MIT",
+			"commit": "2f8275009854599ec7de68dbef795e82b6b5fb30",
+			"parent": "e893cd682644e4b76589570251b18edbf957b81f",
+			"changedLines": 42,
+			"bug": {
+				"file": "src/unix/linux.c",
+				"startLine": 1408,
+				"endLine": 1409,
+				"description": "epoll loop returns when epoll_pwait reports 0 ready fds, even though the coarse clock means the timeout has not fully elapsed, so uv__io_poll returns too early."
+			},
+			"fix": "fc7475a4dd8144e3eda0bf103892d774d1b675e1",
+			"source": "fix-cites-commit"
+		},
+		{
+			"id": "c-jq-bd3c828",
+			"kind": "clean",
+			"language": "c-cpp",
+			"repo": "https://github.com/jqlang/jq",
+			"license": "MIT",
+			"commit": "bd3c828f9844d0f885881041779d6bbdcc1451f6",
+			"parent": "605836b2632aba936d002b5071e22997e0801d8c",
+			"changedLines": 93,
+			"note": "No later commit cites or reverts it: libm.h+builtin.c: add and use LIBM_DA and LIBM_DA_NO macros"
+		},
+		{
+			"id": "c-libuv-c6d43be",
+			"kind": "clean",
+			"language": "c-cpp",
+			"repo": "https://github.com/libuv/libuv",
+			"license": "MIT",
+			"commit": "c6d43bea09093545e0f199921b2d33548a2a1f85",
+			"parent": "31ea3411ccab6db63a3f573523be61f80f984d50",
+			"changedLines": 26,
+			"note": "No later commit cites or reverts it: unix,win: harmonize buffer checking"
+		},
+		{
+			"id": "swift-swift-nio-7124f09",
+			"kind": "bug",
+			"language": "swift",
+			"repo": "https://github.com/apple/swift-nio",
+			"license": "Apache-2.0",
+			"commit": "7124f0963a8054474676055ff4920455474ddbd5",
+			"parent": "767ea9ee09c4227d32f230c7e24bb9f5a6a5cfd9",
+			"changedLines": 59,
+			"bug": {
+				"file": "Sources/NIOFS/FileSystem.swift",
+				"startLine": 829,
+				"endLine": 838,
+				"description": "Parallel copyItem does not propagate early errors (e.g. destination exists), so the copy can wedge waiting for work that never completes."
+			},
+			"fix": "d963335ba01956badefd32d28d42f7c65d1bc1ad",
+			"source": "fix-cites-commit"
+		},
+		{
+			"id": "swift-alamofire-e68cfdf",
+			"kind": "clean",
+			"language": "swift",
+			"repo": "https://github.com/Alamofire/Alamofire",
+			"license": "MIT",
+			"commit": "e68cfdf9c5aa4e69f675198a3cf8bef72c7cdede",
+			"parent": "ce0fb463a8f95fc8363c99fab1ea197553af5dfe",
+			"changedLines": 138,
+			"note": "No later commit cites or reverts it: Add KeyPathEncoding to URLEncodedFormEncoder (#3689)"
+		},
+		{
+			"id": "swift-swift-argument-parser-fd8ea09",
+			"kind": "clean",
+			"language": "swift",
+			"repo": "https://github.com/apple/swift-argument-parser",
+			"license": "Apache-2.0",
+			"commit": "fd8ea096da4bf67a4f140b1be69dc99e910142bb",
+			"parent": "23d8d3a522577c24095f160bd512268fbaadc1f8",
+			"changedLines": 30,
+			"note": "No later commit cites or reverts it: Remove `@_implementationOnly` imports (#666)"
+		},
+		{
+			"id": "sql-dbt-utils-28d55dd",
+			"kind": "bug",
+			"language": "sql",
+			"repo": "https://github.com/dbt-labs/dbt-utils",
+			"license": "Apache-2.0",
+			"commit": "28d55dd2ce31943cf82ba53ad5b55cc6fc23e9b2",
+			"parent": "2a8f07bcbd02fb7a8c011298a1bdaf3e92759c14",
+			"changedLines": 28,
+			"bug": {
+				"file": "macros/sql/generate_surrogate_key.sql",
+				"startLine": 27,
+				"endLine": 31,
+				"description": "generate_surrogate_key skips concat for single-field lists, breaking surrogate key compatibility and null-handling behaviour across adapters (reverted)."
+			},
+			"fix": "34d762f28c64923046eb5dd2eb0dd258605fe619",
+			"source": "issue-linked-revert"
+		},
+		{
+			"id": "sql-dbt-utils-23ddc9e",
+			"kind": "clean",
+			"language": "sql",
+			"repo": "https://github.com/dbt-labs/dbt-utils",
+			"license": "Apache-2.0",
+			"commit": "23ddc9e1526416b6a8ceeb9a317ca75ba0e92acf",
+			"parent": "6ba7b660b1d1b4e3b41cb0cf6c3c0e4a70ae54e4",
+			"changedLines": 32,
+			"note": "No later commit cites or reverts it: get redshift external tables (#753)"
+		},
+		{
+			"id": "sql-pgmq-73ffbc4",
+			"kind": "clean",
+			"language": "sql",
+			"repo": "https://github.com/tembo-io/pgmq",
+			"license": "PostgreSQL",
+			"commit": "73ffbc4bc61265520b61545b8c46542452dbdb0f",
+			"parent": "e3d8fa0147e4e7e7bc86aead1723c2a518be5e06",
+			"changedLines": 48,
+			"note": "No later commit cites or reverts it: change placeholder type from identifier to string (#175)"
+		},
+		{
+			"id": "hcl-terraform-aws-eks-75db486",
+			"kind": "bug",
+			"language": "hcl",
+			"repo": "https://github.com/terraform-aws-modules/terraform-aws-eks",
+			"license": "Apache-2.0",
+			"commit": "75db486530459a04ce6eb2e4ed44b29d062de1b3",
+			"parent": "bfa5821113a2304f2637cc1f6aef35628d24b2e9",
+			"changedLines": 122,
+			"bug": {
+				"file": "modules/eks-managed-node-group/main.tf",
+				"startLine": 611,
+				"endLine": 611,
+				"description": "create_placement_group is true whenever EFA support is enabled (local.enable_efa_support || var.create_placement_group), so setting create_placement_group = false is ignored."
+			},
+			"fix": "f8468cfe126384ada061f842c2d437d815bdef3e",
+			"source": "issue-linked-fix"
+		},
+		{
+			"id": "hcl-terraform-aws-rds-a735414",
+			"kind": "bug",
+			"language": "hcl",
+			"repo": "https://github.com/terraform-aws-modules/terraform-aws-rds",
+			"license": "Apache-2.0",
+			"commit": "a735414c0b2d5c4835ccd51559e594a043e84e1c",
+			"parent": "e7ff6bd7500d0d9ca70e6dd21582e0d6d26ea6e1",
+			"changedLines": 378,
+			"bug": {
+				"file": "main.tf",
+				"startLine": 87,
+				"endLine": 87,
+				"description": "option_group_name is always passed to the instance, including for PostgreSQL where option groups are not supported, causing errors."
+			},
+			"fix": "696acbb237352988562f78b30897f29cfe8da58a",
+			"source": "issue-linked-fix"
+		},
+		{
+			"id": "hcl-terraform-aws-s3-bucket-e0d5788",
+			"kind": "bug",
+			"language": "hcl",
+			"repo": "https://github.com/terraform-aws-modules/terraform-aws-s3-bucket",
+			"license": "Apache-2.0",
+			"commit": "e0d5788f7884280f66c62734127efa7661462640",
+			"parent": "299ddffbb8e80e04d70e828f3e66e04d43d0cb47",
+			"changedLines": 50,
+			"bug": {
+				"file": "main.tf",
+				"startLine": 11,
+				"endLine": 11,
+				"description": "attach_policy omits var.attach_access_log_delivery_policy, so enabling only the access-log delivery policy never attaches a bucket policy."
+			},
+			"fix": "97e542bbcece748602ea46fd5e136f64a0064dac",
+			"source": "issue-linked-fix"
+		},
+		{
+			"id": "hcl-terraform-aws-vpc-6f51f34",
+			"kind": "bug",
+			"language": "hcl",
+			"repo": "https://github.com/terraform-aws-modules/terraform-aws-vpc",
+			"license": "Apache-2.0",
+			"commit": "6f51f34d9c91d62984ff985aad6b5ef03eb2a75a",
+			"parent": "57323d9cfcdff7f14dc2fae8175157a5444a6623",
+			"changedLines": 7,
+			"bug": {
+				"file": "main.tf",
+				"startLine": 13,
+				"endLine": 13,
+				"description": "The NAT gateway count includes len_intra_subnets, so intra subnets (which have no internet route) inflate the number of NAT gateways provisioned."
+			},
+			"fix": "1e36f9f8a01eb26be83d8e1ce2227a6890390b0e",
+			"source": "issue-linked-fix"
+		},
+		{
+			"id": "hcl-terraform-aws-vpc-77df552",
+			"kind": "bug",
+			"language": "hcl",
+			"repo": "https://github.com/terraform-aws-modules/terraform-aws-vpc",
+			"license": "Apache-2.0",
+			"commit": "77df552a8aa43bb3711243a3a5ef3e29f70a4068",
+			"parent": "47e101dc71818902de9bf8967c22fdbb42cd540d",
+			"changedLines": 2,
+			"bug": {
+				"file": "main.tf",
+				"startLine": 1024,
+				"endLine": 1024,
+				"description": "Egress-only IPv6 routes are created per NAT gateway even when there are no private subnets, failing or creating routes for route tables that do not exist."
+			},
+			"fix": "8701204c28a0ff984c5ade71400c6208c6953bfc",
+			"source": "issue-linked-fix"
+		},
+		{
+			"id": "hcl-terraform-aws-vpc-a837be1",
+			"kind": "bug",
+			"language": "hcl",
+			"repo": "https://github.com/terraform-aws-modules/terraform-aws-vpc",
+			"license": "Apache-2.0",
+			"commit": "a837be12882c8f74984620752937b4806da2d6d4",
+			"parent": "e4768508a17f79337f9f1e48ebf47ee885b98c1f",
+			"changedLines": 4,
+			"bug": {
+				"file": "modules/vpc-endpoints/main.tf",
+				"startLine": 41,
+				"endLine": 41,
+				"description": "dns_record_ip_type is read from dns_options.value.dns_options.dns_record_ip_type, a path that does not exist, so the configured value is always dropped (null)."
+			},
+			"fix": "7a28ce8ec6a17a8ca52710e47763f3a52c155110",
+			"source": "issue-linked-fix"
+		},
+		{
+			"id": "hcl-terraform-aws-rds-2b9aa0c",
+			"kind": "clean",
+			"language": "hcl",
+			"repo": "https://github.com/terraform-aws-modules/terraform-aws-rds",
+			"license": "Apache-2.0",
+			"commit": "2b9aa0c7e35656396ae01d8a8a8c2809a0c26374",
+			"parent": "397ac22ea96a2d77a673bd66e4568d1d875262a2",
+			"changedLines": 34,
+			"note": "No later commit cites or reverts it: feat: Add new parameter monitoring_role_description (#350)"
+		},
+		{
+			"id": "hcl-terraform-aws-s3-bucket-46d5a85",
+			"kind": "clean",
+			"language": "hcl",
+			"repo": "https://github.com/terraform-aws-modules/terraform-aws-s3-bucket",
+			"license": "Apache-2.0",
+			"commit": "46d5a85e9c7bde1b753addb74da463ccef7741c5",
+			"parent": "9138a96765387b4f862f52cfb91e4e29cf65d7bf",
+			"changedLines": 85,
+			"note": "No later commit cites or reverts it: feat: ALB/NLB log delivery support (#96)"
+		},
+		{
+			"id": "hcl-terraform-aws-vpc-5446e1c",
+			"kind": "clean",
+			"language": "hcl",
+			"repo": "https://github.com/terraform-aws-modules/terraform-aws-vpc",
+			"license": "Apache-2.0",
+			"commit": "5446e1c86a6341beef4c58445890c4b9fc96366f",
+			"parent": "0ea6ffa93f4673c00b0702e4c399d32838beac09",
+			"changedLines": 73,
+			"note": "No later commit cites or reverts it: feat: Adding VPC endpoint for DMS (#564)"
+		},
+		{
+			"id": "yaml-timescaledb-4b0aaa4",
+			"kind": "bug",
+			"language": "yaml",
+			"repo": "https://github.com/timescale/timescaledb",
+			"license": "Apache-2.0",
+			"commit": "4b0aaa4fcfc9d6f7676117e20c6b269e9735d429",
+			"parent": "0c2a92f6a5235e2a0b273823f70c3b48e7d36ea0",
+			"changedLines": 186,
+			"bug": {
+				"file": ".github/workflows/label-handling.yaml",
+				"startLine": 87,
+				"endLine": 87,
+				"description": "The PostgreSQL version regex expects the version on the same line as the label, so versions on the next line of the issue form are never matched."
+			},
+			"fix": "f00020fddc21d712e0a0920ef32303d8d7c0f79c",
+			"source": "fix-cites-commit"
+		},
+		{
+			"id": "yaml-tokio-18f7448",
+			"kind": "bug",
+			"language": "yaml",
+			"repo": "https://github.com/tokio-rs/tokio",
+			"license": "MIT",
+			"commit": "18f7448199444f6c1a3bd0b4ffe2a94edc42c26a",
+			"parent": "decfd115662ee9711be876b381b08d0e39ede9e8",
+			"changedLines": 30,
+			"bug": {
+				"file": ".github/workflows/uring-kernel-version-test.yml",
+				"startLine": 132,
+				"endLine": 132,
+				"description": "The job only greps the QEMU log for \"test result: FAILED\", so a test binary killed before printing a summary leaves the job green."
+			},
+			"fix": "d81db549c690ef019f7b28ae0c4c52c7e67be932",
+			"source": "fix-cites-commit"
+		},
+		{
+			"id": "yaml-argo-helm-87f7176",
+			"kind": "bug",
+			"language": "yaml",
+			"repo": "https://github.com/argoproj/argo-helm",
+			"license": "Apache-2.0",
+			"commit": "87f717656a2a10af0277d3df6805a0c89ae85a27",
+			"parent": "510261328f083edfb206f85da8c6be7898ac9762",
+			"changedLines": 80,
+			"bug": {
+				"file": "charts/argo-cd/templates/argocd-server/service.yaml",
+				"startLine": 20,
+				"endLine": 20,
+				"description": "server.service.externalIPs is rendered with toYaml on a single line instead of indented as a YAML list under externalIPs, producing invalid Kubernetes Service YAML."
+			},
+			"fix": "05cd310f9ce7c1d15623de7446f7c477d6491a9f",
+			"source": "issue-linked-fix"
+		},
+		{
+			"id": "yaml-argo-helm-5d275e3",
+			"kind": "clean",
+			"language": "yaml",
+			"repo": "https://github.com/argoproj/argo-helm",
+			"license": "Apache-2.0",
+			"commit": "5d275e3d238c4e8a227170243399fc49a410e7b1",
+			"parent": "eb1e6695e1520368e49709e95193aee05b3bb1fb",
+			"changedLines": 17,
+			"note": "No later commit cites or reverts it: feat(argo-cd): Add serviceAnnotations support for AWS ALB gRPC service (#3583)"
+		},
+		{
+			"id": "yaml-helm-charts-73659a6",
+			"kind": "clean",
+			"language": "yaml",
+			"repo": "https://github.com/prometheus-community/helm-charts",
+			"license": "Apache-2.0",
+			"commit": "73659a60c5b17456a65954d3f0abdacf7f5707d6",
+			"parent": "559054337443e35fd933efe9b2ac066e03e8f05b",
+			"changedLines": 16,
+			"note": "No later commit cites or reverts it: Remove non existant maintainer (#6253)"
+		},
+		{
+			"id": "sh-install-8f22b74",
+			"kind": "bug",
+			"language": "bash",
+			"repo": "https://github.com/Homebrew/install",
+			"license": "BSD-2-Clause",
+			"commit": "8f22b74e637c9c5cc556050d0c98b6b83969017d",
+			"parent": "5ffcdbba6c207e3f4f0581a400e327cd35d7d3d9",
+			"changedLines": 7,
+			"bug": {
+				"file": "install.sh",
+				"startLine": 322,
+				"endLine": 332,
+				"description": "The Rosetta advice check tests -n HOMEBREW_ON_LINUX (Linux) instead of -z, so arm64 macOS users get a terse unsupported-processor error instead of Rosetta advice."
+			},
+			"fix": "31ca11aad82c7e650fc6e10e6fd229643f7b8ac7",
+			"source": "fix-cites-commit"
+		},
+		{
+			"id": "sh-nvm-2d692d9",
+			"kind": "bug",
+			"language": "bash",
+			"repo": "https://github.com/nvm-sh/nvm",
+			"license": "MIT",
+			"commit": "2d692d9d7863844d9e5c499faf423b350235f72d",
+			"parent": "8aebf863294ef3a21e2790c01af16405213381de",
+			"changedLines": 290,
+			"bug": {
+				"file": "nvm.sh",
+				"startLine": 1332,
+				"endLine": 1348,
+				"description": "The non-iojs guard compares \"_${STRIPPED_IOJS_VERSION}\" with \"${IOJS_VERSION}\" without the \"_\" prefix, so it almost never matches and non-iojs versions fall through."
+			},
+			"fix": "53e6244aa6d921ad55cea97174066b85a29d52a8",
+			"source": "fix-cites-commit"
+		},
+		{
+			"id": "sh-nvm-4fdef42",
+			"kind": "bug",
+			"language": "bash",
+			"repo": "https://github.com/nvm-sh/nvm",
+			"license": "MIT",
+			"commit": "4fdef427e4b1d563570ba5992bdbe7d7e23f025b",
+			"parent": "d9b11ba20843c8bc10772157571a67b9076b7ba5",
+			"changedLines": 94,
+			"bug": {
+				"file": "nvm.sh",
+				"startLine": 2918,
+				"endLine": 2926,
+				"description": "The -s/-b conflict error calls \"nvm err\" (the nvm command with subcommand err) instead of the nvm_err helper, so the error message is never shown."
+			},
+			"fix": "6f428a10bbc0f8dea69fbb5ca9d841ecd7655415",
+			"source": "fix-cites-commit"
+		},
+		{
+			"id": "sh-nvm-7bce6c6",
+			"kind": "bug",
+			"language": "bash",
+			"repo": "https://github.com/nvm-sh/nvm",
+			"license": "MIT",
+			"commit": "7bce6c6c687420c54fd314157cff305b7adb98b5",
+			"parent": "fb2f1ac627c7e3e3ccfdcbd2408e89b2db97f6ba",
+			"changedLines": 27,
+			"bug": {
+				"file": "nvm.sh",
+				"startLine": 1751,
+				"endLine": 1754,
+				"description": "Iterating over \"$LINKS\" in quotes runs the loop once with all links joined, breaking reinstall-packages for linked packages."
+			},
+			"fix": "be5e8de0c8bed35518612282e08f84e2d82e8ff5",
+			"source": "fix-cites-commit"
+		},
+		{
+			"id": "sh-nvm-ea12784",
+			"kind": "bug",
+			"language": "bash",
+			"repo": "https://github.com/nvm-sh/nvm",
+			"license": "MIT",
+			"commit": "ea127846290b1126556e256031383d171a4e38d8",
+			"parent": "f1f11e3b7aaf586e1508c3a3809bcc83327ffbea",
+			"changedLines": 19,
+			"bug": {
+				"file": "nvm.sh",
+				"startLine": 1333,
+				"endLine": 1333,
+				"description": "\"return $A || $B\" only returns the first exit code (return always succeeds), so io.js remote listing failures are silently swallowed."
+			},
+			"fix": "a937cb595ed9f61cd8ae7fa7fc1c77d1f2d2b077",
+			"source": "fix-cites-commit"
+		},
+		{
+			"id": "sh-nvm-ef7fc2f",
+			"kind": "bug",
+			"language": "bash",
+			"repo": "https://github.com/nvm-sh/nvm",
+			"license": "MIT",
+			"commit": "ef7fc2f2c06ad75fe7fbabf28d427561ae7b007d",
+			"parent": "b64e5474ea3a271ffd0fe79c4cd1c19150636fc2",
+			"changedLines": 142,
+			"bug": {
+				"file": "nvm.sh",
+				"startLine": 1969,
+				"endLine": 1969,
+				"description": "Alpine detection sets NVM_ARCH to x64-musl unconditionally, giving ARM Alpine machines the wrong (x64) binary architecture."
+			},
+			"fix": "39e71eab492fa882782c8f59a2efbb27d9b839b5",
+			"source": "fix-cites-commit"
+		},
+		{
+			"id": "sh-dehydrated-ce9eb30",
+			"kind": "clean",
+			"language": "bash",
+			"repo": "https://github.com/dehydrated-io/dehydrated",
+			"license": "MIT",
+			"commit": "ce9eb300e25e6a0b711854547e08ce740aa8c88c",
+			"parent": "9cfcd66f156f75f130a065164b1a27e87e9246c2",
+			"changedLines": 25,
+			"note": "No later commit cites or reverts it: implemented domain validation timeout"
+		},
+		{
+			"id": "sh-nvm-abe5e30",
+			"kind": "clean",
+			"language": "bash",
+			"repo": "https://github.com/nvm-sh/nvm",
+			"license": "MIT",
+			"commit": "abe5e30a9da588b74eac09e59bd50fc6a0b60c4d",
+			"parent": "4c4b0d64ed9cf482a5502395873688146b49caee",
+			"changedLines": 16,
+			"note": "No later commit cites or reverts it: [shellcheck] remove duplicate function"
+		},
+		{
+			"id": "sh-pyenv-c1674cd",
+			"kind": "clean",
+			"language": "bash",
+			"repo": "https://github.com/pyenv/pyenv",
+			"license": "MIT",
+			"commit": "c1674cd5522ddb3573673ed851b29429bcaf78ac",
+			"parent": "4971d9e35e0ebe94a7b2d8e42d6590b6fc4fb7e7",
+			"changedLines": 24,
+			"note": "No later commit cites or reverts it: Detect shell"
+		}
+	]
+}

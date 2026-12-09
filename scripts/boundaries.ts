@@ -45,6 +45,7 @@ export const allowedDependencies: Record<string, readonly string[]> = {
 		"@hunkyard/core",
 		"@hunkyard/git",
 		"@hunkyard/storage",
+		"zod",
 	],
 };
 
