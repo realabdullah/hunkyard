@@ -14,6 +14,7 @@ export default defineConfig({
 	},
 	test: {
 		include: ["packages/*/src/**/*.test.ts", "apps/*/src/**/*.test.ts", "scripts/**/*.test.ts"],
-		testTimeout: 15_000,
+		// Windows runners run Git and SQLite fixtures about ten times slower.
+		testTimeout: process.platform === "win32" ? 45_000 : 15_000,
 	},
 });
