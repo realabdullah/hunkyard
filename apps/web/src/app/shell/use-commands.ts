@@ -5,12 +5,6 @@ import { sessionTitle, statusText, timeAgo } from "../workspace/session-text";
 import { useWorkspace } from "../workspace/Workspace";
 import type { Appearance } from "./appearance";
 
-/** Until C6 brings Settings over, models and privacy are edited in the current UI. */
-const openCurrentSettings = () => window.location.assign("/");
-
-/** Publishing, export and delete arrive with C6; until then the current UI opens the same review. */
-const openCurrentReview = (id: string) => window.location.assign(`/#session=${id}`);
-
 export const useCommands = ({
 	appearance,
 	update,
@@ -20,9 +14,8 @@ export const useCommands = ({
 	update: (patch: Partial<Appearance>) => void;
 	showKeys: () => void;
 }) => {
-	const { sessions, go, disconnect, view, screenCommands } = useWorkspace();
+	const { sessions, go, disconnect, screenCommands } = useWorkspace();
 	const list = sessions.state === "ready" ? sessions.value : [];
-	const reviewId = view.kind === "review" ? view.id : null;
 	return useMemo<Command[]>(
 		() => [
 			{
@@ -33,19 +26,14 @@ export const useCommands = ({
 				shortcut: shortcut("newReview"),
 				onSelect: () => go({ kind: "start" }),
 			},
-			...(reviewId
-				? [
-						{
-							id: "current-ui",
-							label: "Publish, export or delete this review",
-							detail: "Opens in the current UI",
-							group: "Review",
-							icon: "arrowRight",
-							keywords: ["github", "export", "delete", "rules"],
-							onSelect: () => openCurrentReview(reviewId),
-						} satisfies Command,
-					]
-				: []),
+			{
+				id: "history",
+				label: "Review history",
+				group: "Review",
+				icon: "clock",
+				keywords: ["sessions", "storage", "retention", "delete", "export"],
+				onSelect: () => go({ kind: "history" }),
+			},
 			...screenCommands,
 			...list.map(
 				(session): Command => ({
@@ -70,16 +58,31 @@ export const useCommands = ({
 			},
 			{ id: "keys", label: "Keyboard shortcuts", group: "Help", icon: "keyboard", shortcut: shortcut("keys"), onSelect: showKeys },
 			{
-				id: "settings",
+				id: "settings-models",
 				label: "Models and privacy",
-				detail: "Opens in the current UI",
 				group: "Settings",
 				icon: "settings",
-				keywords: ["cloud", "consent", "local"],
-				onSelect: openCurrentSettings,
+				keywords: ["cloud", "consent", "local", "provider", "key", "token"],
+				onSelect: () => go({ kind: "settings", tab: "models" }),
+			},
+			{
+				id: "settings-tuning",
+				label: "Review defaults and routing",
+				group: "Settings",
+				icon: "settings",
+				keywords: ["concurrency", "retries", "budget", "cost", "queue", "routing"],
+				onSelect: () => go({ kind: "settings", tab: "tuning" }),
+			},
+			{
+				id: "settings-rules",
+				label: "Rules and learned rules",
+				group: "Settings",
+				icon: "shield",
+				keywords: ["policy", "instructions", "agents", "learned"],
+				onSelect: () => go({ kind: "settings", tab: "rules" }),
 			},
 			{ id: "disconnect", label: "Disconnect this tab", group: "Settings", icon: "unplug", onSelect: disconnect },
 		],
-		[list, reviewId, screenCommands, go, disconnect, appearance.moreContrast, update, showKeys],
+		[list, screenCommands, go, disconnect, appearance.moreContrast, update, showKeys],
 	);
 };

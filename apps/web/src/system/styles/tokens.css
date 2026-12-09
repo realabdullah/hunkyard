@@ -23,6 +23,7 @@
 		--ink-hover: light-dark(oklch(0.31 0.012 240), oklch(0.86 0.005 235));
 		--on-ink: light-dark(oklch(0.99 0.002 230), oklch(0.18 0.006 235));
 		--focus: var(--ink);
+		--focus-ring: color-mix(in oklch, var(--focus) 16%, transparent);
 
 		/* Hue is spent only on severity, diff and privacy. `-strong` is the text and fill step; `-bg` the tint. */
 		--high: light-dark(oklch(0.57 0.19 27), oklch(0.7 0.17 27));
@@ -148,6 +149,7 @@
 			--high-strong: light-dark(oklch(0.45 0.19 27), oklch(0.82 0.12 27));
 			--private: light-dark(oklch(0.45 0.1 172), oklch(0.82 0.09 172));
 			--edge: light-dark(oklch(0.25 0.02 240 / 0.38), oklch(1 0 0 / 0.32));
+			--focus-ring: color-mix(in oklch, var(--focus) 28%, transparent);
 			--e1: 0 0 0 1px var(--edge), 0 1px 2px light-dark(oklch(0.25 0.02 240 / 0.08), oklch(0 0 0 / 0.3));
 			--e2: 0 0 0 1px var(--edge), 0 20px 48px -16px light-dark(oklch(0.25 0.03 240 / 0.3), oklch(0 0 0 / 0.75));
 		}

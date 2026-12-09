@@ -22,7 +22,7 @@ const problemTitle = (data: unknown) => {
 const readJson = (response: Response): Promise<unknown> => response.json().catch(() => undefined);
 
 /** One call to the local server: bearer token and CSRF header in, a schema-checked body out. */
-export const request = async <T>(path: string, schema: Parser<T>, init?: { method?: "GET" | "POST"; body?: unknown }): Promise<T> => {
+export const request = async <T>(path: string, schema: Parser<T>, init?: { method?: "GET" | "POST" | "DELETE"; body?: unknown }): Promise<T> => {
 	let response: Response;
 	try {
 		response = await fetch(`/api/v1${path}`, {

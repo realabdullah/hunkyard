@@ -1,5 +1,5 @@
 import type { createReviewService } from "@hunkyard/core";
-import type { ModelTarget } from "@hunkyard/domain";
+import type { ModelTarget, PolicyResponse } from "@hunkyard/domain";
 import { type Route, routeFor } from "../http";
 
 export type ApiDependencies = {
@@ -7,7 +7,8 @@ export type ApiDependencies = {
 	token: string;
 	origin: string;
 	target: () => Promise<ModelTarget>;
-	configure: (model: unknown, allowCloud?: boolean) => Promise<ModelTarget>;
+	configure: (model: unknown, allowCloud?: boolean, extra?: { review?: unknown; rules?: string[] | undefined }) => Promise<ModelTarget>;
+	policy?: () => Promise<PolicyResponse>;
 	probe: () => Promise<unknown>;
 	probeCapabilities?: () => Promise<unknown>;
 	listModels?: (input: { provider: ModelTarget["provider"]; endpoint: string }) => Promise<string[]>;

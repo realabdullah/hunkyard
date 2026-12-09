@@ -4,9 +4,10 @@ import type { Command } from "../../system";
 import { errorMessage } from "../api/client";
 import { fetchHealth, fetchSessions } from "../api/endpoints";
 import { launchRequest } from "../api/token";
+import type { SettingsTab } from "../settings/SettingsView";
 import { useReviewPlan } from "./use-review-plan";
 
-export type View = { kind: "start" } | { kind: "review"; id: string };
+export type View = { kind: "start" } | { kind: "review"; id: string } | { kind: "history" } | { kind: "settings"; tab?: SettingsTab };
 
 /** A value loaded from the server, with the three states every screen has to draw. */
 export type Loaded<T> = { state: "loading" } | { state: "error"; message: string } | { state: "ready"; value: T };

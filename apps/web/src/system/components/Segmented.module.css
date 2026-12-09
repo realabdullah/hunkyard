@@ -1,11 +1,12 @@
 .group {
 	display: inline-flex;
+	align-items: stretch;
+	width: fit-content;
 	min-width: 0;
 	border: 0;
-	gap: var(--space-0);
-	height: var(--control-h);
-	padding: 3px;
-	border-radius: var(--radius-md);
+	gap: var(--space-1);
+	padding: var(--space-1);
+	border-radius: calc(var(--radius-md) + 1px);
 	background: var(--sunk);
 	box-shadow: inset 0 0 0 1px var(--line);
 }
@@ -15,8 +16,10 @@
 	display: inline-flex;
 	cursor: pointer;
 	align-items: center;
+	justify-content: center;
 	gap: var(--space-1h);
-	padding-inline: calc(var(--control-pad) - 2px);
+	min-height: calc(var(--control-h) - var(--space-1h));
+	padding: var(--space-1) var(--space-3);
 	border-radius: calc(var(--radius-md) - 3px);
 	font-size: var(--text-sm);
 	font-weight: var(--weight-medium);
@@ -58,11 +61,11 @@
 }
 
 .sm {
-	height: var(--control-h-sm);
-	padding: 2px;
+	padding: var(--space-1);
 }
 
 .sm .segment {
-	padding-inline: var(--space-2);
+	min-height: calc(var(--control-h-sm) - var(--space-1));
+	padding: var(--space-1) var(--space-3);
 	font-size: var(--text-xs);
 }

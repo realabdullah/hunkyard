@@ -7,14 +7,24 @@ import styles from "./Shell.module.css";
 const shownInMenu = 6;
 const separator: MenuEntry = "separator";
 
-/** The repository and where you are in it; the menu moves between Start and recent reviews. */
+const placeFor = (view: ReturnType<typeof useWorkspace>["view"], currentTitle: string | null) => {
+	if (view.kind === "review") return currentTitle ?? "Review";
+	if (view.kind === "history") return "History";
+	if (view.kind === "settings") return "Settings";
+	return null;
+};
+
+/** The repository and where you are in it; the menu moves between Start, History, Settings and recent reviews. */
 export const WorkspaceNav = ({ openPalette }: { openPalette: () => void }) => {
 	const { health, sessions, view, go } = useWorkspace();
 	const name = health.state === "ready" ? (health.value.name ?? "This repository") : "Hunkyard";
 	const list = sessions.state === "ready" ? sessions.value : [];
 	const current = view.kind === "review" ? list.find((session) => session.id === view.id) : undefined;
+	const placeLabel = placeFor(view, current ? sessionTitle(current) : null);
 	const entries: MenuEntry[] = [
 		{ id: "start", label: "New review", icon: "plus", shortcut: shortcut("newReview"), onSelect: () => go({ kind: "start" }) },
+		{ id: "history", label: "History", icon: "clock", onSelect: () => go({ kind: "history" }) },
+		{ id: "settings", label: "Settings", icon: "settings", onSelect: () => go({ kind: "settings" }) },
 		...(list.length ? [separator] : []),
 		...list.slice(0, shownInMenu).map(
 			(session): MenuEntry => ({
@@ -34,12 +44,12 @@ export const WorkspaceNav = ({ openPalette }: { openPalette: () => void }) => {
 			trigger={(props) => (
 				<button {...props} type="button" className={styles.nav}>
 					<span className={styles.repo}>{name}</span>
-					{view.kind === "review" && (
+					{placeLabel && (
 						<>
 							<span className={styles.slash} aria-hidden="true">
 								/
 							</span>
-							<span className={styles.place}>{current ? sessionTitle(current) : "Review"}</span>
+							<span className={styles.place}>{placeLabel}</span>
 						</>
 					)}
 					<Icon name="chevronDown" size={14} className={styles.chevron} />

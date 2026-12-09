@@ -16,83 +16,125 @@ type CommandArgs = {
 	discussReview: () => void;
 	finish: () => void;
 	recapture: () => void;
+	exportReview: () => void;
+	deleteReview: () => void;
+	openPullRequest?: (() => void) | undefined;
 };
 
 const startedAt = (run: ReviewSession) => new Date(run.startedAt ?? run.createdAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
+
+type CommandHandlers = Pick<CommandArgs, "actions" | "discussReview" | "finish" | "recapture" | "exportReview" | "deleteReview" | "openPullRequest">;
+
+const runHistoryCommands = (runs: ReviewSession[], session: ReviewSession, handlers: { current: CommandHandlers }): Command[] => {
+	if (runs.length <= 1) return [];
+	return [...runs].reverse().map((run, index) => ({
+		id: `run-${runIdOf(run)}`,
+		label: `Run ${runs.length - index} · ${startedAt(run)}${index === 0 ? " (latest)" : ""}`,
+		detail: `${run.findings.length} finding${run.findings.length === 1 ? "" : "s"}`,
+		group: "Runs",
+		icon: runIdOf(run) === runIdOf(session) ? "check" : "clock",
+		onSelect: () => handlers.current.actions.chooseRun(index === 0 ? null : runIdOf(run)),
+	}));
+};
+
+const rerunCommands = (idle: boolean, hasPr: boolean, handlers: { current: CommandHandlers }): Command[] => {
+	if (!idle) return [];
+	const list: Command[] = [
+		{
+			id: "rerun",
+			label: "Review the same code again",
+			detail: "Same snapshot, today’s settings",
+			group: "Review",
+			icon: "undo",
+			onSelect: () => void handlers.current.actions.rerun(null),
+		},
+	];
+	if (!hasPr) {
+		list.push({
+			id: "recapture",
+			label: "Capture again and review…",
+			detail: "Freezes your latest changes first",
+			group: "Review",
+			icon: "play",
+			onSelect: () => handlers.current.recapture(),
+		});
+	}
+	return list;
+};
 
 /**
  * What can be done to the review as a whole, offered twice from one list: in the run menu on the status card and in the
  * command palette. Runs are listed newest first; picking an older one shows it as it was.
  */
-export const useReviewCommands = ({ session, runs, live, historical, busy, actions, discussReview, finish, recapture }: CommandArgs) => {
+export const useReviewCommands = ({
+	session,
+	runs,
+	live,
+	historical,
+	busy,
+	actions,
+	discussReview,
+	finish,
+	recapture,
+	exportReview,
+	deleteReview,
+	openPullRequest,
+}: CommandArgs) => {
 	const { setScreenCommands } = useWorkspace();
 	// Handlers change every render; reading them through a ref keeps the list (and the palette it feeds) stable between loads.
-	const handlers = useRef({ actions, discussReview, finish, recapture });
-	handlers.current = { actions, discussReview, finish, recapture };
+	const handlers = useRef<CommandHandlers>({ actions, discussReview, finish, recapture, exportReview, deleteReview, openPullRequest });
+	handlers.current = { actions, discussReview, finish, recapture, exportReview, deleteReview, openPullRequest };
 	const idle = !live && !busy;
+	const hasPr = Boolean(session.snapshot.pullRequest);
 	const commands = useMemo<Command[]>(() => {
-		const runCommands = [...runs].reverse().map(
-			(run, index): Command => ({
-				id: `run-${runIdOf(run)}`,
-				label: `Run ${runs.length - index} · ${startedAt(run)}${index === 0 ? " (latest)" : ""}`,
-				detail: `${run.findings.length} finding${run.findings.length === 1 ? "" : "s"}`,
-				group: "Runs",
-				icon: runIdOf(run) === runIdOf(session) ? "check" : "clock",
-				onSelect: () => handlers.current.actions.chooseRun(index === 0 ? null : runIdOf(run)),
-			}),
-		);
-		return [
+		const items: Command[] = [
 			{ id: "discuss-review", label: "Discuss the whole review", group: "Review", icon: "search", onSelect: () => handlers.current.discussReview() },
-			...(historical
-				? []
-				: [
-						{
-							id: "verdict",
-							label: "Finish: approve or request changes",
-							group: "Review",
-							icon: "check",
-							shortcut: shortcut("verdict"),
-							onSelect: () => handlers.current.finish(),
-						} satisfies Command,
-					]),
-			...(live && !historical
-				? [
-						{
-							id: "stop",
-							label: "Stop the review",
-							group: "Review",
-							icon: "close",
-							onSelect: () => void handlers.current.actions.cancel(),
-						} satisfies Command,
-					]
-				: []),
-			...(idle
-				? [
-						{
-							id: "rerun",
-							label: "Review the same code again",
-							detail: "Same snapshot, today’s settings",
-							group: "Review",
-							icon: "undo",
-							onSelect: () => void handlers.current.actions.rerun(null),
-						} satisfies Command,
-						...(session.snapshot.pullRequest
-							? []
-							: [
-									{
-										id: "recapture",
-										label: "Capture again and review…",
-										detail: "Freezes your latest changes first",
-										group: "Review",
-										icon: "play",
-										onSelect: () => handlers.current.recapture(),
-									} satisfies Command,
-								]),
-					]
-				: []),
-			...(runs.length > 1 ? runCommands : []),
 		];
-	}, [historical, idle, live, runs, session]);
+		if (hasPr) {
+			items.push({
+				id: "pull-request",
+				label: "Pull request & GitHub publish…",
+				group: "Review",
+				icon: "external",
+				keywords: ["github", "pr", "publish", "refresh"],
+				onSelect: () => handlers.current.openPullRequest?.(),
+			});
+		}
+		if (!historical) {
+			items.push({
+				id: "verdict",
+				label: "Finish: approve or request changes",
+				group: "Review",
+				icon: "check",
+				shortcut: shortcut("verdict"),
+				onSelect: () => handlers.current.finish(),
+			});
+		}
+		if (live && !historical) {
+			items.push({ id: "stop", label: "Stop the review", group: "Review", icon: "close", onSelect: () => void handlers.current.actions.cancel() });
+		}
+		items.push(...rerunCommands(idle, hasPr, handlers));
+		items.push({
+			id: "export-review",
+			label: "Export review JSON…",
+			group: "Review",
+			icon: "download",
+			keywords: ["download", "diagnostic"],
+			onSelect: () => handlers.current.exportReview(),
+		});
+		if (!live) {
+			items.push({
+				id: "delete-review",
+				label: "Delete this review…",
+				group: "Review",
+				icon: "trash",
+				keywords: ["remove"],
+				onSelect: () => handlers.current.deleteReview(),
+			});
+		}
+		items.push(...runHistoryCommands(runs, session, handlers));
+		return items;
+	}, [hasPr, historical, idle, live, runs, session]);
 
 	useEffect(() => {
 		setScreenCommands(commands);

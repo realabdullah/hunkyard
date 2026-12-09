@@ -3,7 +3,9 @@ import { ToastProvider } from "../system";
 import { unauthorizedEvent } from "./api/client";
 import { currentToken, setToken } from "./api/token";
 import { Connect } from "./connect/Connect";
+import { HistoryView } from "./history/HistoryView";
 import { ReviewWorkspace } from "./review/ReviewWorkspace";
+import { SettingsView } from "./settings/SettingsView";
 import { Shell } from "./shell/Shell";
 import { StartReview } from "./start/StartReview";
 import { useWorkspace, WorkspaceProvider } from "./workspace/Workspace";
@@ -11,6 +13,8 @@ import { useWorkspace, WorkspaceProvider } from "./workspace/Workspace";
 const Screen = () => {
 	const { view } = useWorkspace();
 	if (view.kind === "review") return <ReviewWorkspace key={view.id} id={view.id} />;
+	if (view.kind === "history") return <HistoryView />;
+	if (view.kind === "settings") return <SettingsView key={view.tab ?? "models"} initialTab={view.tab} />;
 	return <StartReview />;
 };
 

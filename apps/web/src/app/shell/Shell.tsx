@@ -21,6 +21,16 @@ const hintsByView: Record<Workspace["view"]["kind"], { id: ShortcutId; text: str
 	],
 	// The review draws its own hints on the map, beside its zoom controls.
 	review: [],
+	history: [
+		{ id: "newReview", text: "new review" },
+		{ id: "palette", text: "commands" },
+		{ id: "keys", text: "keys" },
+	],
+	settings: [
+		{ id: "newReview", text: "new review" },
+		{ id: "palette", text: "commands" },
+		{ id: "keys", text: "keys" },
+	],
 };
 
 /** On Start the destinations are the planned reviewers'; on a review, the target it ran with. */

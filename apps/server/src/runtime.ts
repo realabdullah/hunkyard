@@ -9,6 +9,7 @@ import {
 	probeModelCapabilities,
 } from "@hunkyard/agents";
 import {
+	globalRules,
 	loadAuthorizedProviderSecret,
 	loadReviewOptions,
 	loadTarget,
@@ -164,7 +165,14 @@ export const startServer = async (cwd: string, port = 4317, options: RuntimeOpti
 		origin,
 		workspaceName: basename(root),
 		target: () => loadTarget(root),
-		configure: (model, allowCloud) => updateConfig(root, allowCloud === undefined ? { model } : { model, allowCloud }),
+		configure: (model, allowCloud, extra) =>
+			updateConfig(root, {
+				...(model !== undefined ? { model } : {}),
+				...(allowCloud !== undefined ? { allowCloud } : {}),
+				...(extra?.review !== undefined ? { review: extra.review } : {}),
+				...(extra?.rules !== undefined ? { rules: extra.rules } : {}),
+			}),
+		policy: async () => ({ policy: await resolvePolicy(root), userRules: await globalRules() }),
 		probe: async () => probeModel(await loadTarget(root), { resolveSecret }),
 		listModels: async ({ provider, endpoint }) => listModels(await loadTarget(root), provider, endpoint, undefined, resolveSecret),
 		probeCapabilities: async () => probeModelCapabilities(await loadTarget(root), { resolveSecret }),

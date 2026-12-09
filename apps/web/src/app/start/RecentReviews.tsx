@@ -9,9 +9,16 @@ export const RecentReviews = () => {
 	const { sessions, go, reload } = useWorkspace();
 	return (
 		<section className={styles.recent} aria-labelledby="recent-title">
-			<h2 id="recent-title" className={styles.recentTitle}>
-				Recent reviews
-			</h2>
+			<div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "var(--space-2)" }}>
+				<h2 id="recent-title" className={styles.recentTitle}>
+					Recent reviews
+				</h2>
+				{sessions.state === "ready" && sessions.value.length > 0 && (
+					<Button size="sm" variant="quiet" onClick={() => go({ kind: "history" })}>
+						All history
+					</Button>
+				)}
+			</div>
 			{sessions.state === "loading" && (
 				<p className={styles.quiet} role="status">
 					Loading recent reviews…

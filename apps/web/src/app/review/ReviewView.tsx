@@ -1,7 +1,10 @@
 import type { DomainEvent, Interaction, ReviewSession } from "@hunkyard/domain";
 import { useCallback, useMemo, useState } from "react";
+import { DeleteDialog } from "../history/DeleteDialog";
+import { ExportDialog } from "../history/ExportDialog";
 import { scopeLabels } from "../start/scope";
-import { isLive } from "../workspace/session-text";
+import { isLive, sessionTitle } from "../workspace/session-text";
+import { useWorkspace } from "../workspace/Workspace";
 import { LensBody } from "./LensBody";
 import { DecisionBar } from "./lens/DecisionBar";
 import { Lens } from "./lens/Lens";
@@ -9,6 +12,7 @@ import { AtlasMap } from "./map/AtlasMap";
 import { isSettled, runIdOf } from "./model/findings";
 import { buildReviewModel } from "./model/review-model";
 import { runProgress } from "./model/run-progress";
+import { PullRequestDialog } from "./PullRequestDialog";
 import { RecaptureDialog } from "./RecaptureDialog";
 import { ReviewHints, ReviewStatus } from "./ReviewStatus";
 import styles from "./ReviewWorkspace.module.css";
@@ -38,14 +42,81 @@ type ReviewViewProps = {
 	actions: Omit<ReviewState, "review" | "value" | "events">;
 };
 
+type ActiveDialog = "verdict" | "recapture" | "export" | "delete" | "pr" | null;
+
+const ReviewDialogs = ({
+	dialog,
+	close,
+	session,
+	latest,
+	runs,
+	historical,
+	interaction,
+	model,
+	readThrough,
+	actions,
+	onDeleted,
+}: {
+	dialog: ActiveDialog;
+	close: () => void;
+	session: ReviewSession;
+	latest: ReviewSession;
+	runs: ReviewSession[];
+	historical: boolean;
+	interaction: Interaction;
+	model: ReturnType<typeof buildReviewModel>;
+	readThrough: ReturnType<typeof useReadThrough>;
+	actions: Omit<ReviewState, "review" | "value" | "events">;
+	onDeleted: () => void;
+}) => {
+	if (!dialog) return null;
+	const title = sessionTitle(session);
+	if (dialog === "verdict") {
+		const accepted = model.findings.filter((finding) => model.status(finding) === "accepted");
+		return (
+			<VerdictDialog
+				open
+				close={close}
+				input={{
+					files: model.route.map((stop) => ({ path: stop.path, rows: model.files.get(stop.path)?.rows ?? [] })),
+					notes: readThrough.notes,
+					accepted,
+				}}
+				unread={model.left.files}
+				undecided={model.findings.filter((finding) => !isSettled(model.status(finding))).length}
+				finish={readThrough.finish}
+			/>
+		);
+	}
+	if (dialog === "recapture") return <RecaptureDialog close={close} scope={scopeLabels[session.snapshot.scope].phrase} rerun={actions.rerun} />;
+	if (dialog === "export") return <ExportDialog sessionId={latest.id} title={title} onClose={close} />;
+	if (dialog === "delete") {
+		return (
+			<DeleteDialog sessionId={latest.id} revision={latest.revision} title={title} runCount={runs.length} onClose={close} onDeleted={onDeleted} />
+		);
+	}
+	return (
+		<PullRequestDialog
+			session={session}
+			latest={latest}
+			historical={historical}
+			interaction={interaction}
+			statusOf={model.status}
+			onClose={close}
+			onChanged={actions.reload}
+		/>
+	);
+};
+
 /** The Atlas review: the map of the change with the lens docked beside it, holding the code, the fix and the discussion. */
 export const ReviewView = ({ session, runs, historical, interaction, events, actions }: ReviewViewProps) => {
+	const { go, reload: reloadWorkspace } = useWorkspace();
 	const model = useMemo(() => buildReviewModel(session, interaction), [session, interaction]);
 	const selection = useSelection(model);
 	const decisions = useDecisions(model, selection, actions.decide);
 	const [showTrace, setShowTrace] = useState(false);
 	const [talking, setTalking] = useState<"finding" | "review" | null>(null);
-	const [dialog, setDialog] = useState<"verdict" | "recapture" | null>(null);
+	const [dialog, setDialog] = useState<ActiveDialog>(null);
 	const live = isLive(session.status);
 	const locked = lockedBy(live, historical);
 	const file = selection.current;
@@ -105,10 +176,12 @@ export const ReviewView = ({ session, runs, historical, interaction, events, act
 		discussReview,
 		finish: () => setDialog("verdict"),
 		recapture: () => setDialog("recapture"),
+		exportReview: () => setDialog("export"),
+		deleteReview: () => setDialog("delete"),
+		openPullRequest: session.snapshot.pullRequest ? () => setDialog("pr") : undefined,
 	});
-
+	const latest = runs[runs.length - 1] ?? session;
 	const lensOpen = selection.lens && file !== null;
-	const accepted = model.findings.filter((finding) => model.status(finding) === "accepted");
 	const liveRun = live ? { reviewers: progress.reviewers, candidates: model.candidates } : null;
 
 	return (
@@ -173,23 +246,23 @@ export const ReviewView = ({ session, runs, historical, interaction, events, act
 					/>
 				</Lens>
 			)}
-			{dialog === "verdict" && (
-				<VerdictDialog
-					open
-					close={() => setDialog(null)}
-					input={{
-						files: model.route.map((stop) => ({ path: stop.path, rows: model.files.get(stop.path)?.rows ?? [] })),
-						notes: readThrough.notes,
-						accepted,
-					}}
-					unread={model.left.files}
-					undecided={model.findings.filter((finding) => !isSettled(model.status(finding))).length}
-					finish={readThrough.finish}
-				/>
-			)}
-			{dialog === "recapture" && (
-				<RecaptureDialog close={() => setDialog(null)} scope={scopeLabels[session.snapshot.scope].phrase} rerun={actions.rerun} />
-			)}
+			<ReviewDialogs
+				dialog={dialog}
+				close={() => setDialog(null)}
+				session={session}
+				latest={latest}
+				runs={runs}
+				historical={historical}
+				interaction={interaction}
+				model={model}
+				readThrough={readThrough}
+				actions={actions}
+				onDeleted={() => {
+					setDialog(null);
+					go({ kind: "history" });
+					void reloadWorkspace();
+				}}
+			/>
 			<p className="visually-hidden" role="status">
 				{decisions.announcement}
 			</p>

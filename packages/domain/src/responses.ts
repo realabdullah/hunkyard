@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ModelTargetSchema } from "./model-config";
+import { PolicySchema } from "./policy";
 
 /** `GET /health`: the repository's model target and its folder name, for display only. */
 export const HealthResponseSchema = z.object({ ok: z.literal(true), target: ModelTargetSchema, name: z.string().nullable() });
@@ -7,3 +8,34 @@ export type HealthResponse = z.infer<typeof HealthResponseSchema>;
 
 /** `GET /github/repository`: the `owner/name` a PR number resolves against. */
 export const GithubRepositoryResponseSchema = z.object({ repository: z.string().min(1) });
+
+/** `GET /storage`: local SQLite history counts and size on disk. */
+export const StorageUsageSchema = z.object({
+	sessions: z.number().int().nonnegative(),
+	runs: z.number().int().nonnegative(),
+	snapshots: z.number().int().nonnegative(),
+	bytes: z.number().int().nonnegative(),
+});
+export type StorageUsage = z.infer<typeof StorageUsageSchema>;
+
+/** `POST /models/probe` and `POST /models/capabilities`. */
+export const ProbeResultSchema = z.object({
+	ready: z.boolean(),
+	models: z.array(z.string()).optional(),
+	structuredOutput: z.enum(["verified", "failed", "unavailable"]).optional(),
+	limitation: z.string().optional(),
+});
+export type ProbeResult = z.infer<typeof ProbeResultSchema>;
+
+/** `POST /models/list`. */
+export const ModelListResponseSchema = z.object({ models: z.array(z.string()) });
+
+/** `GET /policy`: active repository rule bundle and user-level rules. */
+export const PolicyResponseSchema = z.object({
+	policy: PolicySchema,
+	userRules: z.array(z.string()),
+});
+export type PolicyResponse = z.infer<typeof PolicyResponseSchema>;
+
+/** `POST /retention`. */
+export const RetentionResponseSchema = z.object({ deleted: z.number().int().nonnegative() });

@@ -1,5 +1,6 @@
 export {
 	configPath,
+	globalRules,
 	loadReviewOptions,
 	loadTarget,
 	readJson,
