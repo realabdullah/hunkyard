@@ -1,3 +1,4 @@
+export { collectContext } from "./collect-context";
 export {
 	configPath,
 	globalRules,
@@ -7,8 +8,9 @@ export {
 	repositoryKey,
 	updateConfig,
 } from "./config";
+export { grammarSources } from "./graph/languages";
+export { scopedInstructions } from "./instructions";
 export { projectSettings, resolvePolicy } from "./policy";
-export { collectContext, scopedInstructions } from "./retrieval";
 
 import { resolvePolicy } from "./policy";
 export const resolveInstructions = async (root: string): Promise<string[]> => (await resolvePolicy(root)).instructions;

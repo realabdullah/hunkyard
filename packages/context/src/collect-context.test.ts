@@ -6,9 +6,9 @@ import { ModelTargetSchema } from "@hunkyard/domain";
 import { captureSnapshot, captureStaged, runBytes, treeEntries } from "@hunkyard/git";
 import { createGitFixture, withUserConfig } from "@hunkyard/testing";
 import { expect, test } from "vitest";
+import { collectContext } from "./collect-context";
 import { loadTarget } from "./config";
 import { resolvePolicy } from "./policy";
-import { collectContext } from "./retrieval";
 
 const reader = async (root: string, tree: string) => ({
 	entries: await treeEntries(root, tree),
@@ -20,7 +20,7 @@ test("frozen surrounding/import/test/symbol context is bounded, redacted, hash-p
 	withUserConfig(async ({ root, git }) => {
 		await mkdir(join(root, "src"));
 		await mkdir(join(root, "vendor"));
-		await writeFile(join(root, "src/helper.ts"), 'export const helper = () => 1;\nconst password = "keep-private";\n');
+		await writeFile(join(root, "src/helper.ts"), 'export const helper = () => {\n\tconst password = "keep-private";\n\treturn 1;\n};\n');
 		await writeFile(join(root, "src/example.test.ts"), 'import { calculate } from "./example";\nexpect(calculate()).toBe(1);\n');
 		await writeFile(join(root, "src/references.ts"), 'import { calculate } from "./example";\ncalculate();\n');
 		await writeFile(join(root, "vendor/hidden.ts"), 'const calculate = "excluded";\n');
@@ -46,7 +46,7 @@ test("frozen surrounding/import/test/symbol context is bounded, redacted, hash-p
 		expect(context.entries?.find((entry) => entry.path === "src/helper.ts")?.text).toContain("[REDACTED]");
 		for (const entry of context.entries ?? []) expect(entry.hash).toBe(createHash("sha256").update(entry.text).digest("hex"));
 		await writeFile(join(root, "src/helper.ts"), "live replacement");
-		expect(context.entries?.find((entry) => entry.path === "src/helper.ts")?.text).toContain("helper = () => 1");
+		expect(context.entries?.find((entry) => entry.path === "src/helper.ts")?.text).toContain("return 1");
 		const tiny = await collectContext(
 			snapshot,
 			policy,
@@ -110,3 +110,50 @@ test("semantic retrieval uses frozen, excluded-filtered and redacted sources wit
 		await rm(directory, { recursive: true, force: true });
 	}
 });
+
+test("a Python change gets its enclosing function, its callers and its tests without any JS/TS source", async () =>
+	withUserConfig(async ({ root, git }) => {
+		await mkdir(join(root, "src"));
+		await mkdir(join(root, "tests"));
+		await writeFile(join(root, "src/util.py"), "def scale(x):\n    return x * 2\n\n\ndef other():\n    return 1\n");
+		await writeFile(join(root, "src/app.py"), "from util import scale\n\n\ndef run(v):\n    return scale(v)\n\n\ndef unrelated():\n    return 0\n");
+		await writeFile(join(root, "tests/test_util.py"), "from util import scale\n\n\ndef test_scale():\n    assert scale(2) == 4\n");
+		await git("add", ".");
+		await git("commit", "-m", "test: python baseline");
+		await writeFile(join(root, "src/util.py"), "def scale(x):\n    return x * 3\n\n\ndef other():\n    return 1\n");
+		await git("add", ".");
+		const snapshot = await captureSnapshot(root);
+		const policy = await resolvePolicy(root, snapshot.files);
+		const context = await collectContext(snapshot, policy, await loadTarget(root), await reader(root, snapshot.indexTree), 24000);
+		const entry = (path: string) => context.entries?.find((item) => item.path === path);
+		expect(entry("src/util.py")).toMatchObject({ reason: "surrounding", startLine: 1, endLine: 2 });
+		expect(entry("src/app.py")).toMatchObject({ reason: "reference" });
+		expect(entry("src/app.py")?.text).toContain("def run(v):");
+		expect(entry("src/app.py")?.text).not.toContain("unrelated");
+		expect(entry("tests/test_util.py")?.reason).toBe("test");
+	}));
+
+test("sibling config/schema files and HCL blocks are included while docs do not starve code context", async () =>
+	withUserConfig(async ({ root, git }) => {
+		await mkdir(join(root, "mod"));
+		await writeFile(join(root, "mod/README.md"), `${"# docs\n".repeat(400)}`);
+		await writeFile(join(root, "mod/variables.tf"), 'variable "enable_vpc" {\n  type = bool\n  default = false\n}\n');
+		await writeFile(join(root, "mod/main.tf"), 'resource "aws_vpc" "this" {\n  count = var.enable_vpc ? 1 : 0\n}\n');
+		await git("add", ".");
+		await git("commit", "-m", "test: hcl baseline");
+		await writeFile(join(root, "mod/README.md"), `${"# updated docs\n".repeat(400)}`);
+		await writeFile(join(root, "mod/main.tf"), 'resource "aws_vpc" "this" {\n  count = var.enable_vpc ? 2 : 0\n}\n');
+		await git("add", ".");
+		const snapshot = await captureSnapshot(root);
+		const policy = await resolvePolicy(root, snapshot.files);
+		const context = await collectContext(
+			snapshot,
+			policy,
+			await loadTarget(root),
+			{ ...(await reader(root, snapshot.indexTree)), treeOid: snapshot.indexTree, cachePath: join(root, ".hunkyard/sqlite/code-graph.db") },
+			24000,
+		);
+		expect(context.entries?.some((item) => item.path === "mod/main.tf" && item.reason === "surrounding")).toBe(true);
+		expect(context.entries?.some((item) => item.path === "mod/variables.tf")).toBe(true);
+		expect(context.entries?.some((item) => item.path === "mod/README.md")).toBe(false);
+	}));

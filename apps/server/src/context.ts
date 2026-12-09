@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { join } from "node:path";
 import { collectContext, projectSettings, type SemanticRetriever } from "@hunkyard/context";
 import type { ContextManifest, ModelTarget, ReviewPolicyBundle, ReviewSnapshot } from "@hunkyard/domain";
 import { runBytes, treeEntries } from "@hunkyard/git";
@@ -32,7 +33,11 @@ export const buildFrozenContext = async (
 		snapshot,
 		policy,
 		target,
-		{ entries: entries ?? [], read: (oid) => readSmallTextBlob(snapshot.repoRoot, oid) },
+		{
+			entries: entries ?? [],
+			read: (oid) => readSmallTextBlob(snapshot.repoRoot, oid),
+			...(entries ? { treeOid: snapshot.indexTree, cachePath: join(snapshot.repoRoot, ".hunkyard", "sqlite", "code-graph.db") } : {}),
+		},
 		(await projectSettings(snapshot.repoRoot)).contextBytes,
 		semantic,
 	);

@@ -4,6 +4,9 @@
 	"type": "module",
 	"exports": "./src/index.ts",
 	"dependencies": {
-		"@hunkyard/domain": "workspace:*"
+		"@hunkyard/domain": "workspace:*",
+		"@tree-sitter-grammars/tree-sitter-hcl": "1.2.0",
+		"tree-sitter-wasms": "0.1.13",
+		"web-tree-sitter": "0.25.10"
 	}
 }

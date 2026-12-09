@@ -1,6 +1,7 @@
 import { chmod, cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
+import { grammarSources } from "@hunkyard/context";
 import { build } from "esbuild";
 
 // A self-contained npm tarball: no workspace links or TypeScript runtime at install time.
@@ -25,6 +26,11 @@ await cp("CHANGELOG.md", `${directory}/CHANGELOG.md`);
 await cp("LICENSE", `${directory}/LICENSE`);
 await cp("examples", `${directory}/examples`, { recursive: true });
 const require = createRequire(import.meta.url);
+await mkdir(`${directory}/grammars`, { recursive: true });
+for (const grammar of grammarSources) {
+	const source = require.resolve(`${grammar.pkg}/${grammar.file}`, { paths: [resolve("packages/context")] });
+	await cp(source, `${directory}/grammars/${basename(grammar.file)}`);
+}
 const dependencies: Record<string, string> = {};
 for (const name of ["zod", "hono", "@hono/node-server"]) {
 	let directory = dirname(require.resolve(name, { paths: [resolve("packages/domain"), resolve("apps/server")] }));
@@ -55,7 +61,7 @@ await writeFile(
 			bugs: { url: "https://github.com/realabdullah/hunkyard/issues" },
 			type: "module",
 			bin: { hunkyard: "cli.mjs" },
-			files: ["cli.mjs", "web", "examples", "CHANGELOG.md", "LICENSE", "bundled-dependencies.json"],
+			files: ["cli.mjs", "web", "grammars", "examples", "CHANGELOG.md", "LICENSE", "bundled-dependencies.json"],
 			engines: { node: ">=22.22.0" },
 			publishConfig: { access: "public" },
 		},

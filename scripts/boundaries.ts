@@ -32,7 +32,7 @@ export const allowedDependencies: Record<string, readonly string[]> = {
 	"@hunkyard/core": ["@hunkyard/domain"],
 	"@hunkyard/providers": ["@hunkyard/domain", "zod"],
 	"@hunkyard/git": ["@hunkyard/domain"],
-	"@hunkyard/context": ["@hunkyard/domain"],
+	"@hunkyard/context": ["@hunkyard/domain", "web-tree-sitter", "tree-sitter-wasms", "@tree-sitter-grammars/tree-sitter-hcl"],
 	"@hunkyard/storage": ["@hunkyard/domain"],
 	"@hunkyard/agents": ["@hunkyard/domain"],
 	"@hunkyard/testing": [
