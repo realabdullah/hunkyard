@@ -6,6 +6,11 @@ export const reviewerNames: Record<AgentId, { name: string; focus: string }> = {
 	frontend: { name: "Frontend", focus: "UI, accessibility and rendering" },
 	architecture: { name: "Architecture", focus: "Design and coupling" },
 	testing: { name: "Testing", focus: "Coverage and test gaps" },
+	data: { name: "Data & migrations", focus: "Schemas, locking and data loss" },
+	infrastructure: { name: "Infrastructure", focus: "IaC, CI/CD and permissions" },
+	api: { name: "API contract", focus: "Routes, validation and compatibility" },
+	concurrency: { name: "Concurrency", focus: "Races, deadlocks and synchronization" },
+	dependencies: { name: "Dependencies", focus: "Upgrades and lockfile drift" },
 	verifier: { name: "Verifier", focus: "Re-checks every finding before you see it" },
 };
 

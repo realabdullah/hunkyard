@@ -1,7 +1,20 @@
 import { z } from "zod";
+import { ChangeClassificationSchema } from "./change-classifier";
 import { ModelConfigSchema, ModelTargetSchema } from "./model-config";
 
-export const AgentIdSchema = z.enum(["correctness", "security", "frontend", "architecture", "testing", "verifier"]);
+export const AgentIdSchema = z.enum([
+	"correctness",
+	"security",
+	"frontend",
+	"architecture",
+	"testing",
+	"data",
+	"infrastructure",
+	"api",
+	"concurrency",
+	"dependencies",
+	"verifier",
+]);
 export type AgentId = z.infer<typeof AgentIdSchema>;
 export const profileAgents: Record<"quick" | "standard" | "deep", AgentId[]> = {
 	quick: ["correctness"],
@@ -62,9 +75,9 @@ export const WorkflowSchema = z
 	.object({
 		version: z.literal(1),
 		nodes: z
-			.array(z.object({ agent: AgentIdSchema, after: z.array(AgentIdSchema).max(5).default([]) }).strict())
+			.array(z.object({ agent: AgentIdSchema, after: z.array(AgentIdSchema).max(10).default([]) }).strict())
 			.min(1)
-			.max(6),
+			.max(11),
 	})
 	.strict()
 	.superRefine((graph, ctx) => {
@@ -104,7 +117,9 @@ export const ReviewPlanSchema = z.object({
 	agents: z
 		.array(z.object({ id: AgentIdSchema, target: ModelTargetSchema }))
 		.min(1)
-		.max(6),
+		.max(11),
 	maxTokens: z.number().int().positive(),
+	classification: ChangeClassificationSchema.optional(),
+	maxToolCalls: z.number().int().min(1).max(12).optional(),
 });
 export type ReviewPlan = z.infer<typeof ReviewPlanSchema>;

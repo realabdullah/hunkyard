@@ -82,8 +82,10 @@ fixtureTest("branch uses merge-base while commit-range uses exact endpoints, inc
 	const branch = await captureSnapshot(root, { kind: "branch", baseRef: "main" });
 	expect(branch.baseTree).toBe((await git("rev-parse", `${baseline}^{tree}`)).trim());
 	expect(branch.files).toEqual(["example.ts"]);
+	expect(branch.commitMessages).toEqual(["test: feature"]);
 	const range = await captureSnapshot(root, { kind: "commit-range", from: "main", to: feature });
 	expect(range.files).toEqual(["example.ts", "main.ts"]);
+	expect(range.commitMessages).toEqual(["test: feature"]);
 	expect(range.changes.find((change) => change.oldPath === "main.ts")?.status).toBe("D");
 	await expect(captureSnapshot(root, { kind: "branch", baseRef: "--evil" })).rejects.toThrow("invalid commit");
 	await expect(captureSnapshot(root, { kind: "commit-range", from: baseline })).rejects.toThrow("requires from and to");

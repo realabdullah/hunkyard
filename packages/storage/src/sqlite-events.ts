@@ -4,7 +4,7 @@ import { appendEvent, runKey } from "./sqlite-journal";
 import { getSession } from "./sqlite-sessions";
 
 const genericProgress =
-	/^(?:(?:correctness|security|frontend|architecture|testing|verifier): (?:started|completed|failed|cancelled|retry|(?:request|response|repair) \(attempt [12]\))|Agents (?:queued|finished)|(?:request|response|repair) \(attempt [12]\))$/;
+	/^(?:(?:correctness|security|frontend|architecture|testing|data|infrastructure|api|concurrency|dependencies|verifier): (?:started|completed|failed|cancelled|retry|(?:request|tool|response|repair) \(attempt [123]\))|Agents (?:queued|finished)|(?:request|tool|response|repair) \(attempt [123]\))$/;
 
 export const listEvents = (db: DatabaseSync, sessionId: string, after: number) => {
 	return db

@@ -29,6 +29,18 @@ const mergeBase = async (root: string, from: string, to: string) => {
 	}
 };
 
+const captureCommitMessages = async (root: string, base: string, to: string): Promise<string[]> => {
+	try {
+		const raw = await git(root, "log", "--format=%B%x1e", "--max-count=50", `${base}..${to}`);
+		return raw
+			.split("\x1e")
+			.map((entry) => entry.trim().slice(0, 4000))
+			.filter(Boolean);
+	} catch {
+		return [];
+	}
+};
+
 const captureCommits = async (root: string, request: CaptureRequest, exclusions: string[]) => {
 	const isBranch = request.kind === "branch";
 	const to = await resolveCommit(root, isBranch ? "HEAD" : (request.to ?? ""));
@@ -43,7 +55,8 @@ const captureCommits = async (root: string, request: CaptureRequest, exclusions:
 		request,
 		exclusions,
 	});
-	return { ...snapshot, baseSha: base, comparisonSha: from };
+	const commitMessages = await captureCommitMessages(root, base, to);
+	return { ...snapshot, baseSha: base, comparisonSha: from, ...(commitMessages.length ? { commitMessages } : {}) };
 };
 
 const isSparseCheckout = async (root: string) => (await git(root, "config", "--get", "core.sparseCheckout").catch(() => "")).trim() === "true";

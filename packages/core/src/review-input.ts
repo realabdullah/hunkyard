@@ -82,9 +82,9 @@ export const prepareReviewInput = async (
 	const { root } = deps;
 	const target = await deps.loadTarget(root);
 	assertHostedConsent(target);
-	const plan = deps.loadReviewOptions ? createReviewPlan(target, reviewOptions ?? (await deps.loadReviewOptions(root))) : undefined;
 	const initialPolicy = await deps.resolvePolicy(root);
 	const frozen = snapshot ?? (await captureSnapshot(deps, request, initialPolicy.exclusions));
+	const plan = deps.loadReviewOptions ? createReviewPlan(target, reviewOptions ?? (await deps.loadReviewOptions(root)), frozen) : undefined;
 	const resolvedPolicy = frozenPolicy ?? (await deps.resolvePolicy(root, changedPaths(frozen)));
 	const policy = rules.length && deps.applySessionRules ? deps.applySessionRules(resolvedPolicy, rules) : resolvedPolicy;
 	const context = deps.buildContext

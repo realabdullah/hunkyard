@@ -66,6 +66,13 @@ const recordRejection = async (run: ReviewRun, output: RejectedReviewOutput) => 
 	}
 };
 
+const repairFeedback = (run: ReviewRun, parsed: FindingDraft[] | undefined) => {
+	if (run.input.candidates)
+		return 'Return JSON ONLY as {"accepted":[...]} listing integer indices of supported candidates (or {"accepted":[]} if none).';
+	if (parsed) return citationRepairFeedback(run.input.snapshot, parsed, run.shown);
+	return "Return the required JSON object with a findings array and all required fields.";
+};
+
 /** Records a rejected response and returns the repair request; the second rejection is final. */
 const rejectAttempt = async (
 	run: ReviewRun,
@@ -77,9 +84,7 @@ const rejectAttempt = async (
 	const { snapshot, target } = run.input;
 	const rejection = outputRejection(error);
 	const previousResponse = typeof raw === "string" && Buffer.byteLength(raw) <= repairResponseLimit ? redactSecrets(raw) : undefined;
-	const feedback = parsed
-		? citationRepairFeedback(snapshot, parsed, run.shown)
-		: "Return the required JSON object with a findings array and all required fields.";
+	const feedback = repairFeedback(run, parsed);
 	await recordRejection(run, {
 		snapshotId: snapshot.id,
 		diffHash: snapshot.diffHash,

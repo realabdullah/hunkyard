@@ -1,5 +1,6 @@
 import {
 	type ContextManifest,
+	changeIntentAdvisory,
 	diffSections,
 	excludedPath,
 	numberedReviewDiff,
@@ -20,7 +21,11 @@ export const admitChangedFiles = (snapshot: ReviewSnapshot, policy: ReviewPolicy
 	const files: string[] = [];
 	// 4 KB framing + up to 4 KB each for the rejected reply and repair diagnostics, rules and PR prose
 	// also receives (all files admitted, an upper bound); actual transport rechecks.
-	let promptBytes = 12288 + bytesOf(scopedInstructions(policy, []).join("\n\n")) + bytesOf(pullRequestAdvisory(snapshot, policy.exclusions));
+	let promptBytes =
+		12288 +
+		bytesOf(scopedInstructions(policy, []).join("\n\n")) +
+		bytesOf(changeIntentAdvisory(snapshot)) +
+		bytesOf(pullRequestAdvisory(snapshot, policy.exclusions));
 	for (const patch of diffSections(snapshot)) {
 		const path = patch.newPath ?? patch.oldPath;
 		if (!path || excludedPath(patch.oldPath, policy.exclusions) || excludedPath(patch.newPath, policy.exclusions)) {

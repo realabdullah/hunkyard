@@ -1,6 +1,7 @@
+import { adaptiveAgents, classifyChange, scaledToolBudget } from "./change-classifier";
 import type { FindingDraft } from "./finding";
 import { validateFindings } from "./finding-validation";
-import { type ModelTarget, ModelTargetSchema } from "./model-config";
+import { ModelTargetSchema } from "./model-config";
 import { excludedPath } from "./path-patterns";
 import { type AgentId, planTokenBudget, profileAgents, profileTokenBudgets, type ReviewOptions, type ReviewPlan } from "./review-plan";
 import type { Finding, Orchestration, ReviewSession } from "./session";
@@ -74,11 +75,15 @@ const assertPlanRoutes = (plan: ReviewPlan) => {
 	}
 };
 
-const assertPlan = (plan: ReviewPlan, sessionTarget: ModelTarget, expectedAgents: AgentId[]) => {
-	if (!sameJson(plan.baseTarget, sessionTarget)) throw new Error("Review plan base target mismatch.");
+const assertPlan = (plan: ReviewPlan, session: ReviewSession, expectedAgents: AgentId[]) => {
+	if (!sameJson(plan.baseTarget, session.target)) throw new Error("Review plan base target mismatch.");
 	assertPlanBudget(plan);
 	const { workflow, verify } = plan.options;
 	if (workflow && verify !== workflow.nodes.some((node) => node.agent === "verifier")) throw new Error("Workflow verifier provenance mismatch.");
+	if (plan.classification && !sameJson(plan.classification, classifyChange(session.snapshot)))
+		throw new Error("Review plan change classification mismatch.");
+	if (plan.classification && plan.maxToolCalls !== undefined && plan.maxToolCalls !== scaledToolBudget(plan.classification))
+		throw new Error("Review plan tool budget mismatch.");
 	if (
 		!sameJson(
 			plan.agents.map((route) => route.id),
@@ -140,8 +145,8 @@ export const validateReviewProvenance = (session: ReviewSession) => {
 			throw new Error("Specialist provenance requires a frozen review plan.");
 		return;
 	}
-	const expectedAgents = plannedAgents(plan.options);
-	assertPlan(plan, session.target, expectedAgents);
+	const expectedAgents = plan.classification ? adaptiveAgents(plan.options, plan.classification) : plannedAgents(plan.options);
+	assertPlan(plan, session, expectedAgents);
 	if (session.status === "completed" && !state) throw new Error("Successful specialist review is missing agent results.");
 	if (state) assertAgentResults(session, plan, state, expectedAgents);
 	for (const finding of session.findings) assertFindingProvenance(finding, plan, state);

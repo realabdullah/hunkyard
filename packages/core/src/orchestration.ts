@@ -73,6 +73,7 @@ const requestAgent = async (run: Run, route: Route, result: AgentState, deadline
 		context: session.context,
 		candidates,
 		tools: run.tools,
+		maxToolCalls: session.plan.maxToolCalls,
 		onToolCall: (record) => {
 			result.toolCalls ??= [];
 			result.toolCalls.push(record);

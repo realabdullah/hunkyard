@@ -1,4 +1,5 @@
 export * from "./capture";
+export * from "./change-classifier";
 export * from "./config";
 export * from "./context-manifest";
 export * from "./finding";

@@ -22,10 +22,32 @@ export const agentRegistry: Record<AgentId, { name: string; focus: string }> = {
 		name: "Testing",
 		focus: "Broken assertions and untested risky changed behavior with a reproducible failure. Missing tests alone are not defects.",
 	},
+	data: {
+		name: "Data & migrations",
+		focus: "Database migrations, schema changes, destructive operations, table locking, nullability/backfill safety and backward compatibility.",
+	},
+	infrastructure: {
+		name: "Infrastructure",
+		focus:
+			"IaC, CI/CD, containers, Kubernetes and shell scripts: overly broad IAM/network exposure, unsafe defaults, broken deployments and destructive ops.",
+	},
+	api: {
+		name: "API contract",
+		focus:
+			"Breaking request/response schema changes, missing input validation, status code/error contract bugs and backward-incompatible endpoint changes.",
+	},
+	concurrency: {
+		name: "Concurrency",
+		focus: "Data races, deadlocks, lock ordering, missing synchronization, channel/goroutine/task leaks and unsafe shared mutable state.",
+	},
+	dependencies: {
+		name: "Dependencies",
+		focus: "Risky dependency upgrades, breaking major-version bumps, missing or drifted lockfile entries, and unsafe dependency constraints.",
+	},
 	verifier: {
 		name: "Independent verifier",
 		focus:
-			'Independently verify each numbered candidate against the frozen source. Reproduce the concrete trigger and check callers, guards, types and invariants (using snapshot tools when available). Return JSON ONLY as {"accepted":[0,2]} listing the integer indices of candidates whose defect is genuinely reproducible and introduced by the change (use {"accepted":[]} if none). Reject speculative, style-only, pre-existing or caller-guarded claims. Never invent indices or findings.',
+			'Independently verify each numbered candidate against the frozen source. Reproduce the concrete trigger and check callers, guards, types and invariants (using snapshot tools when available). IMPORTANT: Do NOT return {"findings":[...]}. Return JSON ONLY as {"accepted":[0,2]} listing the integer indices of candidates whose defect is genuinely reproducible and introduced by the change (use {"accepted":[]} if none). Reject speculative, style-only, pre-existing or caller-guarded claims. Never invent indices or findings.',
 	},
 };
 

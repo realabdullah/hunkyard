@@ -4,8 +4,20 @@ export type ReviewerStage = "waiting" | "working" | "done" | "failed";
 export type ReviewerProgress = { id: AgentId; stage: ReviewerStage; attempt: number };
 export type RunProgress = { startedAt: string | null; reviewers: ReviewerProgress[]; active: AgentId | null };
 
-const knownReviewers = new Set<string>(["correctness", "security", "frontend", "architecture", "testing", "verifier"]);
-const reviewerLine = /^(\w+): (started|completed|failed|cancelled|retry|(?:request|response|repair) \(attempt (\d+)\))$/;
+const knownReviewers = new Set<string>([
+	"correctness",
+	"security",
+	"frontend",
+	"architecture",
+	"testing",
+	"data",
+	"infrastructure",
+	"api",
+	"concurrency",
+	"dependencies",
+	"verifier",
+]);
+const reviewerLine = /^(\w+): (started|completed|failed|cancelled|retry|(?:request|tool|response|repair) \(attempt (\d+)\))$/;
 const stageOf: Record<string, ReviewerStage> = { started: "working", completed: "done", failed: "failed", cancelled: "failed" };
 
 const isReviewer = (id: string | undefined): id is AgentId => Boolean(id && knownReviewers.has(id));

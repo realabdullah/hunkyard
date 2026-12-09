@@ -1,4 +1,5 @@
-import { ModelTargetSchema, type ReviewSession, validateReviewProvenance } from "@hunkyard/domain";
+import { createHash } from "node:crypto";
+import { ModelTargetSchema, type ReviewSession, type ReviewSnapshot, validateReviewProvenance } from "@hunkyard/domain";
 import { expect, test } from "vitest";
 import { createReviewPlan } from "./review-plan";
 
@@ -51,4 +52,38 @@ test("verifier is on by default in standard and deep profiles, off in quick, and
 		"security",
 		"frontend",
 	]);
+});
+
+test("adaptive review plan selects matching specialists, scales tool budget, and enforces provenance", () => {
+	const oid = "b".repeat(40);
+	const diff =
+		'diff --git a/infra/main.tf b/infra/main.tf\n--- a/infra/main.tf\n+++ b/infra/main.tf\n@@ -1,0 +1,1 @@\n+resource "aws_s3_bucket" "b" {}\n';
+	const snapshot: ReviewSnapshot = {
+		version: 2,
+		id: "00000000-0000-4000-8000-000000000002",
+		scope: "staged",
+		repoRoot: "/repo",
+		repositoryGitDir: "/repo/.git",
+		headSha: oid,
+		baseTree: oid,
+		indexTree: oid,
+		diff,
+		diffHash: createHash("sha256").update(diff).digest("hex"),
+		gitVersion: "2.46.0",
+		files: ["infra/main.tf"],
+		changes: [{ status: "A", oldPath: null, newPath: "infra/main.tf", oldMode: null, newMode: "100644", oldOid: null, newOid: oid, binary: false }],
+		sources: [],
+		createdAt: "2026-12-09T00:00:00.000Z",
+	};
+	const base = target();
+	const plan = createReviewPlan(base, { profile: "standard" }, snapshot);
+	expect(plan.agents.map((route) => route.id)).toEqual(["correctness", "security", "infrastructure", "verifier"]);
+	expect(plan.maxToolCalls).toBe(6);
+	const session = (override = {}) =>
+		({ target: base, snapshot, plan: { ...plan, ...override }, findings: [], status: "failed" }) as Pick<
+			ReviewSession,
+			"target" | "snapshot" | "plan" | "findings" | "status"
+		> as ReviewSession;
+	expect(() => validateReviewProvenance(session())).not.toThrow();
+	expect(() => validateReviewProvenance(session({ maxToolCalls: 2 }))).toThrow(/tool budget mismatch/);
 });
