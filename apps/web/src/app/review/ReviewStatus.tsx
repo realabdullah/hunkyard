@@ -1,5 +1,5 @@
 import type { Interaction, ReviewSession } from "@hunkyard/domain";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { Button, Kbd, Menu, type MenuEntry } from "../../system";
 import { keymap, type ShortcutId } from "../keys/keymap";
 import { isLive } from "../workspace/session-text";
@@ -19,6 +19,7 @@ type StatusProps = {
 	chooseRun: (runId: string | null) => void;
 	runMenu: MenuEntry[];
 	cancel: () => void;
+	children?: ReactNode;
 };
 
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
@@ -87,7 +88,19 @@ const Settled = ({ session, model }: { session: ReviewSession; model: ReviewMode
 };
 
 /** Where the review stands, in one line: the live run with its clock, or what is left; plus the run it shows and how to run it again. */
-export const ReviewStatus = ({ session, runs, historical, model, progress, comparisons, busy, chooseRun, runMenu, cancel }: StatusProps) => {
+export const ReviewStatus = ({
+	session,
+	runs,
+	historical,
+	model,
+	progress,
+	comparisons,
+	busy,
+	chooseRun,
+	runMenu,
+	cancel,
+	children,
+}: StatusProps) => {
 	const live = isLive(session.status);
 	const now = useNow(live);
 	const index = runs.findIndex((run) => runIdOf(run) === runIdOf(session));
@@ -104,6 +117,7 @@ export const ReviewStatus = ({ session, runs, historical, model, progress, compa
 				) : (
 					<Settled session={session} model={model} />
 				)}
+				{!live && children}
 				{live && !historical && (
 					<Button size="sm" variant="quiet" disabled={busy} onClick={cancel}>
 						Stop
@@ -137,6 +151,7 @@ export const ReviewStatus = ({ session, runs, historical, model, progress, compa
 
 const hints: { ids: ShortcutId[]; text: string }[] = [
 	{ ids: ["nextFinding", "previousFinding"], text: "findings" },
+	{ ids: ["overview"], text: "overview" },
 	{ ids: ["nextFile"], text: "next on route" },
 	{ ids: ["accept", "fix", "dismiss"], text: "decide" },
 	{ ids: ["verdict"], text: "finish" },

@@ -99,10 +99,6 @@
 	background: var(--tone);
 }
 
-.start {
-	margin-inline-start: auto;
-}
-
 .options {
 	display: flex;
 	flex-wrap: wrap;
@@ -118,8 +114,13 @@
 	box-shadow: inset 0 0 0 1px var(--line);
 }
 
-.read {
-	margin-inline-start: auto;
+.actions {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	align-items: center;
+	gap: var(--space-2);
+	margin-block-start: var(--space-5);
 }
 
 .fields {
@@ -234,11 +235,10 @@
 	.headline {
 		font-size: 26px;
 	}
-	.read kbd {
-		display: none;
+	.actions > * {
+		flex: 1 1 auto;
 	}
-	.start {
-		flex: 1 0 100%;
-		margin-block-start: var(--space-1h);
+	.actions kbd {
+		display: none;
 	}
 }

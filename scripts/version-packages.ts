@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { cp, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 
 const rootChangelog = resolve("CHANGELOG.md");
@@ -18,13 +18,10 @@ const readVersion = async (path: string): Promise<string> => {
 	return raw.version;
 };
 
+// The copy stays (git-ignored) because changesets/action reads it after this script to build the PR body.
 await cp(rootChangelog, cliChangelog);
-try {
-	execFileSync(process.execPath, [pnpm, "exec", "changeset", "version"], { stdio: "inherit" });
-	await cp(cliChangelog, rootChangelog);
-} finally {
-	await rm(cliChangelog, { force: true });
-}
+execFileSync(process.execPath, [pnpm, "exec", "changeset", "version"], { stdio: "inherit" });
+await cp(cliChangelog, rootChangelog);
 
 const version = await readVersion(cliManifestPath);
 const vscodeManifest = JSON.parse(await readFile(vscodeManifestPath, "utf8")) as Record<string, unknown>;

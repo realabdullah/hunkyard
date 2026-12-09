@@ -5,6 +5,7 @@ import { ExportDialog } from "../history/ExportDialog";
 import { scopeLabels } from "../start/scope";
 import { isLive, sessionTitle } from "../workspace/session-text";
 import { useWorkspace } from "../workspace/Workspace";
+import { FindingsOverview } from "./FindingsOverview";
 import { LensBody } from "./LensBody";
 import { DecisionBar } from "./lens/DecisionBar";
 import { Lens } from "./lens/Lens";
@@ -223,7 +224,9 @@ export const ReviewView = ({ session, runs, historical, interaction, events, act
 						chooseRun={actions.chooseRun}
 						runMenu={runMenu}
 						cancel={() => void actions.cancel()}
-					/>
+					>
+						<FindingsOverview model={model} selection={selection} />
+					</ReviewStatus>
 				</div>
 				<ReviewHints />
 			</div>

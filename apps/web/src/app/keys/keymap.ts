@@ -10,6 +10,7 @@ export const keymap = {
 	nextFinding: { keys: ["J"], label: "Next finding", group: "Review" },
 	previousFinding: { keys: ["K"], label: "Previous finding", group: "Review" },
 	nextUndecided: { keys: ["N"], label: "Next finding without a decision", group: "Review" },
+	overview: { keys: ["O"], label: "Show every file with findings", group: "Review" },
 	nextFile: { keys: ["]"], label: "Next file on the route", group: "Review" },
 	previousFile: { keys: ["["], label: "Previous file on the route", group: "Review" },
 	accept: { keys: ["A"], label: "Accept the finding", group: "Review" },

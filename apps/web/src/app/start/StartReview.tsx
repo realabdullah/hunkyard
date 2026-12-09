@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
 import { Button, ErrorState, LoadingState } from "../../system";
 import { launchRequest } from "../api/token";
+import { shortcut } from "../keys/keymap";
 import { useHotkeys } from "../keys/use-hotkeys";
 import { useWorkspace } from "../workspace/Workspace";
 import { destinationsOf, privacyOf } from "./destinations";
@@ -25,6 +26,34 @@ const Headline = ({ draft }: { draft: ScopeDraft }) => (
 		Review <b>{scopeLabels[draft.kind].phrase}</b>
 		{draft.kind === "branch" && draft.baseRef.trim() && <> against {draft.baseRef.trim()}</>}
 	</h1>
+);
+
+type ActionsProps = {
+	draft: ScopeDraft;
+	pending: StartMode | null;
+	ready: boolean;
+	run: (mode: StartMode) => void;
+	startButton: RefObject<HTMLButtonElement | null>;
+};
+
+const StartActions = ({ draft, pending, ready, run, startButton }: ActionsProps) => (
+	<div className={styles.actions}>
+		{draft.kind !== "pull-request" && (
+			<Button variant="quiet" shortcut={shortcut("readThrough")} loading={pending === "read"} onClick={() => run("read")}>
+				{pending === "read" ? "Freezing the changes…" : "Read it myself"}
+			</Button>
+		)}
+		<Button
+			ref={startButton}
+			variant="primary"
+			shortcut={["enter"]}
+			loading={pending === "review"}
+			disabled={!ready && pending !== "review"}
+			onClick={() => run("review")}
+		>
+			{startLabel(pending, draft)}
+		</Button>
+	</div>
 );
 
 /** One line to start a review: scope, reviewers and destination are all on it, and the defaults make it one keystroke. */
@@ -81,19 +110,8 @@ export const StartReview = () => {
 					setOptions={plan.setOptions}
 					destinations={destinations}
 				/>
-				<Button
-					ref={startButton}
-					variant="primary"
-					className={styles.start}
-					shortcut={["enter"]}
-					loading={pending === "review"}
-					disabled={!plan.ready && pending !== "review"}
-					onClick={() => run("review")}
-				>
-					{startLabel(pending, draft)}
-				</Button>
 			</div>
-			<StartOptions draft={draft} change={change} pending={pending} readThrough={() => run("read")} />
+			<StartOptions draft={draft} change={change} />
 			<ScopeFields draft={draft} change={change} localOnly={localOnly} githubConsent={githubConsent} setGithubConsent={setGithubConsent} />
 			{plan.error && (
 				<ErrorState
@@ -116,6 +134,7 @@ export const StartReview = () => {
 					{problem}
 				</p>
 			)}
+			<StartActions draft={draft} pending={pending} ready={ready} run={run} startButton={startButton} />
 			<p className={styles.hint} aria-live="polite">
 				{pending ? "Reading your changes. Large diffs can take a moment." : ""}
 			</p>
