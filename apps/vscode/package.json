@@ -3,7 +3,7 @@
 	"displayName": "Hunkyard",
 	"publisher": "hunkyard",
 	"description": "Explicit, local-first Git reviews with frozen finding sources.",
-	"version": "0.2.0",
+	"version": "0.3.0",
 	"private": true,
 	"engines": {
 		"vscode": "^1.95.0"
