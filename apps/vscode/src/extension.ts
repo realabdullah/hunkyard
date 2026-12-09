@@ -1,15 +1,37 @@
 import type { ReviewSession } from "@hunkyard/domain";
 import * as vscode from "vscode";
 import { frozenFindingSource } from "./bridge";
+import { buildFindingsViewState, parseWebviewAction, type WebviewAction } from "./findings-model";
+import { renderFindingsHtml } from "./findings-view";
 import { chooseCli, sessionLoaders } from "./session-commands";
+
+const actionCommands: Record<Exclude<WebviewAction["type"], "openFinding">, string> = {
+	review: "hunkyard.reviewStaged",
+	history: "hunkyard.history",
+	clear: "hunkyard.clear",
+};
 
 export const activate = (context: vscode.ExtensionContext) => {
 	const output = vscode.window.createOutputChannel("Hunkyard");
-	const changed = new vscode.EventEmitter<void>();
 	const lifecycle = new AbortController();
 	let session: ReviewSession | undefined;
 	let running = false;
+	let view: vscode.WebviewView | undefined;
 	const documents = new Map<string, string>();
+	const mediaRoot = vscode.Uri.joinPath(context.extensionUri, "media");
+
+	const renderView = () => {
+		if (!view) return;
+		const webview = view.webview;
+		const uiFontUri = webview.asWebviewUri(vscode.Uri.joinPath(mediaRoot, "hanken-grotesk-latin-wght-normal.woff2")).toString();
+		const codeFontUri = webview.asWebviewUri(vscode.Uri.joinPath(mediaRoot, "red-hat-mono-latin-wght-normal.woff2")).toString();
+		webview.html = renderFindingsHtml(buildFindingsViewState(session, running), {
+			cspSource: webview.cspSource,
+			uiFontUri,
+			codeFontUri,
+		});
+	};
+
 	const invoke = async (kind: keyof typeof sessionLoaders) => {
 		if (running) {
 			void vscode.window.showInformationMessage("A Hunkyard command is already running.");
@@ -19,10 +41,10 @@ export const activate = (context: vscode.ExtensionContext) => {
 			const cli = await chooseCli(lifecycle.signal);
 			if (!cli) return;
 			running = true;
+			renderView();
 			const loaded = await sessionLoaders[kind](cli);
 			if (!loaded) return;
 			session = loaded;
-			changed.fire();
 			output.appendLine(
 				`${loaded.status}: ${loaded.findings.length} findings. Run ${loaded.runId ?? loaded.id}. Sources are frozen; current editor lines may differ.`,
 			);
@@ -33,34 +55,42 @@ export const activate = (context: vscode.ExtensionContext) => {
 			void vscode.window.showErrorMessage(message);
 		} finally {
 			running = false;
+			renderView();
 		}
 	};
-	const tree: vscode.TreeDataProvider<string> = {
-		onDidChangeTreeData: changed.event,
-		getChildren: () => session?.findings.map((entry) => entry.id) ?? [],
-		getTreeItem: (id) => {
-			const finding = session?.findings.find((entry) => entry.id === id);
-			const item = new vscode.TreeItem(finding ? `${finding.severity}: ${finding.title}` : id);
-			item.description = finding ? `${finding.file}:${finding.line} (${finding.side}, frozen)` : "";
-			item.tooltip = finding ? `${finding.explanation}\nEvidence: ${finding.evidence}\nRecommendation: ${finding.recommendation}` : "";
-			item.command = {
-				command: "hunkyard.openFinding",
-				title: "Open frozen source",
-				arguments: [id],
-			};
-			return item;
+
+	const provider: vscode.WebviewViewProvider = {
+		resolveWebviewView: (webviewView) => {
+			view = webviewView;
+			webviewView.webview.options = { enableScripts: true, localResourceRoots: [mediaRoot] };
+			webviewView.onDidDispose(() => {
+				if (view === webviewView) view = undefined;
+			});
+			webviewView.webview.onDidReceiveMessage((raw: unknown) => {
+				const action = parseWebviewAction(raw);
+				if (!action) return;
+				if (action.type === "openFinding") {
+					void vscode.commands.executeCommand("hunkyard.openFinding", action.id);
+					return;
+				}
+				void vscode.commands.executeCommand(actionCommands[action.type]);
+			});
+			renderView();
 		},
 	};
+
 	context.subscriptions.push(
 		{
 			dispose: () => {
 				lifecycle.abort();
 				documents.clear();
+				view = undefined;
 			},
 		},
 		output,
-		changed,
-		vscode.window.registerTreeDataProvider("hunkyard.findings", tree),
+		vscode.window.registerWebviewViewProvider("hunkyard.findings", provider, {
+			webviewOptions: { retainContextWhenHidden: false },
+		}),
 		vscode.workspace.registerTextDocumentContentProvider("hunkyard-snapshot", {
 			provideTextDocumentContent: (uri) => documents.get(uri.toString()) ?? "Frozen source no longer loaded. Reopen its review.",
 		}),
@@ -69,7 +99,7 @@ export const activate = (context: vscode.ExtensionContext) => {
 		vscode.commands.registerCommand("hunkyard.clear", () => {
 			session = undefined;
 			documents.clear();
-			changed.fire();
+			renderView();
 		}),
 		vscode.commands.registerCommand("hunkyard.openFinding", async (id: string) => {
 			if (!session || !vscode.workspace.isTrusted) return;

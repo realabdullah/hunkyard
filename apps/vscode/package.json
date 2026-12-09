@@ -55,6 +55,7 @@
 		"views": {
 			"explorer": [
 				{
+					"type": "webview",
 					"id": "hunkyard.findings",
 					"name": "Hunkyard Findings"
 				}

@@ -1,7 +1,3 @@
-import "@fontsource/instrument-serif/400.css";
-import "@fontsource/instrument-serif/400-italic.css";
-import "@fontsource-variable/geist";
-import "@fontsource-variable/geist-mono";
 import "./styles.css";
 import { createCamera, easeOutExpo, type Rect, reducedMotion, type View } from "./camera";
 import { initDemo } from "./demo";
@@ -15,7 +11,6 @@ const canvasMode = matchMedia("(min-width: 860px)");
 const stops = ["hero", "review", "privacy", "rules", "models", "install"] as const;
 let current = 0;
 
-/** Cluster bounds in world units (clusters are absolutely positioned children of the world). */
 const clusterRect = (element: HTMLElement): Rect => ({
 	x: element.offsetLeft,
 	y: element.offsetTop,
@@ -35,51 +30,43 @@ const worldRect = (): Rect => {
 	};
 };
 
-/* ---------- Links: quiet curves between cards, drawn in world units ---------- */
-
 type Box = { left: number; right: number; top: number; bottom: number; cx: number; cy: number };
 const links = $<SVGSVGElement>("#links");
+const measureBox = (element: Element, origin: DOMRect, zoom: number): Box => {
+	const rect = element.getBoundingClientRect();
+	const left = (rect.left - origin.left) / zoom;
+	const top = (rect.top - origin.top) / zoom;
+	const width = rect.width / zoom;
+	const height = rect.height / zoom;
+	return { left, right: left + width, top, bottom: top + height, cx: left + width / 2, cy: top + height / 2 };
+};
+const curveAcross = (from: Box, to: Box, cls = "") => {
+	const dx = Math.max(40, (to.left - from.right) / 2);
+	return `<path class="link ${cls}" d="M${from.right},${from.cy} C${from.right + dx},${from.cy} ${to.left - dx},${to.cy} ${to.left},${to.cy}"/>`;
+};
+const curveDown = (from: Box, to: Box, cls = "") => {
+	const dy = Math.max(40, (to.top - from.bottom) / 2);
+	return `<path class="link ${cls}" d="M${from.cx},${from.bottom} C${from.cx},${from.bottom + dy} ${to.cx},${to.top - dy} ${to.cx},${to.top}"/>`;
+};
+const dotEnd = (to: Box) => `<circle class="link-end" cx="${to.left}" cy="${to.cy}" r="3"/>`;
+
 const drawLinks = () => {
 	if (!camera.enabled) return;
 	const origin = world.getBoundingClientRect();
-	const z = camera.view.z;
-	const box = (element: Element): Box => {
-		const r = element.getBoundingClientRect();
-		const left = (r.left - origin.left) / z;
-		const top = (r.top - origin.top) / z;
-		const w = r.width / z;
-		const h = r.height / z;
-		return { left, right: left + w, top, bottom: top + h, cx: left + w / 2, cy: top + h / 2 };
-	};
-	const across = (a: Box, b: Box, cls = "") => {
-		const dx = Math.max(40, (b.left - a.right) / 2);
-		return `<path class="link ${cls}" d="M${a.right},${a.cy} C${a.right + dx},${a.cy} ${b.left - dx},${b.cy} ${b.left},${b.cy}"/>`;
-	};
-	const down = (a: Box, b: Box, cls = "") => {
-		const dy = Math.max(40, (b.top - a.bottom) / 2);
-		return `<path class="link ${cls}" d="M${a.cx},${a.bottom} C${a.cx},${a.bottom + dy} ${b.cx},${b.top - dy} ${b.cx},${b.top}"/>`;
-	};
-	const end = (b: Box) => `<circle class="link-end" cx="${b.left}" cy="${b.cy}" r="3"/>`;
-
-	const snapshot = box($(".snapshot"));
-	const crew = box($(".crew"));
-	const launcher = box($(".launcher"));
-	const evidence = box($(".evidence"));
-	let paths = down({ ...launcher, cx: snapshot.cx }, snapshot, "soft") + across(snapshot, crew) + end(crew);
-	for (const node of $$(".finding")) {
-		const finding = box(node);
+	const zoom = camera.view.z;
+	const box = (selector: string) => measureBox($(selector), origin, zoom);
+	const lens = box(".lens-card");
+	let paths = curveDown(box(".start-card"), box("#map-nodes"), "soft");
+	for (const node of $$("#map-nodes [data-id]")) {
 		const active = node.getAttribute("aria-selected") === "true";
-		paths += across(crew, finding, active ? "active" : "");
-		if (active) paths += across(finding, evidence, "active") + end(evidence);
+		if (active) paths += curveAcross(measureBox(node, origin, zoom), lens, "active") + dotEnd(lens);
 	}
-	paths += across(box($("#c-hero .actions")), launcher, "dashed");
-	paths += down(box($("#c-hero .hint")), box($("#c-privacy .annot")), "dashed");
-	paths += across(box($("#c-privacy .ledger")), box($("#c-rules .tree")), "dashed");
-	paths += down(box($("#c-rules .tree")), box($("#c-install .annot")), "dashed");
+	paths += curveAcross(box("#c-hero .actions"), box(".start-card"), "dashed");
+	paths += curveDown(box("#c-hero .hint"), box("#c-privacy .annot"), "dashed");
+	paths += curveAcross(box("#c-privacy .ledger"), box("#c-rules .tree"), "dashed");
+	paths += curveDown(box("#c-rules .tree"), box("#c-install .annot"), "dashed");
 	links.innerHTML = paths;
 };
-
-/* ---------- Minimap ---------- */
 
 const mapStage = $("#map-stage");
 const mapView = $("#map-view");
@@ -91,10 +78,10 @@ const buildMap = () => {
 	const s = Math.min(MAP_W / bounds.w, MAP_H / bounds.h);
 	for (const old of $$(".map-block", mapStage)) old.remove();
 	for (const cluster of clusters()) {
-		const r = clusterRect(cluster);
+		const rect = clusterRect(cluster);
 		const block = document.createElement("i");
 		block.className = "map-block";
-		block.style.cssText = `left:${(r.x - bounds.x) * s}px;top:${(r.y - bounds.y) * s}px;width:${r.w * s}px;height:${r.h * s}px`;
+		block.style.cssText = `left:${(rect.x - bounds.x) * s}px;top:${(rect.y - bounds.y) * s}px;width:${rect.w * s}px;height:${rect.h * s}px`;
 		mapStage.prepend(block);
 	}
 	map = { bounds, s };
@@ -108,25 +95,23 @@ const drawMap = () => {
 	$("#zoom-level").textContent = `${Math.round(z * 100)}%`;
 };
 mapStage.addEventListener("pointerdown", (event) => {
-	const r = mapStage.getBoundingClientRect();
+	const rect = mapStage.getBoundingClientRect();
 	const { bounds, s } = map;
 	camera.glide(
-		bounds.x + (event.clientX - r.left) / s,
-		bounds.y + (event.clientY - r.top) / s,
+		bounds.x + (event.clientX - rect.left) / s,
+		bounds.y + (event.clientY - rect.top) / s,
 		camera.view.z,
 		viewport.clientWidth / 2,
 		viewport.clientHeight / 2,
 	);
 });
 
-/* ---------- Camera and stops ---------- */
-
 let pending = 0;
 const camera = createCamera(viewport, world, () => {
 	cancelAnimationFrame(pending);
 	pending = requestAnimationFrame(drawMap);
 });
-const center = () => [viewport.clientWidth / 2, viewport.clientHeight / 2] as const;
+const center = (): [number, number] => [viewport.clientWidth / 2, viewport.clientHeight / 2];
 
 for (const button of $$<HTMLButtonElement>("[data-zoom]")) {
 	button.addEventListener("click", () => camera.zoomAt(Number(button.dataset.zoom) > 0 ? 1.25 : 0.8, ...center()));
@@ -138,12 +123,14 @@ const markDock = (name: string) => {
 
 const go = (name: string) => {
 	markDock(name);
-	if (name === "overview") return camera.frameRect(worldRect(), 1);
+	if (name === "overview") {
+		camera.frameRect(worldRect(), 1);
+		return;
+	}
 	const index = stops.indexOf(name as (typeof stops)[number]);
 	if (index >= 0) current = index;
 	camera.frameRect(clusterRect($(`#c-${name}`)), name === "hero" ? 1.15 : 1);
 };
-
 const step = (delta: number) => go(stops[(current + delta + stops.length) % stops.length] ?? "hero");
 
 for (const trigger of $$("[data-go]")) {
@@ -157,35 +144,35 @@ for (const trigger of $$("[data-next]")) {
 	trigger.addEventListener("click", () => (camera.enabled ? step(1) : $("#c-review").scrollIntoView({ behavior: "smooth" })));
 }
 
+const keyActions: Record<string, () => void> = {
+	ArrowRight: () => step(1),
+	ArrowLeft: () => step(-1),
+	"+": () => camera.zoomAt(1.25, ...center()),
+	"=": () => camera.zoomAt(1.25, ...center()),
+	"-": () => camera.zoomAt(0.8, ...center()),
+	"0": () => go("overview"),
+};
 document.addEventListener("keydown", (event) => {
 	if (!camera.enabled || guide.isOpen || event.metaKey || event.ctrlKey || event.altKey) return;
-	if ((event.target as Element).closest('input, textarea, [role="listbox"], [role="radiogroup"]')) return;
-	if (event.key === "ArrowRight") step(1);
-	else if (event.key === "ArrowLeft") step(-1);
-	else if (event.key === "+" || event.key === "=") camera.zoomAt(1.25, ...center());
-	else if (event.key === "-") camera.zoomAt(0.8, ...center());
-	else if (event.key === "0") go("overview");
-	else return;
+	if (event.target instanceof Element && event.target.closest('input, textarea, [role="listbox"], [role="radiogroup"]')) return;
+	const action = keyActions[event.key];
+	if (!action) return;
+	action();
 	event.preventDefault();
 });
 
-// Keyboard users: bring the focused cluster into view.
 world.addEventListener("focusin", (event) => {
-	const target = event.target as HTMLElement;
-	if (!camera.enabled || !target.matches(":focus-visible")) return;
-	const r = target.getBoundingClientRect();
-	const inView = r.left > 40 && r.right < innerWidth - 40 && r.top > 72 && r.bottom < innerHeight - 96;
-	const cluster = target.closest<HTMLElement>(".cluster");
+	if (!(event.target instanceof HTMLElement)) return;
+	if (!camera.enabled || !event.target.matches(":focus-visible")) return;
+	const rect = event.target.getBoundingClientRect();
+	const inView = rect.left > 40 && rect.right < innerWidth - 40 && rect.top > 72 && rect.bottom < innerHeight - 96;
+	const cluster = event.target.closest<HTMLElement>(".cluster");
 	if (cluster && !inView) go(cluster.dataset.stop ?? "hero");
 });
-// The viewport never scrolls itself; undo any browser focus-scrolling.
 viewport.addEventListener("scroll", () => {
 	if (camera.enabled) viewport.scrollTo(0, 0);
 });
 
-/* ---------- Mode: canvas on wide screens, plain document on narrow ones ---------- */
-
-/** The opening view: the intro left of centre, with the review peeking in from the right. */
 const openingView = (): View => {
 	const hero = clusterRect($("#c-hero"));
 	const z = Math.min(1.15, (viewport.clientHeight - 200) / hero.h);
@@ -209,25 +196,22 @@ const applyMode = () => {
 };
 canvasMode.addEventListener("change", applyMode);
 
-/* ---------- Entrance: the canvas settles into place instead of snapping ---------- */
-
-const ENTRANCE_MS = 1600;
+const ENTRANCE_MS = 1200;
 const enter = () => {
 	const root = document.documentElement;
 	root.classList.remove("booting");
 	if (reducedMotion()) return;
 	root.classList.add("entering");
 	if (camera.enabled) {
-		// Start a little further out and lower, then settle onto the opening view around the intro.
 		const end = openingView();
 		const hero = clusterRect($("#c-hero"));
 		const cx = hero.x + hero.w / 2;
 		const cy = hero.y + hero.h / 2;
 		const sx = end.x + cx * end.z;
 		const sy = end.y + cy * end.z;
-		const z = end.z * 0.88;
-		camera.set({ z, x: sx - cx * z, y: sy + 36 - cy * z });
-		camera.glide(cx, cy, end.z, sx, sy, { duration: 1400, curve: easeOutExpo });
+		const z = end.z * 0.9;
+		camera.set({ z, x: sx - cx * z, y: sy + 28 - cy * z });
+		camera.glide(cx, cy, end.z, sx, sy, { duration: 1000, curve: easeOutExpo });
 	}
 	setTimeout(() => {
 		root.classList.remove("entering");
@@ -240,8 +224,6 @@ addEventListener("resize", () => {
 	buildMap();
 	drawMap();
 });
-
-/* ---------- Theme, copy buttons ---------- */
 
 const themeButton = $("#theme");
 const syncTheme = () => {

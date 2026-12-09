@@ -6,6 +6,15 @@ import { build } from "esbuild";
 const root = resolve("dist/vscode");
 await rm(root, { recursive: true, force: true });
 await mkdir(`${root}/extension/dist`, { recursive: true });
+await mkdir(`${root}/extension/media`, { recursive: true });
+await cp(
+	"apps/web/node_modules/@fontsource-variable/hanken-grotesk/files/hanken-grotesk-latin-wght-normal.woff2",
+	`${root}/extension/media/hanken-grotesk-latin-wght-normal.woff2`,
+);
+await cp(
+	"apps/web/node_modules/@fontsource-variable/red-hat-mono/files/red-hat-mono-latin-wght-normal.woff2",
+	`${root}/extension/media/red-hat-mono-latin-wght-normal.woff2`,
+);
 await build({
 	entryPoints: ["apps/vscode/src/extension.ts"],
 	outfile: `${root}/extension/dist/extension.cjs`,
@@ -22,7 +31,7 @@ await writeFile(`${root}/extension/package.json`, JSON.stringify(manifest, null,
 await cp("apps/vscode/README.md", `${root}/extension/README.md`);
 await writeFile(
 	`${root}/[Content_Types].xml`,
-	'<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="json" ContentType="application/json"/><Default Extension="cjs" ContentType="application/javascript"/><Default Extension="md" ContentType="text/markdown"/><Default Extension="vsixmanifest" ContentType="text/xml"/></Types>',
+	'<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="json" ContentType="application/json"/><Default Extension="cjs" ContentType="application/javascript"/><Default Extension="md" ContentType="text/markdown"/><Default Extension="woff2" ContentType="font/woff2"/><Default Extension="vsixmanifest" ContentType="text/xml"/></Types>',
 );
 await writeFile(
 	`${root}/extension.vsixmanifest`,

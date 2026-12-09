@@ -45,6 +45,7 @@ export const initGuide = (showOnCanvas: (stop: string) => void) => {
 			toc.open = wide.matches;
 			dialog.showModal();
 			sheet.scrollTop = 0;
+			sheet.focus();
 			root.classList.add("guide-open");
 		}
 		if (!wide.matches) toc.open = false;
