@@ -8,7 +8,7 @@ export const providerBlurbs: Record<Provider, string> = {
 	compatible: "Any local OpenAI-compatible server",
 	openai: "Hosted API at api.openai.com",
 	deepseek: "Hosted API at api.deepseek.com",
-	agentrouter: "Hosted gateway to upstream models",
+	openrouter: "Hosted gateway at openrouter.ai",
 	"claude-code": "Your Claude Code login via Anthropic",
 	codex: "Your Codex login via OpenAI",
 };

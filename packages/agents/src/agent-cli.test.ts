@@ -65,7 +65,7 @@ test("agent CLI providers need cloud mode, repository consent and their own vend
 			{ privacy: "local-only" as const },
 			{ cloudConsent: false },
 			{ approvedHostedOrigins: [] },
-			{ endpoint: "https://co.agentrouter.org" },
+			{ endpoint: "https://openrouter.ai/api/v1" },
 			{ endpoint: "http://127.0.0.1:11434" },
 			{ endpoint: `${target.endpoint}/v1` },
 		])

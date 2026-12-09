@@ -15,7 +15,7 @@ const providers: Record<string, { command: string; note: string }> = {
 	compatible: local("compatible", "http://127.0.0.1:8080/v1", "your server"),
 	openai: hosted("openai", "gpt-4.1-mini", "OPENAI_API_KEY"),
 	deepseek: hosted("deepseek", "deepseek-chat", "DEEPSEEK_API_KEY"),
-	agentrouter: hosted("agentrouter", "deepseek-chat", "AGENTROUTER_API_KEY"),
+	openrouter: hosted("openrouter", "anthropic/claude-sonnet-4", "OPENROUTER_API_KEY"),
 	"claude-code": {
 		command: "hunkyard config --provider claude-code --model sonnet --privacy cloud-allowed --allow-cloud",
 		note: "Uses your Claude Code CLI token from CLAUDE_CODE_OAUTH_TOKEN or stored in Settings. Tools and sessions stay disabled.",

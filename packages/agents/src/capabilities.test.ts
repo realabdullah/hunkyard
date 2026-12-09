@@ -32,11 +32,7 @@ test("a hosted catalogue is requested only with consent for that exact destinati
 		cloudConsent: true,
 		approvedHostedOrigins: ["https://api.deepseek.com"],
 	});
-	for (const base of [
-		saved,
-		{ ...consented, privacy: "local-only" as const },
-		{ ...consented, approvedHostedOrigins: ["https://co.agentrouter.org"] },
-	])
+	for (const base of [saved, { ...consented, privacy: "local-only" as const }, { ...consented, approvedHostedOrigins: ["https://openrouter.ai"] }])
 		await expect(listModels(base, "deepseek", "https://api.deepseek.com", transport, secret)).rejects.toThrow();
 	expect(requests).toEqual([]);
 	expect(await listModels(consented, "deepseek", "https://api.deepseek.com", transport, secret)).toEqual(["deepseek-flash", "deepseek-pro"]);

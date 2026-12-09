@@ -7,7 +7,7 @@ export const providerNames: Record<Provider, string> = {
 	compatible: "Compatible API",
 	openai: "OpenAI",
 	deepseek: "DeepSeek",
-	agentrouter: "AgentRouter",
+	openrouter: "OpenRouter",
 	"claude-code": "Claude Code",
 	codex: "Codex",
 };

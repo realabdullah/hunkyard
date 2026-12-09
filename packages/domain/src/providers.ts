@@ -1,12 +1,12 @@
 import { z } from "zod";
 
-export const ProviderSchema = z.enum(["ollama", "openai", "deepseek", "agentrouter", "claude-code", "codex", "lm-studio", "llama-cpp", "compatible"]);
+export const ProviderSchema = z.enum(["ollama", "openai", "deepseek", "openrouter", "claude-code", "codex", "lm-studio", "llama-cpp", "compatible"]);
 export type Provider = z.infer<typeof ProviderSchema>;
 export const providerDefaults: Record<Provider, { endpoint: string; model: string }> = {
 	ollama: { endpoint: "http://127.0.0.1:11434", model: "qwen2.5-coder:7b" },
 	openai: { endpoint: "https://api.openai.com", model: "gpt-4.1-mini" },
 	deepseek: { endpoint: "https://api.deepseek.com", model: "deepseek-flash" },
-	agentrouter: { endpoint: "https://co.agentrouter.org/v1", model: "" },
+	openrouter: { endpoint: "https://openrouter.ai/api/v1", model: "" },
 	"claude-code": { endpoint: "https://api.anthropic.com", model: "sonnet" },
 	codex: { endpoint: "https://chatgpt.com", model: "" },
 	"lm-studio": { endpoint: "http://127.0.0.1:1234/v1", model: "qwen2.5-coder:7b" },
@@ -16,7 +16,7 @@ export const providerDefaults: Record<Provider, { endpoint: string; model: strin
 export const hostedProviderOrigins: Partial<Record<Provider, readonly string[]>> = {
 	openai: ["https://api.openai.com"],
 	deepseek: ["https://api.deepseek.com"],
-	agentrouter: ["https://agentrouter.org", "https://co.agentrouter.org"],
+	openrouter: ["https://openrouter.ai"],
 	"claude-code": ["https://api.anthropic.com"],
 	codex: ["https://chatgpt.com", "https://api.openai.com"],
 };

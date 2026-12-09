@@ -76,13 +76,19 @@ export type SecretResolver = (target: ModelTarget) => Promise<string | undefined
 const environmentKeys: Partial<Record<ModelTarget["provider"], string>> = {
 	openai: "OPENAI_API_KEY",
 	deepseek: "DEEPSEEK_API_KEY",
-	agentrouter: "AGENTROUTER_API_KEY",
+	openrouter: "OPENROUTER_API_KEY",
 };
 
 const allowedOperations = (target: ModelTarget) => {
 	if (target.provider === "ollama") return ["/api/chat", "/api/tags", "/api/embed"];
 	if (isHostedProvider(target.provider)) return ["/v1/chat/completions", "/v1/models"];
 	return ["/v1/chat/completions", "/v1/models", "/v1/embeddings"];
+};
+
+const operationPath = (provider: ModelTarget["provider"], path: string) => {
+	if (provider === "deepseek") return path.replace(/^\/v1/, "");
+	if (provider === "openrouter") return `/api${path}`;
+	return path;
 };
 
 /** Validates the destination and operation, then finds its key; every request, streamed or not, passes here. */
@@ -94,8 +100,7 @@ const resolveDestination = async (target: ModelTarget, path: string, resolveSecr
 	const key = (environmentKey ? process.env[environmentKey] : undefined) ?? storedKey;
 	if (isHostedProvider(target.provider) && !key)
 		throw new Error(`${environmentKey} is required on the server (environment or saved provider secret).`);
-	const operation = target.provider === "deepseek" ? path.replace(/^\/v1/, "") : path;
-	return { url: new URL(operation, base), key };
+	return { url: new URL(operationPath(target.provider, path), base), key };
 };
 
 /** Coding-agent CLIs pass the same consent checks, then answer in the chat-completions shape. */

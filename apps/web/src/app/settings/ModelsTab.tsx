@@ -224,7 +224,7 @@ export const ModelsTab = ({ target, onSaved }: { target: ModelTarget; onSaved: (
 						<span>
 							I authorize this repository’s selected Git diff, related source context and advisory rules to be sent to{" "}
 							<strong>{providerLabel(draft.provider)}</strong> at <code className={styles.code}>{draft.endpoint}</code> when cloud mode is on.
-							{draft.provider === "agentrouter" && " AgentRouter forwards requests to its upstream model providers."}
+							{draft.provider === "openrouter" && " OpenRouter forwards requests to its upstream model providers."}
 							{viaCli && cliConsentNotes[draft.provider]}
 						</span>
 					</label>

@@ -6,7 +6,7 @@ Hunkyard freezes a read-only snapshot of your changes, reviews it with the model
 
 ## Features
 
-- **Local by default.** Works with Ollama, LM Studio, llama.cpp or any OpenAI-compatible server on your machine. Hosted models (OpenAI, DeepSeek, AgentRouter, Claude Code, Codex) only run with your consent for that repository.
+- **Local by default.** Works with Ollama, LM Studio, llama.cpp or any OpenAI-compatible server on your machine. Hosted models (OpenAI, DeepSeek, OpenRouter, Claude Code, Codex) only run with your consent for that repository.
 - **Any change.** Staged, unstaged or working-tree changes, a branch, a commit range or a GitHub pull request.
 - **Specialist reviewers.** Correctness, security, frontend and accessibility, architecture and performance, and testing, with an optional verification pass.
 - **Follows your project rules.** Reads `AGENTS.md`, `CLAUDE.md`, and Copilot, Cursor and Qodo instruction files.
@@ -83,7 +83,7 @@ Other local providers are `lm-studio`, `llama-cpp` and `compatible`. Each takes 
 
 ### Hosted
 
-Set `OPENAI_API_KEY`, `DEEPSEEK_API_KEY` or `AGENTROUTER_API_KEY`, then allow cloud review for the repository:
+Set `OPENAI_API_KEY`, `DEEPSEEK_API_KEY` or `OPENROUTER_API_KEY`, then allow cloud review for the repository:
 
 ```sh
 hunkyard config --provider deepseek --model <model> --privacy cloud-allowed --allow-cloud

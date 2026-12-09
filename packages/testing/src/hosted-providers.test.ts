@@ -10,25 +10,25 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 beforeEach(() => {
 	vi.stubEnv("OPENAI_API_KEY", "openai-only-fixture");
 	vi.stubEnv("DEEPSEEK_API_KEY", undefined);
-	vi.stubEnv("AGENTROUTER_API_KEY", undefined);
+	vi.stubEnv("OPENROUTER_API_KEY", undefined);
 });
 afterEach(() => vi.unstubAllEnvs());
 
 import { fixtureSnapshot } from "./replay";
 
-const hosted = (provider: "deepseek" | "agentrouter") =>
+const hosted = (provider: "deepseek" | "openrouter") =>
 	ModelTargetSchema.parse({
 		provider,
-		model: provider === "deepseek" ? "deepseek-flash" : "gpt-5.5",
-		endpoint: provider === "deepseek" ? "https://api.deepseek.com" : "https://co.agentrouter.org/v1",
+		model: provider === "deepseek" ? "deepseek-flash" : "anthropic/claude-sonnet-4",
+		endpoint: provider === "deepseek" ? "https://api.deepseek.com" : "https://openrouter.ai/api/v1",
 		privacy: "cloud-allowed",
 		cloudConsent: true,
-		approvedHostedOrigins: [provider === "deepseek" ? "https://api.deepseek.com" : "https://co.agentrouter.org"],
+		approvedHostedOrigins: [provider === "deepseek" ? "https://api.deepseek.com" : "https://openrouter.ai"],
 		repository: "fixture",
 	});
 
 test("hosted adapters map exact paths, isolate keys, validate output, and use DeepSeek JSON mode", async () => {
-	for (const provider of ["deepseek", "agentrouter"] as const) {
+	for (const provider of ["deepseek", "openrouter"] as const) {
 		const target = hosted(provider);
 		const requests: { path: string; body: unknown; key: string | undefined }[] = [];
 		const transport = async (url: URL, body: unknown, _signal: AbortSignal, key?: string) => {
@@ -48,7 +48,7 @@ test("hosted adapters map exact paths, isolate keys, validate output, and use De
 			}),
 		).toEqual([]);
 		expect(requests.map((entry) => entry.path)).toEqual(
-			provider === "deepseek" ? ["/models", "/chat/completions"] : ["/v1/models", "/v1/chat/completions"],
+			provider === "deepseek" ? ["/models", "/chat/completions"] : ["/api/v1/models", "/api/v1/chat/completions"],
 		);
 		expect(requests.every((entry) => entry.key === `${provider}-fixture-key`)).toBe(true);
 		expect(requests[1]?.body).toMatchObject({
@@ -57,7 +57,7 @@ test("hosted adapters map exact paths, isolate keys, validate output, and use De
 			max_tokens: 4000,
 			stream: false,
 		});
-		const variable = provider === "deepseek" ? "DEEPSEEK_API_KEY" : "AGENTROUTER_API_KEY";
+		const variable = provider === "deepseek" ? "DEEPSEEK_API_KEY" : "OPENROUTER_API_KEY";
 		vi.stubEnv(variable, `${provider}-environment-key`);
 		await probeModel(target, { transport, resolveSecret: secret });
 		expect(requests.at(-1)?.key).toBe(`${provider}-environment-key`);
@@ -92,7 +92,7 @@ test("hosted providers refuse local-only, unapproved origins, operations, and cr
 		},
 		resolveSecret: async () => "fixture-key",
 	});
-	for (const provider of ["deepseek", "agentrouter"] as const) {
+	for (const provider of ["deepseek", "openrouter"] as const) {
 		const target = hosted(provider);
 		for (const update of [
 			{ privacy: "local-only" as const },
@@ -110,7 +110,7 @@ test("hosted providers refuse local-only, unapproved origins, operations, and cr
 	expect(() =>
 		createReviewPlan(hosted("deepseek"), {
 			agentModels: {
-				correctness: { provider: "agentrouter", endpoint: "https://co.agentrouter.org/v1" },
+				correctness: { provider: "openrouter", endpoint: "https://openrouter.ai/api/v1" },
 			},
 		}),
 	).toThrow(/destination/);
@@ -151,7 +151,7 @@ test("legacy OpenAI consent never authorizes a new destination, grants are repos
 		expect(target.cloudConsent).toBe(true);
 		expect((await loadTarget(other)).cloudConsent).toBe(false);
 		await saveProviderSecret(root, "deepseek", "fixture-deepseek-key");
-		await saveProviderSecret(root, "agentrouter", "fixture-router-key");
+		await saveProviderSecret(root, "openrouter", "fixture-router-key");
 		expect(await loadAuthorizedProviderSecret(root, target)).toBe("fixture-deepseek-key");
 		expect(await readFile(configPath(), "utf8")).not.toContain("fixture-deepseek-key");
 		let calls = 0;
@@ -176,18 +176,19 @@ test("legacy OpenAI consent never authorizes a new destination, grants are repos
 		expect((await loadTarget(root)).approvedHostedOrigins).toEqual([]);
 		await updateConfig(root, {
 			model: {
-				provider: "agentrouter",
-				endpoint: "https://co.agentrouter.org/v1",
-				model: "gpt-5.5",
+				provider: "openrouter",
+				endpoint: "https://openrouter.ai/api/v1",
+				model: "anthropic/claude-sonnet-4",
 				privacy: "cloud-allowed",
 			},
 			allowCloud: true,
 		});
+		expect((await loadTarget(root)).cloudConsent).toBe(true);
 		await updateConfig(root, {
 			model: {
-				provider: "agentrouter",
-				endpoint: "https://agentrouter.org/v1",
-				model: "gpt-5.5",
+				provider: "deepseek",
+				endpoint: "https://api.deepseek.com",
+				model: "deepseek-flash",
 				privacy: "cloud-allowed",
 			},
 		});

@@ -3,8 +3,10 @@ import { hostedProviderOrigins, isAgentCliProvider, isHostedProvider, type Provi
 
 const openAiOrigin = "https://api.openai.com";
 const localApiPaths = ["/", "/v1", "/v1/"];
+const openRouterApiPaths = ["/api/v1", "/api/v1/"];
 
 const hostedApiPaths = (provider: Provider) => {
+	if (provider === "openrouter") return openRouterApiPaths;
 	if (provider === "openai" || provider === "deepseek" || isAgentCliProvider(provider)) return ["/"];
 	return localApiPaths;
 };

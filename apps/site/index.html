@@ -208,7 +208,7 @@
             </div>
             <div class="node group">
               <h3>Hosted, with consent</h3>
-              <ul><li>OpenAI</li><li>DeepSeek</li><li>AgentRouter</li><li>Claude Code CLI</li><li>Codex CLI</li></ul>
+              <ul><li>OpenAI</li><li>DeepSeek</li><li>OpenRouter</li><li>Claude Code CLI</li><li>Codex CLI</li></ul>
             </div>
             <div class="node group">
               <h3>Reviewers</h3>
@@ -249,7 +249,7 @@
                 <span class="providers-label">Hosted, with consent</span>
                 <button type="button" aria-pressed="false" data-provider="openai">OpenAI</button>
                 <button type="button" aria-pressed="false" data-provider="deepseek">DeepSeek</button>
-                <button type="button" aria-pressed="false" data-provider="agentrouter">AgentRouter</button>
+                <button type="button" aria-pressed="false" data-provider="openrouter">OpenRouter</button>
                 <button type="button" aria-pressed="false" data-provider="claude-code">Claude Code</button>
                 <button type="button" aria-pressed="false" data-provider="codex">Codex</button>
               </fieldset>
@@ -425,14 +425,14 @@ hunkyard doctor</pre>
               <p>Local endpoints must be a literal loopback address, <code>127.0.0.1</code> or <code>[::1]</code>. Hostnames, LAN addresses and redirects are refused, so a local provider can never quietly reach another machine.</p>
 
               <h3>Hosted, with consent</h3>
-              <p>OpenAI, DeepSeek, AgentRouter, and your installed Claude Code or Codex CLIs are supported. Each needs cloud mode <em>and</em> consent for the current repository. For HTTP providers, put the key in your environment (<code>OPENAI_API_KEY</code>, <code>DEEPSEEK_API_KEY</code> or <code>AGENTROUTER_API_KEY</code>), or store it privately from stdin:</p>
+              <p>OpenAI, DeepSeek, OpenRouter, and your installed Claude Code or Codex CLIs are supported. Each needs cloud mode <em>and</em> consent for the current repository. For HTTP providers, put the key in your environment (<code>OPENAI_API_KEY</code>, <code>DEEPSEEK_API_KEY</code> or <code>OPENROUTER_API_KEY</code>), or store it privately from stdin:</p>
               <pre class="g-code mono">hunkyard config --provider openai --store-key &lt; /private/path/key-file
 hunkyard config --provider openai --model gpt-4.1-mini --privacy cloud-allowed --allow-cloud</pre>
               <ul>
                 <li>Never put a key in a command argument, a repository file or a chat. <code>--clear-key</code> removes a stored one.</li>
                 <li>Each environment variable overrides only its own provider. An OpenAI key is never reused for another service.</li>
                 <li>Claude Code runs with tools, sessions and MCP disabled using <code>CLAUDE_CODE_OAUTH_TOKEN</code> or a stored token. Codex runs in read-only ephemeral mode using your existing Codex login.</li>
-                <li>AgentRouter is a gateway: it receives your selected source and forwards it upstream. Choosing a DeepSeek-like model name there does not make it a direct DeepSeek connection.</li>
+                <li>OpenRouter is a gateway: it receives your selected source and forwards it to the upstream model provider you choose. Selecting a provider-prefixed model name there does not make it a direct connection to that provider.</li>
                 <li>Model IDs are yours to choose. Hunkyard never substitutes or falls back to a different model.</li>
               </ul>
 
