@@ -16,7 +16,7 @@ await build({
 	format: "esm",
 	target: "node22",
 	banner: {
-		js: "#!/usr/bin/env node\nimport { createRequire } from 'node:module'; const require = createRequire(import.meta.url);",
+		js: "#!/usr/bin/env node\nimport { createRequire as __bundledCreateRequire } from 'node:module'; const require = __bundledCreateRequire(import.meta.url);",
 	},
 });
 await chmod(`${directory}/cli.mjs`, 0o755);
