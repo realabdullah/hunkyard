@@ -1,25 +1,6 @@
 # Changelog
 
-All notable changes to this project are documented in this file. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
-## [Unreleased]
-
-### Added
-
-- Review with your Claude Code or Codex plan: `--provider claude-code` or `--provider codex` runs the installed CLI with its tools off, from a temporary folder outside your repository that is removed afterwards, with a minimal environment. Both need cloud mode and repository consent. Claude Code uses a token from `claude setup-token` and a temporary home folder. Codex uses your `codex login`. `doctor` shows the CLI, its version and whether its login is usable.
-- OpenRouter provider (`--provider openrouter`, `https://openrouter.ai/api/v1`, `OPENROUTER_API_KEY`) with exact-origin repository consent, model listing and upstream forwarding disclosure.
-- The model field in **Models & privacy** is a dropdown for every provider. Local runtimes list what they serve. OpenAI, DeepSeek and OpenRouter list their models once the repository has cloud consent for them. Codex lists the models it ships with, or your account's current list after consent. Claude Code offers its `sonnet`, `opus` and `haiku` aliases. **Other…** still accepts any name.
-
-### Removed
-
-- AgentRouter provider (`agentrouter`).
-
-### Changed
-
-- Images and media files, including SVG, are listed in a review but not sent to reviewers.
-- SQLite history moves to schema 12 so older readers refuse sessions from the new providers. Backups need the matching release.
-
-## [0.2.0] - 2026-11-02
+## 0.2.0 - 2026-11-02
 
 ### Security
 
@@ -44,7 +25,7 @@ All notable changes to this project are documented in this file. The format is b
 - Walkthrough mode: read a change yourself in dependency order, mark files read, leave line notes, then approve or request changes with a ready-to-paste message for your coding agent.
 - Walkthrough-only sessions: `hunkyard review <scope> --walkthrough` or **Walk through it myself** on Home freezes the snapshot and opens it in Walkthrough mode without running reviewers, so no model is needed and nothing leaves your machine. Rerun one later to add an AI review.
 
-## [0.1.0] - 2026-10-17
+## 0.1.0 - 2026-10-17
 
 First public release, published to npm as `@hunkyard/cli`.
 
@@ -65,7 +46,3 @@ First public release, published to npm as `@hunkyard/cli`.
 - Review analytics and preset recommendations based on your own decisions.
 - `hunkyard doctor`, `config`, `review`, `sessions` and other commands for working from the terminal.
 - VS Code extension that runs reviews and opens findings next to your code.
-
-[Unreleased]: https://github.com/realabdullah/hunkyard/compare/v0.2.0...HEAD
-[0.2.0]: https://github.com/realabdullah/hunkyard/compare/v0.1.0...v0.2.0
-[0.1.0]: https://github.com/realabdullah/hunkyard/releases/tag/v0.1.0

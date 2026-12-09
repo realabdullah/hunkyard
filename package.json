@@ -25,10 +25,13 @@
 		"smoke:release": "tsx scripts/smoke-release.ts",
 		"package:vscode": "tsx scripts/package-vscode.ts",
 		"smoke:vscode": "tsx scripts/smoke-vscode.ts",
-		"smoke:vscode-host": "tsx scripts/smoke-vscode-host.ts"
+		"smoke:vscode-host": "tsx scripts/smoke-vscode-host.ts",
+		"changeset": "changeset",
+		"version-packages": "tsx scripts/version-packages.ts"
 	},
 	"devDependencies": {
 		"@biomejs/biome": "2.5.15",
+		"@changesets/cli": "3.1.0",
 		"@types/node": "^22.0.0",
 		"concurrently": "^9.0.0",
 		"esbuild": "0.28.2",

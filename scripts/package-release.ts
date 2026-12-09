@@ -47,12 +47,14 @@ for (const name of ["zod", "hono", "@hono/node-server"]) {
 	}
 }
 await writeFile(`${directory}/bundled-dependencies.json`, JSON.stringify(dependencies, null, 2));
+const cliManifest = JSON.parse(await readFile("apps/cli/package.json", "utf8")) as { version?: string };
+if (!cliManifest.version) throw new Error("Missing version in apps/cli/package.json.");
 await writeFile(
 	`${directory}/package.json`,
 	JSON.stringify(
 		{
 			name: "@hunkyard/cli",
-			version: "0.2.0",
+			version: cliManifest.version,
 			description: "Local-first AI code review workspace for Git",
 			keywords: ["code-review", "git", "ai", "local-first", "ollama", "cli"],
 			license: "MIT",

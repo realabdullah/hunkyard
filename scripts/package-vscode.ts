@@ -25,6 +25,8 @@ await build({
 	external: ["vscode"],
 });
 const manifest = JSON.parse(await readFile("apps/vscode/package.json", "utf8")) as Record<string, unknown>;
+if (typeof manifest.version !== "string") throw new Error("Missing version in apps/vscode/package.json.");
+const version = manifest.version;
 delete manifest.dependencies;
 delete manifest.devDependencies;
 await writeFile(`${root}/extension/package.json`, JSON.stringify(manifest, null, 2));
@@ -35,9 +37,9 @@ await writeFile(
 );
 await writeFile(
 	`${root}/extension.vsixmanifest`,
-	`<?xml version="1.0"?><PackageManifest Version="2.0.0" xmlns="http://schemas.microsoft.com/developer/vsx-schema/2011"><Metadata><Identity Language="en-US" Id="hunkyard-vscode" Version="0.2.0" Publisher="hunkyard"/><DisplayName>Hunkyard</DisplayName><Description xml:space="preserve">Local-first explicit Git reviews</Description><Tags>review</Tags><Categories>Other</Categories><GalleryFlags>Public</GalleryFlags><Properties><Property Id="Microsoft.VisualStudio.Code.Engine" Value="^1.95.0"/><Property Id="Microsoft.VisualStudio.Code.ExtensionKind" Value="workspace"/></Properties></Metadata><Installation><InstallationTarget Id="Microsoft.VisualStudio.Code"/></Installation><Dependencies/><Assets><Asset Type="Microsoft.VisualStudio.Code.Manifest" Path="extension/package.json" Addressable="true"/></Assets></PackageManifest>`,
+	`<?xml version="1.0"?><PackageManifest Version="2.0.0" xmlns="http://schemas.microsoft.com/developer/vsx-schema/2011"><Metadata><Identity Language="en-US" Id="hunkyard-vscode" Version="${version}" Publisher="hunkyard"/><DisplayName>Hunkyard</DisplayName><Description xml:space="preserve">Local-first explicit Git reviews</Description><Tags>review</Tags><Categories>Other</Categories><GalleryFlags>Public</GalleryFlags><Properties><Property Id="Microsoft.VisualStudio.Code.Engine" Value="^1.95.0"/><Property Id="Microsoft.VisualStudio.Code.ExtensionKind" Value="workspace"/></Properties></Metadata><Installation><InstallationTarget Id="Microsoft.VisualStudio.Code"/></Installation><Dependencies/><Assets><Asset Type="Microsoft.VisualStudio.Code.Manifest" Path="extension/package.json" Addressable="true"/></Assets></PackageManifest>`,
 );
-const archive = resolve("dist/hunkyard-vscode-0.2.0.zip");
+const archive = resolve(`dist/hunkyard-vscode-${version}.zip`);
 await rm(archive, { force: true });
 if (process.platform === "win32") {
 	execFileSync(
@@ -51,7 +53,7 @@ if (process.platform === "win32") {
 		{ env: { ...process.env, HUNKYARD_VSIX_ROOT: root, HUNKYARD_VSIX_ARCHIVE: archive } },
 	);
 } else execFileSync("zip", ["-q", "-r", archive, "extension", "[Content_Types].xml", "extension.vsixmanifest"], { cwd: root });
-const destination = resolve("dist/hunkyard-vscode-0.2.0.vsix");
+const destination = resolve(`dist/hunkyard-vscode-${version}.vsix`);
 await rm(destination, { force: true });
 await rename(archive, destination);
 console.log(`Prepared ${destination}. Install explicitly with code --install-extension PATH. No publication performed.`);

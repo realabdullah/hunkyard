@@ -1,29 +1,86 @@
 name: Release
 on:
   push:
-    tags: ['v*']
+    branches:
+      - main
+    tags:
+      - 'v*'
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: release
+  group: release-${{ github.ref }}
   cancel-in-progress: false
 jobs:
-  publish:
-    if: github.ref_type == 'tag'
+  version:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
-      contents: read
+      contents: write
+      pull-requests: write
+    outputs:
+      should_release: ${{ steps.check-tag.outputs.should_release }}
+      version: ${{ steps.check-tag.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Create or update Version Packages PR
+        id: changesets
+        uses: changesets/action@v1
+        with:
+          version: pnpm version-packages
+          commit: "chore(release): version packages"
+          title: "chore(release): version packages"
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Check whether current version needs tagging and release
+        id: check-tag
+        if: steps.changesets.outputs.hasChangesets != 'true'
+        run: |
+          version=$(node -p "require('./apps/cli/package.json').version")
+          if git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then
+            echo "Tag v$version already exists; skipping release."
+            echo "should_release=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "Tag v$version does not exist yet; triggering release."
+            echo "should_release=true" >> "$GITHUB_OUTPUT"
+            echo "version=$version" >> "$GITHUB_OUTPUT"
+          fi
+
+  publish:
+    needs: version
+    if: always() && !cancelled() && (github.ref_type == 'tag' || (needs.version.result == 'success' && needs.version.outputs.should_release == 'true'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
       id-token: write
     steps:
       - uses: actions/checkout@v4
-      - name: Tag matches release version
+      - name: Release version matches manifests
+        id: version
+        env:
+          VERSION_OUTPUT: ${{ needs.version.outputs.version }}
         run: |
-          version=$(sed -n "s/^ *version: '\(.*\)',$/\1/p" scripts/package-release.ts)
-          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
-            echo "::error::Tag $GITHUB_REF_NAME does not match scripts/package-release.ts version $version"
+          cli_version=$(node -p "require('./apps/cli/package.json').version")
+          vscode_version=$(node -p "require('./apps/vscode/package.json').version")
+          expected_tag="${VERSION_OUTPUT:+v$VERSION_OUTPUT}"
+          expected_tag="${expected_tag:-$GITHUB_REF_NAME}"
+          if [ "v$cli_version" != "$expected_tag" ]; then
+            echo "::error::Expected $expected_tag does not match apps/cli/package.json version $cli_version"
             exit 1
           fi
+          if [ "$vscode_version" != "$cli_version" ]; then
+            echo "::error::apps/vscode/package.json version $vscode_version does not match apps/cli/package.json version $cli_version"
+            exit 1
+          fi
+          echo "version=$cli_version" >> "$GITHUB_OUTPUT"
       - uses: pnpm/action-setup@v4
       # No dependency cache in release builds. No registry-url either: it writes a
       # placeholder token that hides OIDC exchange failures behind an E401.
@@ -45,3 +102,23 @@ jobs:
       # Verbose logging shows why an OIDC token exchange was refused.
       - run: npx --yes npm@11.21.0 stage publish --provenance --access public --loglevel verbose
         working-directory: dist/release
+      - name: Create tag and GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          tag="v$RELEASE_VERSION"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "GitHub Release $tag already exists."
+            exit 0
+          fi
+          node -e '
+            const fs = require("node:fs");
+            const version = process.env.RELEASE_VERSION;
+            const lines = fs.readFileSync("CHANGELOG.md", "utf8").split(/\r?\n/);
+            const start = lines.findIndex((l) => l === `## ${version}` || l.startsWith(`## ${version} `));
+            const end = start === -1 ? -1 : lines.findIndex((l, i) => i > start && l.startsWith("## "));
+            const notes = (start === -1 ? "" : lines.slice(start + 1, end === -1 ? undefined : end).join("\n").trim()) || `Release v${version}`;
+            fs.writeFileSync("/tmp/release-notes.md", `${notes}\n`);
+          '
+          gh release create "$tag" --target "$GITHUB_SHA" --title "$tag" --notes-file /tmp/release-notes.md

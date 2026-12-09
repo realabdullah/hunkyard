@@ -31,6 +31,12 @@ Use strict TypeScript and cohesive modules with clear package boundaries; prefer
 - **Types:** Zod at boundaries, inferred types inside. No `as` casts except one central cast in a lookup table.
 - **Tests:** beside the code they guard (`snapshot.test.ts` next to `snapshot.ts`), named for the behaviour. `packages/testing` holds only shared fixtures and cross-package contract tests.
 
+## Releases and changelog
+
+- Make changes on a branch off `main` using Conventional Commit subjects (`pnpm check:commit`).
+- For user-facing changes, add a `.changeset/<slug>.md` file targeting `"@hunkyard/cli"` (`patch`, `minor`, or `major`) with a concise plain-English summary; omit changesets for internal refactors, tests, or chores. Do not edit `CHANGELOG.md` directly for unreleased changes.
+- Merging to `main` runs `.github/workflows/release.yml` (`pnpm version-packages`), which opens or updates the `chore(release): version packages` PR to bump `apps/cli/package.json`, `apps/vscode/package.json`, and `CHANGELOG.md`. Merging that PR into `main` runs the publish job in `.github/workflows/release.yml` to verify, stage-publish to npm via OIDC, and create the `vX.Y.Z` tag and GitHub Release.
+
 ## Testing — meaningful, proportionate, non-ceremonial
 
 Tests must earn their existence. Focus tests where they protect meaningful behavior and risky boundaries: staged snapshot accuracy (including partial staging), review-state transitions, instruction precedence, local-only network/egress policy, model fallback rules, AI output and source-range validation, filesystem safety and approved patch behavior, and regressions. Prefer focused integration or contract tests when those provide stronger assurance than many mocked unit tests. Use typecheck, lint and targeted manual verification when they give better value. Avoid trivial getter/setter tests, implementation-mirroring tests, indiscriminate snapshots, repeated equivalent cases, excessive mocking and arbitrary coverage targets. Do not skip necessary security or correctness validation to reduce test count. Never claim checks passed if not run.
