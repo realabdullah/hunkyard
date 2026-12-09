@@ -35,7 +35,7 @@ Use strict TypeScript and cohesive modules with clear package boundaries; prefer
 
 - Make changes on a branch off `main` using Conventional Commit subjects (`pnpm check:commit`).
 - For user-facing changes, add a `.changeset/<slug>.md` file targeting `"@hunkyard/cli"` (`patch`, `minor`, or `major`) with a concise plain-English summary; omit changesets for internal refactors, tests, or chores. Do not edit `CHANGELOG.md` directly for unreleased changes.
-- Merging to `main` runs `.github/workflows/release.yml` (`pnpm version-packages`), which opens or updates the `chore(release): version packages` PR to bump `apps/cli/package.json`, `apps/vscode/package.json`, and `CHANGELOG.md`. Merging that PR into `main` runs the publish job in `.github/workflows/release.yml` to verify, stage-publish to npm via OIDC, and create the `vX.Y.Z` tag and GitHub Release.
+- Merging to `main` runs `.github/workflows/release.yml` (`pnpm version-packages`), which opens or updates the `chore(release): version packages` PR to bump `apps/cli/package.json`, `apps/vscode/package.json`, and `CHANGELOG.md`. Merging that PR into `main` runs the publish job in `.github/workflows/release.yml` after approval of the `npm` GitHub environment, to verify, publish to npm via OIDC, and create the `vX.Y.Z` tag and GitHub Release.
 
 ## Testing — meaningful, proportionate, non-ceremonial
 

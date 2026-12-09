@@ -58,6 +58,8 @@ jobs:
     needs: version
     if: always() && !cancelled() && (github.ref_type == 'tag' || (needs.version.result == 'success' && needs.version.outputs.should_release == 'true'))
     runs-on: ubuntu-latest
+    # The npm environment requires a maintainer's approval before this job runs.
+    environment: npm
     permissions:
       contents: write
       id-token: write
@@ -96,11 +98,10 @@ jobs:
       - run: pnpm audit --audit-level=low
       - run: pnpm package:release
       - run: pnpm smoke:release
-      # Stage via OIDC (no token). It goes live only after a maintainer runs
-      # `npm stage approve` or approves it on npmjs.com with 2FA. Staging needs
-      # npm 11.15.0+; npx avoids the bundled npm 10's broken self-upgrade.
-      # Verbose logging shows why an OIDC token exchange was refused.
-      - run: npx --yes npm@11.21.0 stage publish --provenance --access public --loglevel verbose
+      # Publish via OIDC trusted publishing (no token). npx avoids the bundled
+      # npm 10's broken self-upgrade. Verbose logging shows why an OIDC token
+      # exchange was refused.
+      - run: npx --yes npm@11.21.0 publish --provenance --access public --loglevel verbose
         working-directory: dist/release
       - name: Create tag and GitHub Release
         env:
