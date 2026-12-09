@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { constants, type Stats } from "node:fs";
 import { lstat, mkdtemp, open, readlink, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, join, relative } from "node:path";
+import { dirname, isAbsolute, join, relative, sep } from "node:path";
 import type { Readable } from "node:stream";
 import { getRepoRoot, git, hasErrorCode, resolveCommit, runBytes, treeEntries } from "./commands";
 
@@ -20,7 +20,8 @@ const hashObject = async (root: string, input: Buffer | Readable) => {
 const assertNoSymlinkAncestor = async (root: string, path: string) => {
 	const location = join(root, path);
 	const parent = relative(await realpath(root), await realpath(dirname(location)));
-	if (parent.startsWith("../") || parent === "..") throw new Error("Working source escapes repository root.");
+	// A different Windows drive yields an absolute relative path.
+	if (parent === ".." || parent.startsWith(`..${sep}`) || isAbsolute(parent)) throw new Error("Working source escapes repository root.");
 	let cursor = root;
 	for (const segment of path.split("/").slice(0, -1)) {
 		cursor = join(cursor, segment);
@@ -44,7 +45,11 @@ const workingBlob = async (root: string, path: string): Promise<string | null> =
 	try {
 		await assertNoSymlinkAncestor(root, path);
 		const stat = await lstat(location);
-		if (stat.isSymbolicLink()) return await hashObject(root, Buffer.from(await readlink(location)));
+		if (stat.isSymbolicLink()) {
+			const target = await readlink(location);
+			// Git for Windows records link text with forward slashes; match it.
+			return await hashObject(root, Buffer.from(process.platform === "win32" ? target.replaceAll("\\", "/") : target));
+		}
 		if (!stat.isFile()) throw new Error("Working source is not a regular file.");
 		return await hashRegularFile(root, location);
 	} catch (error) {

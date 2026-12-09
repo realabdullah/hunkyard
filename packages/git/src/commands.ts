@@ -1,4 +1,5 @@
 import { type ChildProcess, execFile } from "node:child_process";
+import { realpath } from "node:fs/promises";
 import { Readable } from "node:stream";
 
 export type GitRunner = (cwd: string, ...args: string[]) => Promise<string>;
@@ -78,7 +79,11 @@ export const headTree = async (run: GitRunner, root: string, head: string | null
 	return (await run(root, "rev-parse", `${head}^{tree}`)).trim();
 };
 
-export const getRepoRoot = async (cwd = process.cwd()): Promise<string> => (await git(cwd, "rev-parse", "--show-toplevel")).replace(/\n$/, "");
+// Git prints C:/... on Windows; identity checks compare against the native real path.
+export const canonicalRoot = async (run: GitRunner, cwd: string): Promise<string> =>
+	realpath((await run(cwd, "rev-parse", "--show-toplevel")).replace(/\n$/, ""));
+
+export const getRepoRoot = (cwd = process.cwd()): Promise<string> => canonicalRoot(git, cwd);
 
 export const resolveCommit = async (root: string, ref: string): Promise<string> => {
 	try {

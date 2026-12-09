@@ -1,5 +1,5 @@
 import { type CaptureRequest, CaptureRequestSchema, type ReviewSnapshot } from "@hunkyard/domain";
-import { type GitRunner, getRepoRoot, git, headTree, readHead, resolveCommit } from "./commands";
+import { canonicalRoot, type GitRunner, getRepoRoot, git, headTree, readHead, resolveCommit } from "./commands";
 import { freezeLocalTree } from "./local-tree";
 import { snapshotTrees } from "./snapshot";
 
@@ -8,7 +8,7 @@ const captureAttempts = 3;
 export const createStagedCapture =
 	(run: GitRunner) =>
 	async (cwd: string): Promise<ReviewSnapshot> => {
-		const root = (await run(cwd, "rev-parse", "--show-toplevel")).replace(/\n$/, "");
+		const root = await canonicalRoot(run, cwd);
 		for (let attempt = 0; attempt < captureAttempts; attempt += 1) {
 			const headSha = await readHead(run, root);
 			const indexTree = (await run(root, "write-tree")).trim();
