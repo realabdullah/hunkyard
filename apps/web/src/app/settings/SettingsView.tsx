@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { Button, ErrorState, LoadingState, type TabItem, Tabs } from "../../system";
 import { useWorkspace } from "../workspace/Workspace";
+import { AppearanceTab } from "./AppearanceTab";
 import { ModelsTab } from "./ModelsTab";
 import { RulesTab } from "./RulesTab";
 import styles from "./Settings.module.css";
 import { TuningTab } from "./TuningTab";
 
-export type SettingsTab = "models" | "tuning" | "rules";
+export type SettingsTab = "models" | "tuning" | "rules" | "appearance";
 
 /** Repository and user settings: models & privacy, review execution defaults, and rules. */
 export const SettingsView = ({ initialTab = "models" }: { initialTab?: SettingsTab | undefined }) => {
@@ -63,6 +64,7 @@ export const SettingsView = ({ initialTab = "models" }: { initialTab?: SettingsT
 			),
 		},
 		{ id: "rules", label: "Rules", panel: <RulesTab /> },
+		{ id: "appearance", label: "Appearance", panel: <AppearanceTab /> },
 	];
 
 	return (

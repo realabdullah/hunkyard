@@ -76,3 +76,12 @@
 	outline-offset: 4px;
 	border-radius: var(--radius-sm);
 }
+
+@media (width <= 420px) {
+	.list {
+		gap: var(--space-3);
+	}
+	.tab {
+		font-size: var(--text-sm);
+	}
+}

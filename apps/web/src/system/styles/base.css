@@ -51,4 +51,28 @@
 		clip-path: inset(50%);
 		white-space: nowrap;
 	}
+	@media (forced-colors: active) {
+		:focus-visible {
+			outline: 2px solid Highlight;
+			outline-offset: 2px;
+		}
+		button,
+		input,
+		textarea,
+		select,
+		[role="tab"],
+		[role="option"],
+		[role="separator"] {
+			border: 1px solid ButtonBorder;
+		}
+		dialog,
+		[popover] {
+			border: 1px solid CanvasText;
+		}
+		[aria-pressed="true"],
+		[aria-selected="true"],
+		[aria-checked="true"] {
+			outline: 2px solid Highlight;
+		}
+	}
 }

@@ -426,7 +426,9 @@ button.number:hover {
 
 .actions {
 	display: flex;
+	flex-wrap: wrap;
 	flex: 1;
+	min-width: 0;
 	gap: var(--space-2);
 }
 
@@ -486,9 +488,14 @@ button.number:hover {
 	}
 	.note {
 		margin-inline: 8px;
+		max-width: calc(100% - 16px);
 	}
 	.noteBody {
 		padding-inline-start: 14px;
+		min-width: 0;
+	}
+	.traceToggle {
+		margin-inline-start: 0;
 	}
 	.line,
 	.gap {

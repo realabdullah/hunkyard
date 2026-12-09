@@ -20,13 +20,30 @@ const fitted = (view: DOMRect, world: { width: number; height: number }): Camera
 /** Pan and zoom for the map: drag or scroll to pan, ⌘/Ctrl-scroll to zoom at the pointer, and a camera that brings a box into view. */
 export const useCamera = (viewport: RefObject<HTMLDivElement | null>, world: { width: number; height: number }, focus: Box | null) => {
 	const [camera, setCamera] = useState<Camera>({ x: margin, y: topClear, z: 1 });
+	const [viewSize, setViewSize] = useState({ width: 800, height: 600 });
 	const [dragging, setDragging] = useState(false);
 	const drag = useRef<{ x: number; y: number } | null>(null);
 
 	const fit = useCallback(() => {
 		const rect = viewport.current?.getBoundingClientRect();
-		if (rect?.width) setCamera(fitted(rect, world));
+		if (rect?.width) {
+			setViewSize({ width: rect.width, height: rect.height });
+			setCamera(fitted(rect, world));
+		}
 	}, [viewport, world]);
+
+	const panBy = useCallback((dx: number, dy: number) => {
+		setCamera((current) => ({ ...current, x: current.x + dx, y: current.y + dy }));
+	}, []);
+
+	const panTo = useCallback(
+		(worldX: number, worldY: number) => {
+			const rect = viewport.current?.getBoundingClientRect();
+			if (!rect?.width) return;
+			setCamera((current) => ({ ...current, x: rect.width / 2 - worldX * current.z, y: rect.height / 2 - worldY * current.z }));
+		},
+		[viewport],
+	);
 
 	const zoomBy = useCallback(
 		(factor: number, at?: { x: number; y: number }) => {
@@ -107,5 +124,15 @@ export const useCamera = (viewport: RefObject<HTMLDivElement | null>, world: { w
 		setDragging(false);
 	};
 
-	return { camera, dragging, fit, zoomBy, reveal, handlers: { onPointerDown, onPointerMove, onPointerUp, onPointerCancel: onPointerUp } };
+	return {
+		camera,
+		viewSize,
+		dragging,
+		fit,
+		zoomBy,
+		panBy,
+		panTo,
+		reveal,
+		handlers: { onPointerDown, onPointerMove, onPointerUp, onPointerCancel: onPointerUp },
+	};
 };

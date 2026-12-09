@@ -9,16 +9,18 @@ import type { SelectionState } from "../use-selection";
 import styles from "./AtlasMap.module.css";
 import { Edges } from "./Edges";
 import { GhostNode, type LiveRun, MapNode } from "./MapNode";
+import { Minimap } from "./Minimap";
 import { useCamera } from "./use-camera";
 
 const laneTitles: Record<Lane, string> = {
 	calls: "Calls flow left to right",
-	standalone: "Standalone — nothing in the change calls these",
+	standalone: "Standalone files",
 	outside: "Outside the review",
 };
 
 // Below this zoom node text is too small to read, so nodes drop to name, fingerprint and pin marks.
 const farZoom = 0.7;
+const minimapThreshold = 12;
 
 /** The change as terrain: files placed by call order, with a camera that follows the file in the lens. */
 export const AtlasMap = ({ model, selection, run }: { model: ReviewModel; selection: SelectionState; run: LiveRun | null }) => {
@@ -26,7 +28,7 @@ export const AtlasMap = ({ model, selection, run }: { model: ReviewModel; select
 	const { layout } = model;
 	const currentPath = selection.current?.stop.path ?? null;
 	const focusBox = (selection.lens && layout.nodes.find((node) => node.path === currentPath)) || null;
-	const { camera, dragging, fit, zoomBy, reveal, handlers } = useCamera(viewport, layout, focusBox);
+	const { camera, viewSize, dragging, fit, zoomBy, panTo, reveal, handlers } = useCamera(viewport, layout, focusBox);
 	const narrow = useNarrow();
 	useHotkeys({ fit, zoomIn: () => zoomBy(1.2), zoomOut: () => zoomBy(1 / 1.2) });
 
@@ -41,7 +43,7 @@ export const AtlasMap = ({ model, selection, run }: { model: ReviewModel; select
 
 	return (
 		<div className={styles.map} data-far={(!narrow && camera.z < farZoom) || undefined}>
-			<div ref={viewport} className={styles.viewport} data-dragging={dragging || undefined} {...handlers}>
+			<div ref={viewport} className={styles.viewport} data-dragging={dragging || undefined} data-hint="Drag to pan · ⌘-scroll to zoom" {...handlers}>
 				<div
 					className={styles.world}
 					style={
@@ -53,6 +55,11 @@ export const AtlasMap = ({ model, selection, run }: { model: ReviewModel; select
 					{layout.lanes.map(({ lane, y }) => (
 						<p key={lane} className={styles.lane} style={{ top: y }} aria-hidden="true">
 							{laneTitles[lane]}
+						</p>
+					))}
+					{layout.groups.map((group) => (
+						<p key={`${group.label}-${group.y}`} className={styles.group} style={{ top: group.y }} aria-hidden="true">
+							{group.label} · {group.count}
 						</p>
 					))}
 					<Edges layout={layout} current={currentPath} />
@@ -86,6 +93,9 @@ export const AtlasMap = ({ model, selection, run }: { model: ReviewModel; select
 					)}
 				</div>
 			</div>
+			{!narrow && layout.nodes.length >= minimapThreshold && (
+				<Minimap layout={layout} camera={camera} viewSize={viewSize} current={currentPath} panTo={panTo} />
+			)}
 			<fieldset className={styles.zoom}>
 				<legend className="visually-hidden">Zoom</legend>
 				<IconButton icon="minus" label="Zoom out" shortcut={shortcut("zoomOut")} size="sm" onClick={() => zoomBy(1 / 1.2)} />

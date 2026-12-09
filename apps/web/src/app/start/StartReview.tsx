@@ -17,7 +17,7 @@ const destinationSentence = { local: "Code stays on this machine.", leaves: "Cod
 
 const startLabel = (pending: StartMode | null, draft: ScopeDraft) => {
 	if (pending !== "review") return "Start review";
-	return draft.kind === "pull-request" ? "Capturing the pull request…" : "Freezing the changes…";
+	return draft.kind === "pull-request" ? "Loading pull request…" : "Preparing changes…";
 };
 
 const Headline = ({ draft }: { draft: ScopeDraft }) => (
@@ -97,7 +97,7 @@ export const StartReview = () => {
 			<ScopeFields draft={draft} change={change} localOnly={localOnly} githubConsent={githubConsent} setGithubConsent={setGithubConsent} />
 			{plan.error && (
 				<ErrorState
-					title="Your review defaults aren’t allowed"
+					title="Check your model settings"
 					description={plan.error}
 					action={
 						<Button size="sm" onClick={plan.retry}>
@@ -108,8 +108,7 @@ export const StartReview = () => {
 			)}
 			{privacy === "needs-consent" && (
 				<p className={styles.refusal} role="alert">
-					A reviewer is set to a cloud model this repository hasn’t allowed. The server will refuse it until you allow cloud use or route it to a
-					local model.
+					A reviewer is using a cloud model this repository hasn’t allowed. Allow cloud models in Settings, or switch to a local model.
 				</p>
 			)}
 			{problem && (
@@ -118,7 +117,7 @@ export const StartReview = () => {
 				</p>
 			)}
 			<p className={styles.hint} aria-live="polite">
-				{pending ? "Freezing a snapshot of these changes. Large scopes can take a moment." : ""}
+				{pending ? "Reading your changes. Large diffs can take a moment." : ""}
 			</p>
 			<RecentReviews />
 		</section>

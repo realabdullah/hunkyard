@@ -28,7 +28,7 @@ const relation = ({ stop }: FileView) => {
 export const Lens = ({ file, read, busy, toggleRead, addNote, closeLens, children, decision }: LensProps) => {
 	const { dir, name } = splitPath(file.stop.path);
 	return (
-		<section className={styles.lens} aria-label={`Lens on ${file.stop.path}`}>
+		<section className={styles.lens} aria-label={`Code for ${file.stop.path}`}>
 			<header className={styles.header}>
 				<h2 className={styles.title}>
 					<code>

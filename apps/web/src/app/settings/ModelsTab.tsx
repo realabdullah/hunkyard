@@ -60,8 +60,8 @@ const FineTuningSection = ({ draft, viaCli, set }: { draft: ModelDraft; viaCli: 
 	<section className={styles.section}>
 		<details className={styles.disclosure}>
 			<summary>
-				<span className={styles.sectionTitle}>Fine tuning</span>
-				<span className={styles.note}>Structured output, temperature, budgets, timeouts</span>
+				<span className={styles.sectionTitle}>Advanced model settings</span>
+				<span className={styles.note}>Response format, temperature, limits, timeouts</span>
 			</summary>
 			<div className={styles.stack} style={{ gap: "var(--space-3)" }}>
 				<div className={styles.stack} style={{ gap: "var(--space-1)" }}>
@@ -92,9 +92,7 @@ const FineTuningSection = ({ draft, viaCli, set }: { draft: ModelDraft; viaCli: 
 						{providerLabel(draft.provider)} ignores temperature, top P and the output-token limit. Budgets and the timeout still apply.
 					</p>
 				)}
-				<p className={styles.note}>
-					Budgets use a conservative UTF-8 byte bound. Source is never silently truncated; one repair request may use the remaining budget.
-				</p>
+				<p className={styles.note}>Code is never silently cut off — if a change is too large to fit, Hunkyard tells you which files were left out.</p>
 			</div>
 		</details>
 	</section>
@@ -152,7 +150,7 @@ export const ModelsTab = ({ target, onSaved }: { target: ModelTarget; onSaved: (
 			} else {
 				setProbe({
 					tone: "warn",
-					text: (viaCli && cliLoginHelp[draft.provider]) || "The endpoint answered, but this model isn’t listed there.",
+					text: (viaCli && cliLoginHelp[draft.provider]) || "Connected, but this model wasn’t found there.",
 				});
 			}
 		} catch (cause) {
@@ -175,7 +173,7 @@ export const ModelsTab = ({ target, onSaved }: { target: ModelTarget; onSaved: (
 							<Icon name="lock" size={16} className={styles.privacyLocal} />
 							Local only
 						</span>
-						<span className={styles.privacyDesc}>Hosted requests and GitHub access are technically blocked. Code never leaves this machine.</span>
+						<span className={styles.privacyDesc}>Code never leaves this machine. Cloud models and GitHub are blocked.</span>
 					</label>
 					<label className={styles.privacyOption} data-selected={!localOnly || undefined}>
 						<input
@@ -192,7 +190,7 @@ export const ModelsTab = ({ target, onSaved }: { target: ModelTarget; onSaved: (
 						<span className={styles.privacyDesc}>Hosted models and GitHub can be used, only with explicit consent for this repository.</span>
 					</label>
 				</fieldset>
-				<p className={styles.note}>Known secret patterns are redacted before any inference. No telemetry, no silent cloud fallback.</p>
+				<p className={styles.note}>Secrets are scrubbed automatically before anything is sent. No tracking, and no silent cloud fallback.</p>
 			</section>
 
 			<section className={styles.section} aria-labelledby="settings-model-title">
@@ -207,16 +205,14 @@ export const ModelsTab = ({ target, onSaved }: { target: ModelTarget; onSaved: (
 					disabled={false}
 					onPick={pickProvider}
 				/>
-				<ProviderGroup title="Hosted" icon="cloud" providers={hostedProviders} selected={draft.provider} disabled={localOnly} onPick={pickProvider} />
-				{localOnly && (
-					<p className={styles.note}>Hosted providers are locked while Local only is active. Switch to Cloud allowed above to pick one.</p>
-				)}
+				<ProviderGroup title="Cloud" icon="cloud" providers={hostedProviders} selected={draft.provider} disabled={localOnly} onPick={pickProvider} />
+				{localOnly && <p className={styles.note}>Cloud providers are locked in Local only mode. Switch to Cloud allowed above to use them.</p>}
 
 				<div className={styles.fieldsRow}>
 					<ModelPicker provider={draft.provider} endpoint={draft.endpoint} model={draft.model} onChange={(model) => set({ model })} />
 					<Field
 						label="Endpoint"
-						hint={hosted ? "Fixed HTTPS origin for this provider." : "Must be a loopback address."}
+						hint={hosted ? "Fixed address for this provider." : "Must point to this machine (localhost or 127.0.0.1)."}
 						value={draft.endpoint}
 						onChange={(event) => set({ endpoint: event.target.value, allowCloud: false })}
 					/>
@@ -246,7 +242,7 @@ export const ModelsTab = ({ target, onSaved }: { target: ModelTarget; onSaved: (
 						Test connection
 					</Button>
 					<Button size="sm" variant="quiet" disabled={busy || dirty} onClick={() => void runTest(true)}>
-						Test structured output
+						Test response format
 					</Button>
 					{dirty && <Badge tone="neutral">Save first to test</Badge>}
 				</div>
@@ -255,7 +251,7 @@ export const ModelsTab = ({ target, onSaved }: { target: ModelTarget; onSaved: (
 						{probe.text}
 					</p>
 				)}
-				<p className={styles.note}>The structured-output test sends a tiny prompt with no code. Hosted tests may cost a fraction of a cent.</p>
+				<p className={styles.note}>Sends a tiny test prompt with no code. Cloud tests may cost a fraction of a cent.</p>
 			</section>
 
 			{draft.provider !== "codex" && <SecretSection provider={draft.provider} />}

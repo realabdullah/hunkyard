@@ -73,7 +73,7 @@ const StorageSection = ({ onPruned }: { onPruned: () => Promise<void> }) => {
 		<section className={styles.storage} aria-labelledby="history-storage-title">
 			<div className={styles.storageHead}>
 				<h2 id="history-storage-title" className={styles.sectionTitle}>
-					Storage & retention
+					Storage
 				</h2>
 				{usage && (
 					<p className={styles.usageLine}>
@@ -97,7 +97,7 @@ const StorageSection = ({ onPruned }: { onPruned: () => Promise<void> }) => {
 				/>
 			</div>
 			<div className={styles.retentionFooter}>
-				<span className={styles.note}>Unreferenced snapshots are removed with their reviews.</span>
+				<span className={styles.note}>Old review copies are cleaned up automatically.</span>
 				<Button size="sm" variant="secondary" icon={<Icon name="trash" size={14} />} disabled={busy || !before} onClick={() => setConfirm(true)}>
 					Clean up history…
 				</Button>
@@ -121,7 +121,7 @@ const StorageSection = ({ onPruned }: { onPruned: () => Promise<void> }) => {
 				>
 					<p className={styles.dangerText}>
 						Deletes reviews created before <strong>{new Date(before).toLocaleString()}</strong>, except the newest <strong>{keepLatest}</strong>.
-						Their findings and unreferenced snapshots go too. This can’t be undone.
+						Their findings and saved copies go too. This can’t be undone.
 					</p>
 				</Dialog>
 			)}
@@ -148,7 +148,7 @@ export const HistoryView = () => {
 						<h1 id="history-title" className={styles.title}>
 							Review history
 						</h1>
-						<p className={styles.subtitle}>Saved locally for this repository. Frozen snapshots and findings stay intact across reruns.</p>
+						<p className={styles.subtitle}>Saved on this machine. Past reviews and findings stay untouched when you run a new review.</p>
 					</div>
 					<Button variant="primary" size="sm" icon={<Icon name="plus" size={14} />} onClick={() => go({ kind: "start" })}>
 						New review
@@ -163,7 +163,7 @@ export const HistoryView = () => {
 						className={styles.search}
 						icon={<Icon name="search" size={14} />}
 						value={query}
-						placeholder="Filter by file, PR, scope or model"
+						placeholder="Search by file, PR or model"
 						onChange={(event) => setQuery(event.target.value)}
 					/>
 					<Segmented label="Filter reviews" value={filter} onChange={setFilter} options={filters} />

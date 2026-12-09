@@ -10,6 +10,8 @@
 .card {
 	display: grid;
 	gap: var(--space-4);
+	min-width: 0;
+	max-width: 100%;
 	padding: var(--space-6) var(--space-8) var(--space-5);
 	border-radius: var(--radius-xl);
 	background: var(--card);
@@ -42,6 +44,7 @@
 	flex-wrap: wrap;
 	align-items: center;
 	gap: var(--space-2);
+	min-width: 0;
 }
 
 .search {
@@ -116,6 +119,8 @@
 .storage {
 	display: grid;
 	gap: var(--space-3);
+	min-width: 0;
+	max-width: 100%;
 	padding: var(--space-5) var(--space-8);
 	border-radius: var(--radius-xl);
 	background: var(--card);

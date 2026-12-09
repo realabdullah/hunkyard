@@ -81,10 +81,10 @@ export const RulesTab = () => {
 					Repository rules
 				</h2>
 				<p className={styles.note}>
-					Discovered from this repository in precedence order. Later sources win, followed by project config and your personal rules.
+					Loaded automatically from this project. Later files take priority, followed by project config and your personal rules.
 				</p>
 				{policy.sources.length === 0 ? (
-					<p className={styles.note}>No repository rule files detected (such as AGENTS.md, CLAUDE.md, or Cursor rules).</p>
+					<p className={styles.note}>No rule files found in this project yet (such as AGENTS.md, CLAUDE.md, or Cursor rules).</p>
 				) : (
 					<ol className={styles.ruleList} aria-label="Rule sources, lowest to highest precedence">
 						{policy.sources.map((source) => (
@@ -127,7 +127,7 @@ export const RulesTab = () => {
 				<h2 id="rules-user-title" className={styles.sectionTitle}>
 					Personal rules
 				</h2>
-				<p className={styles.note}>Saved in your user config outside this repository and applied to every review.</p>
+				<p className={styles.note}>Applies to all your reviews on this machine.</p>
 				{rules.length > 0 && (
 					<ul className={styles.ruleList}>
 						{rules.map((rule) => (

@@ -8,7 +8,7 @@ import styles from "./Settings.module.css";
 import { providerLabel } from "./settings-meta";
 
 const queueOptions: SegmentedOption<ReviewOptions["priority"]>[] = [
-	{ value: "interactive", label: "Interactive" },
+	{ value: "interactive", label: "Fastest" },
 	{ value: "background", label: "Background" },
 ];
 
@@ -142,7 +142,7 @@ export const TuningTab = ({
 		<div className={styles.stack}>
 			<section className={styles.section} aria-labelledby="tuning-execution-title">
 				<h2 id="tuning-execution-title" className={styles.sectionTitle}>
-					Execution & budgets
+					Speed & limits
 				</h2>
 				<p className={styles.note}>These defaults apply to every new review started from this machine.</p>
 				<div className={styles.tuningGrid}>
@@ -157,7 +157,7 @@ export const TuningTab = ({
 					/>
 					<Field
 						label="Retries per reviewer"
-						hint="On transient errors"
+						hint="If a request fails"
 						type="number"
 						min={0}
 						max={2}
@@ -165,7 +165,7 @@ export const TuningTab = ({
 						onChange={(event) => update({ retries: Number(event.target.value) })}
 					/>
 					<Field
-						label="Token budget"
+						label="Max tokens per review"
 						hint={plan ? `Default ${plan.maxTokens.toLocaleString()}` : "Profile default"}
 						type="number"
 						min={512}
@@ -186,17 +186,17 @@ export const TuningTab = ({
 					/>
 				</div>
 				<div className={styles.stack} style={{ gap: "var(--space-1)" }}>
-					<span className={styles.groupLabel}>Queue priority</span>
-					<Segmented label="Queue priority" value={draft.priority} onChange={(priority) => update({ priority })} options={queueOptions} />
+					<span className={styles.groupLabel}>Run priority</span>
+					<Segmented label="Run priority" value={draft.priority} onChange={(priority) => update({ priority })} options={queueOptions} />
 				</div>
 			</section>
 
 			{plan && (
 				<section className={styles.section} aria-labelledby="tuning-routing-title">
 					<h2 id="tuning-routing-title" className={styles.sectionTitle}>
-						Per-reviewer model routing
+						Model per reviewer
 					</h2>
-					<p className={styles.note}>Override the provider, model or pricing for individual reviewers. Leave unchanged to use your main model.</p>
+					<p className={styles.note}>Pick a different model for specific reviewers, or leave them on your default.</p>
 					<div className={styles.routeList}>
 						{plan.agents.map((route) => (
 							<ReviewerRouteRow

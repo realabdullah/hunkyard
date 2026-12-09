@@ -8,6 +8,7 @@ import { AppearanceMenu } from "./AppearanceMenu";
 import { useAppearance } from "./appearance";
 import { BrandMark } from "./BrandMark";
 import { KeysDialog } from "./KeysDialog";
+import { PointerOverlay } from "./PointerOverlay";
 import { PrivacyLine } from "./PrivacyLine";
 import styles from "./Shell.module.css";
 import { useCommands } from "./use-commands";
@@ -99,6 +100,7 @@ export const Shell = ({ children }: { children: ReactNode }) => {
 			)}
 			<CommandPalette open={palette} onClose={() => setPalette(false)} commands={commands} />
 			<KeysDialog open={keys} onClose={() => setKeys(false)} />
+			<PointerOverlay cursorIcon={appearance.cursorIcon} cursorHints={appearance.cursorHints} />
 		</div>
 	);
 };

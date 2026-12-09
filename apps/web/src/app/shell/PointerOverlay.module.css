@@ -1,0 +1,86 @@
+@media (pointer: fine) and (prefers-reduced-motion: no-preference) {
+	:global(html[data-cursor]),
+	:global(html[data-cursor] *) {
+		cursor: none;
+	}
+
+	:global(html[data-cursor] input),
+	:global(html[data-cursor] textarea),
+	:global(html[data-cursor] [contenteditable="true"]) {
+		cursor: text;
+	}
+}
+
+.cursor {
+	position: fixed;
+	top: 0;
+	left: 0;
+	z-index: 9999;
+	pointer-events: none;
+	opacity: 0;
+	transition: opacity 90ms var(--ease-out);
+	will-change: transform;
+}
+
+.cursor[data-show="true"] {
+	opacity: 1;
+}
+
+.cursor[data-text="true"] {
+	opacity: 0;
+}
+
+.cursor[data-centered="true"] {
+	margin: -11px 0 0 -11px;
+}
+
+.cursor[data-centered="false"] {
+	margin: -2px 0 0 -2px;
+}
+
+.shape {
+	display: block;
+	color: var(--ink);
+	transition: transform 120ms var(--ease-out);
+}
+
+.cursor[data-interactive="true"] .shape[data-scale="true"] {
+	transform: scale(1.22);
+}
+
+.cursor[data-pressed="true"] .shape {
+	transform: scale(0.88);
+}
+
+.pill {
+	position: fixed;
+	top: 0;
+	left: 0;
+	z-index: 9998;
+	pointer-events: none;
+	max-width: 280px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	padding: 5px 10px;
+	border-radius: var(--radius-full);
+	background: var(--ink);
+	color: var(--on-ink);
+	font-size: var(--text-xs);
+	font-weight: var(--weight-medium);
+	box-shadow: var(--e2);
+	opacity: 0;
+	transition: opacity 110ms var(--ease-out);
+	will-change: transform;
+}
+
+.pill[data-show="true"] {
+	opacity: 1;
+}
+
+@media (pointer: coarse), (prefers-reduced-motion: reduce), (forced-colors: active) {
+	.cursor,
+	.pill {
+		display: none;
+	}
+}

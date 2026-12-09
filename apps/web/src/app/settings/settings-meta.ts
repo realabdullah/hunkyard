@@ -5,7 +5,7 @@ export const providerBlurbs: Record<Provider, string> = {
 	ollama: "Local models running on this machine",
 	"lm-studio": "Local server from LM Studio",
 	"llama-cpp": "Local llama.cpp server",
-	compatible: "Any loopback OpenAI-style API",
+	compatible: "Any local OpenAI-compatible server",
 	openai: "Hosted API at api.openai.com",
 	deepseek: "Hosted API at api.deepseek.com",
 	agentrouter: "Hosted gateway to upstream models",

@@ -70,7 +70,7 @@ export const Connect = ({ onConnect }: { onConnect: () => void }) => {
 				</form>
 				<p className={styles.foot}>
 					<Icon name="lock" size={14} />
-					The token stays in this tab and is forgotten when you close it.
+					Stays connected in this browser until Hunkyard restarts or you disconnect.
 				</p>
 			</main>
 		</div>

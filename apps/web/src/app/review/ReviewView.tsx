@@ -18,6 +18,8 @@ import { ReviewHints, ReviewStatus } from "./ReviewStatus";
 import styles from "./ReviewWorkspace.module.css";
 import { useDecisions } from "./use-decisions";
 import { canFix, useFix } from "./use-fix";
+import { useLensWidth } from "./use-lens-width";
+import { useNarrow } from "./use-narrow";
 import { useReadThrough } from "./use-read-through";
 import type { ReviewState } from "./use-review";
 import { useReviewCommands } from "./use-review-commands";
@@ -108,6 +110,25 @@ const ReviewDialogs = ({
 	);
 };
 
+const lensGridStyle = (narrow: boolean, open: boolean, width: number | null) =>
+	!narrow && open && width ? { gridTemplateColumns: `minmax(0, 1fr) 8px ${width}px` } : undefined;
+
+const LensResizer = ({ lensWidth }: { lensWidth: ReturnType<typeof useLensWidth> }) => (
+	<hr
+		aria-orientation="vertical"
+		aria-label="Resize code panel"
+		aria-valuemin={lensWidth.min}
+		aria-valuemax={lensWidth.max}
+		aria-valuenow={lensWidth.width ?? 640}
+		tabIndex={0}
+		className={styles.resizer}
+		data-dragging={lensWidth.dragging || undefined}
+		title="Drag to resize, or double-click to reset"
+		onDoubleClick={lensWidth.reset}
+		{...lensWidth.handlers}
+	/>
+);
+
 /** The Atlas review: the map of the change with the lens docked beside it, holding the code, the fix and the discussion. */
 export const ReviewView = ({ session, runs, historical, interaction, events, actions }: ReviewViewProps) => {
 	const { go, reload: reloadWorkspace } = useWorkspace();
@@ -117,6 +138,8 @@ export const ReviewView = ({ session, runs, historical, interaction, events, act
 	const [showTrace, setShowTrace] = useState(false);
 	const [talking, setTalking] = useState<"finding" | "review" | null>(null);
 	const [dialog, setDialog] = useState<ActiveDialog>(null);
+	const lensWidth = useLensWidth();
+	const narrow = useNarrow();
 	const live = isLive(session.status);
 	const locked = lockedBy(live, historical);
 	const file = selection.current;
@@ -185,7 +208,7 @@ export const ReviewView = ({ session, runs, historical, interaction, events, act
 	const liveRun = live ? { reviewers: progress.reviewers, candidates: model.candidates } : null;
 
 	return (
-		<div className={styles.workspace} data-lens={lensOpen || undefined}>
+		<div className={styles.workspace} data-lens={lensOpen || undefined} style={lensGridStyle(narrow, lensOpen, lensWidth.width)}>
 			<div className={styles.mapPane}>
 				<AtlasMap model={model} selection={selection} run={liveRun} />
 				<div className={styles.statusCard}>
@@ -205,46 +228,49 @@ export const ReviewView = ({ session, runs, historical, interaction, events, act
 				<ReviewHints />
 			</div>
 			{lensOpen && file && (
-				<Lens
-					file={file}
-					read={model.read.has(file.stop.path)}
-					busy={actions.busy}
-					toggleRead={historical ? null : toggleRead}
-					addNote={readThrough.compose && comment}
-					closeLens={selection.toggleLens}
-					decision={
-						<DecisionBar
-							finding={focused}
-							status={focused ? model.status(focused) : null}
-							locked={locked}
-							busy={actions.busy}
-							fix={fix}
-							fixable={Boolean(focused && canFix(session, focused.file))}
-							dismissing={decisions.dismissing}
-							setDismissing={decisions.setDismissing}
-							accept={decisions.accept}
-							dismiss={decisions.dismiss}
-							reopen={decisions.reopen}
-							discuss={discuss}
-						/>
-					}
-				>
-					<LensBody
-						session={session}
-						interaction={interaction}
-						model={model}
+				<>
+					<LensResizer lensWidth={lensWidth} />
+					<Lens
 						file={file}
-						focused={focused}
-						showTrace={showTrace}
-						focus={selection.focus}
-						toggleTrace={() => setShowTrace((open) => !open)}
-						notes={readThrough.onFile}
-						fix={fix}
-						thread={thread}
-						talking={talking}
-						stopTalking={() => setTalking(null)}
-					/>
-				</Lens>
+						read={model.read.has(file.stop.path)}
+						busy={actions.busy}
+						toggleRead={historical ? null : toggleRead}
+						addNote={readThrough.compose && comment}
+						closeLens={selection.toggleLens}
+						decision={
+							<DecisionBar
+								finding={focused}
+								status={focused ? model.status(focused) : null}
+								locked={locked}
+								busy={actions.busy}
+								fix={fix}
+								fixable={Boolean(focused && canFix(session, focused.file))}
+								dismissing={decisions.dismissing}
+								setDismissing={decisions.setDismissing}
+								accept={decisions.accept}
+								dismiss={decisions.dismiss}
+								reopen={decisions.reopen}
+								discuss={discuss}
+							/>
+						}
+					>
+						<LensBody
+							session={session}
+							interaction={interaction}
+							model={model}
+							file={file}
+							focused={focused}
+							showTrace={showTrace}
+							focus={selection.focus}
+							toggleTrace={() => setShowTrace((open) => !open)}
+							notes={readThrough.onFile}
+							fix={fix}
+							thread={thread}
+							talking={talking}
+							stopTalking={() => setTalking(null)}
+						/>
+					</Lens>
+				</>
 			)}
 			<ReviewDialogs
 				dialog={dialog}

@@ -60,8 +60,16 @@ const describe = (file: FileView, read: boolean) => {
 export const MapNode = ({ file, place, read, current, focusedId, status, openFile, focus, positioned, run }: NodeProps) => {
 	const { dir, name } = splitPath(file.stop.path);
 	const more = file.findings.length - pinsShown;
+	const nodeHint =
+		file.findings.length > 0 ? `Open ${name} · ${file.findings.length} finding${file.findings.length === 1 ? "" : "s"}` : `Open ${name}`;
 	return (
-		<li className={styles.node} style={position(place, positioned)} data-current={current || undefined} data-read={read || undefined}>
+		<li
+			className={styles.node}
+			style={position(place, positioned)}
+			data-current={current || undefined}
+			data-read={read || undefined}
+			data-hint={nodeHint}
+		>
 			<button
 				type="button"
 				className={styles.head}

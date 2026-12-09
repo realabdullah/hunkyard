@@ -2,7 +2,9 @@
 	display: inline-flex;
 	align-items: stretch;
 	width: fit-content;
+	max-width: 100%;
 	min-width: 0;
+	overflow-x: auto;
 	border: 0;
 	gap: var(--space-1);
 	padding: var(--space-1);

@@ -12,7 +12,43 @@
 }
 
 .workspace[data-lens] {
-	grid-template-columns: minmax(0, 1fr) clamp(560px, 54%, 1040px);
+	grid-template-columns: minmax(0, 1fr) 8px var(--lens-width, clamp(560px, 54%, 1040px));
+	gap: 0;
+}
+
+.resizer {
+	position: relative;
+	width: 100%;
+	height: 100%;
+	margin: 0;
+	border: 0;
+	cursor: col-resize;
+	touch-action: none;
+	user-select: none;
+}
+
+.resizer::before {
+	content: "";
+	position: absolute;
+	inset-block: var(--space-4);
+	inset-inline: 3px;
+	border-radius: var(--radius-full);
+	background: transparent;
+	transition: background-color var(--duration-fast) var(--ease-out);
+}
+
+.resizer:hover::before,
+.resizer:focus-visible::before,
+.resizer[data-dragging]::before {
+	background: var(--line-strong);
+}
+
+.resizer:focus-visible {
+	outline: none;
+}
+
+.resizer:focus-visible::before {
+	background: var(--ink);
 }
 
 .mapPane {
@@ -181,7 +217,8 @@
 		align-content: start;
 		gap: var(--space-3);
 	}
-	.workspace[data-lens] .mapPane {
+	.workspace[data-lens] .mapPane,
+	.resizer {
 		display: none;
 	}
 	.statusCard {

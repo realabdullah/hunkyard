@@ -57,16 +57,6 @@
 			}
 		},
 		{
-			"includes": ["apps/web/**"],
-			"linter": {
-				"rules": {
-					"complexity": {
-						"noExcessiveCognitiveComplexity": "off"
-					}
-				}
-			}
-		},
-		{
 			"includes": ["packages/context/src/retrieval.ts"],
 			"linter": {
 				"rules": {
@@ -77,7 +67,7 @@
 			}
 		},
 		{
-			"includes": ["apps/web/**", "apps/site/**"],
+			"includes": ["apps/site/**"],
 			"linter": {
 				"rules": {
 					"a11y": {
@@ -109,7 +99,7 @@
 			}
 		},
 		{
-			"includes": ["apps/web/src/system/**", "apps/web/src/app/**"],
+			"includes": ["apps/web/**"],
 			"linter": {
 				"rules": {
 					"a11y": "error",

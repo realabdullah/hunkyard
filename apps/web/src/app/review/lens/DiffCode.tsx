@@ -1,5 +1,5 @@
 import type { Finding, Interaction, ReviewSession } from "@hunkyard/domain";
-import { Fragment, type ReactNode } from "react";
+import { Fragment, type ReactNode, useMemo, useRef } from "react";
 import { useHighlight } from "../code/use-highlight";
 import { type DiffRow, rowHolds } from "../model/diff-rows";
 import { dismissReasonOf, toneOf } from "../model/findings";
@@ -10,6 +10,7 @@ import { CodeLine } from "./CodeLine";
 import { FindingNote } from "./FindingNote";
 import styles from "./Lens.module.css";
 import { NoteCard, NoteComposer, type NoteSpot } from "./LineNotes";
+import { useDiffWindow } from "./use-diff-window";
 
 export type NotesOnFile = {
 	notes: Note[];
@@ -41,10 +42,32 @@ const spotOf = (row: DiffRow): NoteSpot | null => {
 
 const sameSpot = (a: NoteSpot | null, b: NoteSpot | null) => Boolean(a && b && a.side === b.side && a.line === b.line);
 
+const buildEntries = (file: FileView) => {
+	const placed = new Set<string>();
+	const entries: { row: DiffRow; here: Finding[]; spot: NoteSpot | null }[] = [];
+	file.rows.forEach((row, index) => {
+		// A bare separator before the first hunk says nothing.
+		if (index === 0 && row.kind === "gap" && !row.text) return;
+		const here = file.findings.filter((entry) => !placed.has(entry.id) && rowHolds(row, entry.side, entry.line));
+		for (const entry of here) placed.add(entry.id);
+		entries.push({ row, here, spot: spotOf(row) });
+	});
+	const elsewhere = file.findings.filter((entry) => !placed.has(entry.id));
+	return { entries, elsewhere };
+};
+
 /** The file's change with each finding opened at the line it is about, and the reviewer's notes beside theirs. */
 export const DiffCode = ({ session, model, file, interaction, focusedId, showTrace, focus, toggleTrace, notes, openExtras }: DiffCodeProps) => {
+	const container = useRef<HTMLDivElement>(null);
 	const tokens = useHighlight(session.snapshot, file.stop.path);
-	const placed = new Set<string>();
+	const { entries, elsewhere } = useMemo(() => buildEntries(file), [file]);
+	const pinnedIndex = useMemo(() => {
+		if (focusedId) return entries.findIndex((entry) => entry.here.some((item) => item.id === focusedId));
+		if (notes.composing?.line !== null && notes.composing) return entries.findIndex((entry) => sameSpot(entry.spot, notes.composing));
+		return -1;
+	}, [entries, focusedId, notes.composing]);
+	const win = useDiffWindow(container, entries.length, pinnedIndex);
+
 	const finding = (entry: Finding) => (
 		<FindingNote
 			key={entry.id}
@@ -73,40 +96,36 @@ export const DiffCode = ({ session, model, file, interaction, focusedId, showTra
 			{sameSpot(notes.composing, spot) && <NoteComposer spot={spot} save={(text) => notes.save(spot, text)} cancel={notes.cancel} />}
 		</>
 	);
-	const rows = file.rows.map((row, index) => {
-		// A bare separator before the first hunk says nothing.
-		if (index === 0 && row.kind === "gap" && !row.text) return null;
-		const here = file.findings.filter((entry) => !placed.has(entry.id) && rowHolds(row, entry.side, entry.line));
-		for (const entry of here) placed.add(entry.id);
-		const spot = spotOf(row);
-		return (
-			<Fragment key={row.id}>
-				<CodeLine
-					row={row}
-					tokens={tokens}
-					tone={here[0] ? toneOf[here[0].severity] : null}
-					onNote={spot && notes.compose ? () => notes.compose?.(spot) : null}
-				/>
-				{here.map(finding)}
-				{spot && notesAt(spot)}
-			</Fragment>
-		);
-	});
-	const elsewhere = file.findings.filter((entry) => !placed.has(entry.id));
+	const visible = entries.slice(win.start, win.end);
 	const fileSpot: NoteSpot = { side: "new", line: null };
 	return (
-		<>
+		<div ref={container}>
 			{elsewhere.length > 0 && (
 				<section className={styles.elsewhere} aria-label="Findings outside the changed lines">
 					{elsewhere.map(finding)}
 				</section>
 			)}
 			{notesAt(fileSpot)}
-			{file.rows.length ? (
-				rows
+			{entries.length ? (
+				<>
+					{win.topPad > 0 && <div style={{ height: win.topPad }} aria-hidden="true" />}
+					{visible.map(({ row, here, spot }) => (
+						<Fragment key={row.id}>
+							<CodeLine
+								row={row}
+								tokens={tokens}
+								tone={here[0] ? toneOf[here[0].severity] : null}
+								onNote={spot && notes.compose ? () => notes.compose?.(spot) : null}
+							/>
+							{here.map(finding)}
+							{spot && notesAt(spot)}
+						</Fragment>
+					))}
+					{win.bottomPad > 0 && <div style={{ height: win.bottomPad }} aria-hidden="true" />}
+				</>
 			) : (
 				<p className={styles.empty}>{file.stop.status === "D" ? "This file was deleted." : "No text change to show; the file may be binary."}</p>
 			)}
-		</>
+		</div>
 	);
 };
