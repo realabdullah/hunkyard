@@ -1,11 +1,12 @@
 import type { Interaction, ReviewSession } from "@hunkyard/domain";
 import { type ReactNode, useEffect, useState } from "react";
 import { Button, Kbd, Menu, type MenuEntry } from "../../system";
-import { keymap, type ShortcutId } from "../keys/keymap";
+import { keymap, type ShortcutId, shortcut } from "../keys/keymap";
 import { isLive } from "../workspace/session-text";
 import { runIdOf } from "./model/findings";
 import type { ReviewModel } from "./model/review-model";
-import { elapsed, type RunProgress } from "./model/run-progress";
+import { type ActivityEntry, elapsed, type RunProgress } from "./model/run-progress";
+import { ReviewActivity } from "./ReviewActivity";
 import styles from "./ReviewWorkspace.module.css";
 
 type StatusProps = {
@@ -14,11 +15,14 @@ type StatusProps = {
 	historical: boolean;
 	model: ReviewModel;
 	progress: RunProgress;
+	activity: ActivityEntry[];
 	comparisons: Interaction["comparisons"];
 	busy: boolean;
 	chooseRun: (runId: string | null) => void;
 	runMenu: MenuEntry[];
 	cancel: () => void;
+	handOff?: (() => void) | undefined;
+	handoffCount?: number | undefined;
 	children?: ReactNode;
 };
 
@@ -94,17 +98,25 @@ export const ReviewStatus = ({
 	historical,
 	model,
 	progress,
+	activity,
 	comparisons,
 	busy,
 	chooseRun,
 	runMenu,
 	cancel,
+	handOff,
+	handoffCount = 0,
 	children,
 }: StatusProps) => {
 	const live = isLive(session.status);
 	const now = useNow(live);
+	const [showProcess, setShowProcess] = useState(live);
+	useEffect(() => {
+		setShowProcess(live);
+	}, [live]);
 	const index = runs.findIndex((run) => runIdOf(run) === runIdOf(session));
 	const compared = live || historical ? null : comparedText(comparisons.filter((entry) => entry.runId === runIdOf(session)));
+	const hasProcess = live || activity.length > 0;
 	return (
 		<div className={styles.statusGroup}>
 			<div className={styles.status} role="status">
@@ -118,6 +130,16 @@ export const ReviewStatus = ({
 					<Settled session={session} model={model} />
 				)}
 				{!live && children}
+				{!live && !historical && handOff && (
+					<Button size="sm" variant={handoffCount ? "primary" : "secondary"} shortcut={shortcut("verdict")} disabled={busy} onClick={handOff}>
+						{handoffCount ? `Hand off · ${handoffCount}` : "Hand off"}
+					</Button>
+				)}
+				{hasProcess && (
+					<Button size="sm" variant="quiet" aria-expanded={showProcess} aria-pressed={showProcess} onClick={() => setShowProcess((open) => !open)}>
+						Process
+					</Button>
+				)}
 				{live && !historical && (
 					<Button size="sm" variant="quiet" disabled={busy} onClick={cancel}>
 						Stop
@@ -145,6 +167,7 @@ export const ReviewStatus = ({
 				</p>
 			)}
 			{compared && <p className={styles.subline}>{compared}</p>}
+			{showProcess && hasProcess && <ReviewActivity live={live} reviewers={progress.reviewers} entries={activity} />}
 		</div>
 	);
 };
@@ -154,13 +177,13 @@ const hints: { ids: ShortcutId[]; text: string }[] = [
 	{ ids: ["overview"], text: "overview" },
 	{ ids: ["nextFile"], text: "next on route" },
 	{ ids: ["accept", "fix", "dismiss"], text: "decide" },
-	{ ids: ["verdict"], text: "finish" },
+	{ ids: ["verdict"], text: "hand off" },
 	{ ids: ["lens"], text: "map" },
 	{ ids: ["keys"], text: "keys" },
 ];
 
-export const ReviewHints = () => (
-	<ul className={styles.hints} aria-label="Keyboard hints">
+export const ReviewHints = ({ hasMinimap = false }: { hasMinimap?: boolean }) => (
+	<ul className={styles.hints} data-minimap={hasMinimap || undefined} aria-label="Keyboard hints">
 		{hints.map(({ ids, text }) => (
 			<li key={text}>
 				{ids.map((id) => (

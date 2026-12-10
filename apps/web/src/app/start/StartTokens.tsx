@@ -1,8 +1,10 @@
-import type { ReviewOptions } from "@hunkyard/domain";
+import type { AgentId, ReviewOptions } from "@hunkyard/domain";
+import { useState } from "react";
 import { Icon, Menu, type MenuEntry, Popover } from "../../system";
 import { type Destination, privacyOf } from "./destinations";
+import { buildReviewOptions, modeOf, type ReviewerMode, ReviewerPicker, selectedSpecialistsOf } from "./ReviewerPicker";
 import { ReviewPlanSummary } from "./ReviewPlanSummary";
-import { type Profile, profileLabels } from "./reviewers";
+import { profileLabels } from "./reviewers";
 import styles from "./Start.module.css";
 import { type ScopeKind, scopeKinds, scopeLabels } from "./scope";
 
@@ -14,9 +16,6 @@ type Props = {
 	destinations: readonly Destination[];
 };
 
-const profiles = Object.keys(profileLabels).filter((id): id is Profile => id in profileLabels);
-const separator: MenuEntry = "separator";
-
 const destinationText = (destinations: readonly Destination[]) => {
 	const [first] = destinations;
 	if (!first) return "checking…";
@@ -25,26 +24,51 @@ const destinationText = (destinations: readonly Destination[]) => {
 
 const reviewersText = (options: ReviewOptions | null) => {
 	if (!options) return "…";
-	const base = options.workflow ? "saved workflow" : profileLabels[options.profile].name.toLocaleLowerCase();
+	const customCount = options.workflow?.nodes.filter((node) => node.agent !== "verifier").length;
+	const base = customCount ? `custom (${customCount})` : profileLabels[options.profile].name.toLocaleLowerCase();
 	return options.verify ? `${base} · verified` : base;
 };
 
-const reviewerEntries = (options: ReviewOptions | null, setOptions: (options: ReviewOptions) => void): MenuEntry[] => {
-	if (!options) return [];
-	const pick = profiles.map(
-		(id): MenuEntry => ({
-			id,
-			label: `${profileLabels[id].name}: ${profileLabels[id].detail.toLocaleLowerCase()}`,
-			disabled: Boolean(options.workflow),
-			onSelect: () => setOptions({ ...options, profile: id }),
-		}),
-	);
-	const verifier: MenuEntry = {
-		id: "verifier",
-		label: options.verify ? "Turn the verifier off" : "Turn the verifier on",
-		onSelect: () => setOptions({ ...options, verify: !options.verify }),
+const StartReviewerPopover = ({ options, setOptions }: { options: ReviewOptions | null; setOptions: (options: ReviewOptions) => void }) => {
+	const [custom, setCustom] = useState<Set<AgentId>>(() => new Set(selectedSpecialistsOf(options)));
+	const mode = modeOf(options);
+	const verify = options?.verify ?? true;
+
+	const changeMode = (next: ReviewerMode) => {
+		if (!options) return;
+		const active = custom.size ? custom : new Set(selectedSpecialistsOf(options));
+		if (next === "custom") setCustom(active);
+		setOptions(buildReviewOptions(options, next, active, verify));
 	};
-	return [...pick, separator, verifier];
+
+	const toggleSpecialist = (id: AgentId) => {
+		if (!options) return;
+		const next = new Set(custom);
+		if (next.has(id)) next.delete(id);
+		else next.add(id);
+		setCustom(next);
+		if (next.size > 0) setOptions(buildReviewOptions(options, "custom", next, verify));
+	};
+
+	const changeVerify = (nextVerify: boolean) => {
+		if (!options) return;
+		setOptions(buildReviewOptions(options, mode, custom, nextVerify));
+	};
+
+	return (
+		<Popover
+			label="Reviewers"
+			title="Choose reviewers"
+			trigger={(props) => (
+				<button {...props} type="button" className={styles.token} disabled={!options} aria-label={`Reviewers: ${reviewersText(options)}`}>
+					{reviewersText(options)}
+					<Icon name="chevronDown" size={12} />
+				</button>
+			)}
+		>
+			<ReviewerPicker mode={mode} setMode={changeMode} selected={custom} toggle={toggleSpecialist} verify={verify} setVerify={changeVerify} />
+		</Popover>
+	);
 };
 
 /** Scope, reviewers and destination as one line of choices; each token is its own picker. */
@@ -63,16 +87,7 @@ export const StartTokens = ({ kind, setKind, options, setOptions, destinations }
 					</button>
 				)}
 			/>
-			<Menu
-				label="Reviewers"
-				entries={reviewerEntries(options, setOptions)}
-				trigger={(props) => (
-					<button {...props} type="button" className={styles.token} disabled={!options} aria-label={`Reviewers: ${reviewersText(options)}`}>
-						{reviewersText(options)}
-						<Icon name="chevronDown" size={12} />
-					</button>
-				)}
-			/>
+			<StartReviewerPopover options={options} setOptions={setOptions} />
 			<Popover
 				label="Where code goes"
 				title="Where this review sends code"

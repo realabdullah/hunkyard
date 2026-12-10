@@ -55,6 +55,7 @@
 	position: relative;
 	min-width: 0;
 	min-height: 0;
+	overflow: hidden;
 	container-type: inline-size;
 	display: grid;
 }
@@ -63,6 +64,8 @@
 	position: absolute;
 	top: 0;
 	left: 0;
+	z-index: 3;
+	min-width: 0;
 	max-width: calc(100% - 28px);
 	padding: var(--space-2) var(--space-3);
 	border-radius: 11px;
@@ -72,6 +75,7 @@
 
 .statusGroup {
 	display: grid;
+	min-width: 0;
 	gap: 2px;
 }
 
@@ -179,6 +183,9 @@
 	position: absolute;
 	bottom: 14px;
 	left: 155px;
+	z-index: 3;
+	max-width: calc(100% - 169px);
+	overflow: hidden;
 	display: flex;
 	align-items: center;
 	gap: var(--space-4);
@@ -201,8 +208,14 @@
 	margin-inline-start: var(--space-1);
 }
 
-@container (width < 600px) {
+@container (width < 880px) {
 	.hints {
+		display: none;
+	}
+}
+
+@container (width < 1060px) {
+	.hints[data-minimap] {
 		display: none;
 	}
 }
@@ -223,6 +236,7 @@
 	}
 	.statusCard {
 		position: static;
+		width: 100%;
 		max-width: none;
 		order: -1;
 	}

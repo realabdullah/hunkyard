@@ -1,9 +1,10 @@
-import type { Finding, FindingStatus, Interaction, Publication, PullRequestContext, ReviewSession } from "@hunkyard/domain";
+import type { AgentId, Finding, FindingStatus, Interaction, Publication, PullRequestContext, ReviewOptions, ReviewSession } from "@hunkyard/domain";
 import { useState } from "react";
 import { Badge, Button, Dialog, Icon, Segmented, Switch, type TabItem, Tabs, useToast } from "../../system";
 import { errorMessage } from "../api/client";
 import { fetchInteraction } from "../api/endpoints";
 import { previewPublication, publishPublication, refreshPullRequest } from "../api/settings-actions";
+import { buildReviewOptions, modeOf, type ReviewerMode, ReviewerPicker, selectedSpecialistsOf } from "../start/ReviewerPicker";
 import { isLive, timeAgo } from "../workspace/session-text";
 import { runIdOf } from "./model/findings";
 import styles from "./PullRequest.module.css";
@@ -270,6 +271,54 @@ const PullRequestHeader = ({ pr }: { pr: PullRequestContext }) => {
 	);
 };
 
+const RefreshPanel = ({
+	session,
+	busy,
+	onCancel,
+	onConfirm,
+}: {
+	session: ReviewSession;
+	busy: boolean;
+	onCancel: () => void;
+	onConfirm: (review: ReviewOptions) => Promise<void>;
+}) => {
+	const currentOptions = session.plan?.options;
+	const planned = session.plan?.agents.map((route) => route.id);
+	const [mode, setMode] = useState<ReviewerMode>(() => modeOf(currentOptions));
+	const [selected, setSelected] = useState<Set<AgentId>>(() => new Set(selectedSpecialistsOf(currentOptions, planned)));
+	const [verify, setVerify] = useState(currentOptions?.verify ?? true);
+
+	const toggle = (id: AgentId) => {
+		setSelected((current) => {
+			const next = new Set(current);
+			if (next.has(id)) next.delete(id);
+			else next.add(id);
+			return next;
+		});
+	};
+	const emptyCustom = mode === "custom" && selected.size === 0;
+	return (
+		<div className={styles.list}>
+			<ReviewerPicker mode={mode} setMode={setMode} selected={selected} toggle={toggle} verify={verify} setVerify={setVerify} />
+			<div className={styles.syncActions}>
+				<Button size="sm" variant="quiet" disabled={busy} onClick={onCancel}>
+					Cancel
+				</Button>
+				<Button
+					size="sm"
+					variant="primary"
+					icon={<Icon name="refresh" size={14} />}
+					loading={busy}
+					disabled={busy || emptyCustom}
+					onClick={() => void onConfirm(buildReviewOptions(currentOptions, mode, selected, verify))}
+				>
+					Start refresh & review
+				</Button>
+			</div>
+		</div>
+	);
+};
+
 /** Pull request context, remote refresh and consent-gated GitHub comment publishing. */
 export const PullRequestDialog = ({
 	session,
@@ -290,6 +339,7 @@ export const PullRequestDialog = ({
 }) => {
 	const push = useToast();
 	const [consent, setConsent] = useState(false);
+	const [pickingRefresh, setPickingRefresh] = useState(false);
 	const [tab, setTab] = useState<string>("overview");
 	const [busy, setBusy] = useState(false);
 	const pr = session.snapshot.pullRequest;
@@ -319,10 +369,10 @@ export const PullRequestDialog = ({
 			: []),
 	];
 
-	const refresh = async () => {
+	const refresh = async (review: ReviewOptions) => {
 		setBusy(true);
 		try {
-			await refreshPullRequest(session.id, latest.revision);
+			await refreshPullRequest(session.id, latest.revision, review);
 			push({ title: "Pull request refreshed", description: "Reviewing the new snapshot." });
 			await onChanged();
 			onClose();
@@ -356,11 +406,13 @@ export const PullRequestDialog = ({
 							icon={<Icon name="refresh" size={14} />}
 							loading={busy}
 							disabled={!consent || historical || isLive(latest.status)}
-							onClick={() => void refresh()}
+							aria-expanded={pickingRefresh}
+							onClick={() => setPickingRefresh((open) => !open)}
 						>
-							Refresh & review again
+							Refresh & review again…
 						</Button>
 					</div>
+					{pickingRefresh && consent && <RefreshPanel session={latest} busy={busy} onCancel={() => setPickingRefresh(false)} onConfirm={refresh} />}
 				</div>
 
 				{headChanged && <p className={styles.warn}>This run saw an older pull request head, so inline comments may be outdated.</p>}

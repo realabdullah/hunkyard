@@ -92,10 +92,17 @@
 }
 
 .actions {
+	position: sticky;
+	bottom: 0;
+	z-index: 1;
 	display: flex;
 	flex-wrap: wrap;
 	justify-content: flex-end;
 	gap: var(--space-2);
+	margin: 0 calc(-1 * var(--space-6)) calc(-1 * var(--space-6));
+	padding: var(--space-4) var(--space-6) var(--space-5);
+	border-block-start: 1px solid var(--line);
+	background: var(--card);
 }
 
 .close {
@@ -115,6 +122,10 @@
 	}
 	.content {
 		padding: var(--space-5);
+	}
+	.actions {
+		margin: 0 calc(-1 * var(--space-5)) calc(-1 * var(--space-5));
+		padding: var(--space-3) var(--space-5) var(--space-4);
 	}
 	.actions > * {
 		flex: 1;

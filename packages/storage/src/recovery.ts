@@ -9,7 +9,18 @@ import { createSqliteSessionStore } from "./sqlite";
 import { withDatabase } from "./sqlite-database";
 import { schemaVersion } from "./sqlite-migrations";
 import { readRun } from "./sqlite-runs";
-import { getSession, sessionIds } from "./sqlite-sessions";
+import { RetiredProviderError, sessionIds, sessionRepoRoot } from "./sqlite-sessions";
+
+const verifyBackupRuns = (db: DatabaseSync) => {
+	for (const row of db.prepare("SELECT * FROM runs").all()) {
+		try {
+			readRun(db, row);
+		} catch (error) {
+			if (error instanceof RetiredProviderError) continue;
+			throw error;
+		}
+	}
+};
 
 const verifyBackup = (db: DatabaseSync, root: string) => {
 	if (db.prepare("PRAGMA user_version").get()?.user_version !== schemaVersion) {
@@ -19,9 +30,9 @@ const verifyBackup = (db: DatabaseSync, root: string) => {
 		throw new Error("Backup failed SQLite integrity checks.");
 	}
 	for (const id of sessionIds(db, "Invalid backup session.")) {
-		if (getSession(db, id)?.snapshot.repoRoot !== root) throw new Error("Backup belongs to another repository path. Restore at the original path.");
+		if (sessionRepoRoot(db, id) !== root) throw new Error("Backup belongs to another repository path. Restore at the original path.");
 	}
-	for (const row of db.prepare("SELECT * FROM runs").all()) readRun(db, row);
+	verifyBackupRuns(db);
 	for (const row of db.prepare("SELECT data FROM interactions").all()) {
 		if (typeof row.data !== "string") throw new Error("Invalid backup interaction.");
 		InteractionSchema.parse(JSON.parse(row.data));

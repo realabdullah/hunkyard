@@ -11,9 +11,13 @@ export const pullRequestRoutes: ApiRoute[] = [
 		return c.json(session, 202);
 	}),
 	apiRoute("POST", "/api/v1/sessions/:id/github/refresh", async (c, { service, launch }) => {
-		const input = await readBody(c, PullRequestRefreshSchema);
+		const input = await readBody(c, PullRequestRefreshSchema.extend({ review: ReviewOptionsSchema.optional() }));
 		await service.github.context(c.req.param("id"));
-		const session = await service.rerun(c.req.param("id"), input.revision, { recapture: true, allowGitHub: input.allowGitHub });
+		const session = await service.rerun(c.req.param("id"), input.revision, {
+			recapture: true,
+			allowGitHub: input.allowGitHub,
+			review: input.review,
+		});
 		if (!session) return problem(c, 404, "Session not found");
 		launch(session.id);
 		return c.json(session, 202);

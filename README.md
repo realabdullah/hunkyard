@@ -6,10 +6,12 @@ Hunkyard freezes a read-only snapshot of your changes, reviews it with the model
 
 ## Features
 
-- **Local by default.** Works with Ollama, LM Studio, llama.cpp or any OpenAI-compatible server on your machine. Hosted models (OpenAI, DeepSeek, OpenRouter, Claude Code, Codex) only run with your consent for that repository.
+- **Local by default.** Works with Ollama, LM Studio, llama.cpp or any OpenAI-compatible server on your machine, with `hunkyard doctor --bench` to quick-check installed models. Hosted models (OpenAI, DeepSeek, OpenRouter, Claude Code, Codex) only run with your consent for that repository.
 - **Any change.** Staged, unstaged or working-tree changes, a branch, a commit range or a GitHub pull request.
-- **Specialist reviewers.** Correctness, security, frontend and accessibility, architecture and performance, and testing, with an optional verification pass.
+- **Specialist reviewers.** Correctness, security, frontend and accessibility, architecture and performance, and testing, with an optional verification pass and `--diagnostics` ingestion for SARIF, `tsc`, ESLint and Biome output.
 - **Follows your project rules.** Reads `AGENTS.md`, `CLAUDE.md`, and Copilot, Cursor and Qodo instruction files.
+- **Browser or terminal.** Triage findings in the browser workspace or straight in the terminal with `--inline`, `--tui` and `hunkyard triage`.
+- **Approval-gated agent handoff.** Export accepted findings with `hunkyard export --session latest --format agent-prompt` or connect Claude Code, Cursor and Codex over read-only `hunkyard mcp`.
 - **Nothing changes without you.** Hunkyard never stages, commits or pushes. A fix is applied only after you preview and approve it.
 - **Review it yourself.** Walkthrough mode lists a change in reading order, tracks what you've read and turns your notes into a message for your coding agent. No model needed.
 - **History.** Reviews, findings and decisions are saved locally.
@@ -48,9 +50,15 @@ Choose what to review, start the review and work through the findings in the bro
 ### From the command line
 
 ```sh
-hunkyard review --staged
+hunkyard review --staged --inline
+hunkyard review --staged --tui
+hunkyard triage
 hunkyard review --branch main --profile standard
+pnpm tsc --noEmit 2>&1 | hunkyard review --staged --diagnostics -
 hunkyard review --staged --walkthrough   # read it yourself, no model
+hunkyard export --session latest --format agent-prompt
+hunkyard mcp                             # read-only stdio MCP server for coding agents
+hunkyard doctor --bench --all-models     # quick-check local models (no repo source sent)
 hunkyard sessions
 ```
 

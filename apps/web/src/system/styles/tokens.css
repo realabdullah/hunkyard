@@ -30,6 +30,7 @@
 		--high-strong: light-dark(oklch(0.5 0.19 27), oklch(0.77 0.14 27));
 		--high-bg: light-dark(oklch(0.958 0.026 27), oklch(0.26 0.045 27));
 		--medium: light-dark(oklch(0.66 0.13 68), oklch(0.8 0.12 75));
+		--medium-strong: light-dark(oklch(0.47 0.12 68), oklch(0.82 0.11 75));
 		--medium-bg: light-dark(oklch(0.963 0.032 80), oklch(0.26 0.035 75));
 		--low: light-dark(oklch(0.58 0.05 240), oklch(0.73 0.05 240));
 		--low-bg: light-dark(oklch(0.952 0.01 240), oklch(0.25 0.012 240));
@@ -147,6 +148,7 @@
 			--line-strong: light-dark(oklch(0.68 0.01 235), oklch(0.55 0.01 235));
 			--line-control: light-dark(oklch(0.45 0.012 240), oklch(0.72 0.008 235));
 			--high-strong: light-dark(oklch(0.45 0.19 27), oklch(0.82 0.12 27));
+			--medium-strong: light-dark(oklch(0.42 0.12 68), oklch(0.86 0.1 75));
 			--private: light-dark(oklch(0.45 0.1 172), oklch(0.82 0.09 172));
 			--edge: light-dark(oklch(0.25 0.02 240 / 0.38), oklch(1 0 0 / 0.32));
 			--focus-ring: color-mix(in oklch, var(--focus) 28%, transparent);
@@ -163,6 +165,7 @@
 		--line-strong: light-dark(oklch(0.68 0.01 235), oklch(0.55 0.01 235));
 		--line-control: light-dark(oklch(0.45 0.012 240), oklch(0.72 0.008 235));
 		--high-strong: light-dark(oklch(0.45 0.19 27), oklch(0.82 0.12 27));
+		--medium-strong: light-dark(oklch(0.42 0.12 68), oklch(0.86 0.1 75));
 		--private: light-dark(oklch(0.45 0.1 172), oklch(0.82 0.09 172));
 		--edge: light-dark(oklch(0.25 0.02 240 / 0.38), oklch(1 0 0 / 0.32));
 		--e1: 0 0 0 1px var(--edge), 0 1px 2px light-dark(oklch(0.25 0.02 240 / 0.08), oklch(0 0 0 / 0.3));

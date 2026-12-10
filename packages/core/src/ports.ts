@@ -83,6 +83,7 @@ export type ReviewServiceDependencies = {
 		model?: string | undefined;
 		signal: AbortSignal;
 		onDelta?: ((text: string) => void) | undefined;
+		patchSource?: { file: string; source: string } | undefined;
 	}) => Promise<{ text: string; target: ModelTarget }>;
 	applySessionRules?: (policy: ReviewPolicyBundle, rules: string[]) => ReviewPolicyBundle;
 	patch?: {

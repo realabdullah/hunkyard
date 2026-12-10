@@ -217,8 +217,8 @@
           </div>
           <div class="extras">
             <div><h3>GitHub pull requests</h3><p>Review a PR locally with the GitHub CLI. Posting a summary back is a separate, confirmed step.</p></div>
-            <div><h3>VS Code</h3><p>Run reviews and browse their findings without leaving the editor.</p></div>
-            <div><h3>History that stays</h3><p>Sessions, runs and decisions live in a local SQLite database. Export or delete them whenever you like.</p></div>
+            <div><h3>Terminal &amp; VS Code</h3><p>Triage in the terminal with <code>--inline</code>, <code>--tui</code> and <code>triage</code>, or browse findings inside VS Code.</p></div>
+            <div><h3>Agent handoff &amp; MCP</h3><p>Send accepted findings to Claude Code, Cursor or Codex via <code>export --format agent-prompt</code> or read-only <code>hunkyard mcp</code>.</p></div>
           </div>
         </section>
 
@@ -366,7 +366,7 @@
               <div class="cmd"><pre class="mono">npm install --global @hunkyard/cli</pre><button class="copy" type="button" data-copy="npm install --global @hunkyard/cli">Copy</button></div>
               <p>Or try it once without installing:</p>
               <div class="cmd"><pre class="mono">npx @hunkyard/cli</pre><button class="copy" type="button" data-copy="npx @hunkyard/cli">Copy</button></div>
-              <p>Check that everything is in place. <code>doctor</code> validates your configuration and asks your model runtime whether the configured model exists. Add <code>--no-probe</code> to skip that request and work fully offline.</p>
+              <p>Check that everything is in place. <code>doctor</code> validates your configuration and asks your model runtime whether the configured model exists. Add <code>--no-probe</code> to work offline, or <code>--bench</code> to run a quick synthetic check on your local models.</p>
               <div class="cmd"><pre class="mono">hunkyard doctor</pre><button class="copy" type="button" data-copy="hunkyard doctor">Copy</button></div>
               <p class="g-note">Hunkyard does not download models or start runtimes for you. Install and run them yourself, then point Hunkyard at them.</p>
               <button class="g-canvas" type="button" data-canvas="install">See it on the canvas <span aria-hidden="true">↗</span></button>
@@ -398,8 +398,10 @@
                   <p>Start is one line: pick your scope, reviewers and model destination with the inline tokens. Before you run, Hunkyard shows where your code will go. Press <kbd>Enter</kbd> or <strong>Start review</strong>.</p>
                 </li>
               </ol>
-              <p>Prefer the terminal? The same review runs without the browser and prints findings with a session ID you can open later:</p>
-              <div class="cmd"><pre class="mono">hunkyard review --staged --profile standard</pre><button class="copy" type="button" data-copy="hunkyard review --staged --profile standard">Copy</button></div>
+              <p>Prefer the terminal? Run reviews inline with diff excerpts or open an interactive terminal triage loop without launching a browser:</p>
+              <pre class="g-code mono">hunkyard review --staged --inline
+hunkyard review --staged --tui
+hunkyard triage</pre>
               <p class="g-note">Keep the terminal open while you use the workspace. <kbd>Ctrl</kbd> <kbd>C</kbd> stops the server and cancels active work.</p>
             </section>
 
@@ -423,6 +425,13 @@
               <pre class="g-code mono">hunkyard config --provider lm-studio --endpoint http://127.0.0.1:1234/v1 --model YOUR_MODEL
 hunkyard doctor</pre>
               <p>Local endpoints must be a literal loopback address, <code>127.0.0.1</code> or <code>[::1]</code>. Hostnames, LAN addresses and redirects are refused, so a local provider can never quietly reach another machine.</p>
+
+              <h3>Quick-checking local models</h3>
+              <p>Run <code>doctor --bench</code> to test structured output, <code>read_file</code> tool calling, bug detection, clean-diff false positives and generation speed using four synthetic micro-diffs (zero repository source sent):</p>
+              <pre class="g-code mono">hunkyard doctor --bench
+hunkyard doctor --bench --all-models
+hunkyard doctor --bench --models qwen2.5-coder:7b,llama3.2:3b --json</pre>
+              <p>Hosted providers are refused unless <code>--allow-paid</code> is passed explicitly.</p>
 
               <h3>Hosted, with consent</h3>
               <p>OpenAI, DeepSeek, OpenRouter, and your installed Claude Code or Codex CLIs are supported. Each needs cloud mode <em>and</em> consent for the current repository. For HTTP providers, put the key in your environment (<code>OPENAI_API_KEY</code>, <code>DEEPSEEK_API_KEY</code> or <code>OPENROUTER_API_KEY</code>), or store it privately from stdin:</p>
@@ -527,6 +536,7 @@ hunkyard review --staged --profile deep --verify</pre>
                 <li><code>--agent-model security=MODEL</code> routes one reviewer to a different model. Repeat it for others. Routes always inherit the repository's privacy mode, so in local-only mode no route can reach a hosted model.</li>
                 <li><code>--agent-concurrency N</code> runs reviewers in parallel.</li>
                 <li><code>--token-budget N</code> overrides the profile's budget. <code>--max-cost-usd N</code> caps hosted spend; it needs per-reviewer prices in <code>--review-options</code>, because Hunkyard never guesses billing rates.</li>
+                <li><code>--diagnostics PATH|-</code> (repeatable, max 2 MB each) ingests SARIF 2.1.0, <code>tsc</code>, ESLint JSON or Biome JSON output into the review without letting Hunkyard run repository scripts.</li>
                 <li><code>--retries 0–2</code> retries transient network failures. <code>--priority interactive|background</code> orders queued reviews.</li>
               </ul>
               <p>For advanced routing and prices, pass JSON:</p>
@@ -577,7 +587,7 @@ hunkyard review --staged --profile deep --verify</pre>
                 <li><code>--port 4318</code> uses another port.</li>
                 <li><code>--no-browser</code> prints a temporary access token instead of opening a browser. Don't share that output.</li>
                 <li>The token is stored per origin in your browser until Hunkyard restarts or you disconnect, so refreshing keeps your place.</li>
-                <li>Only one Hunkyard process can write to a repository at a time. Stop the workspace before running a review from the CLI. Read-only commands such as <code>sessions</code>, <code>doctor</code>, <code>storage</code> and <code>export</code> can run alongside it.</li>
+                <li>Only one Hunkyard process can write to a repository at a time. Stop the workspace before running a review or interactive triage from the CLI. Read-only commands such as <code>sessions</code>, <code>doctor</code>, <code>storage</code>, <code>export</code>, <code>mcp</code> and <code>triage --inline</code> can run alongside it.</li>
               </ul>
               <button class="g-canvas" type="button" data-canvas="review">See it on the canvas <span aria-hidden="true">↗</span></button>
             </section>
@@ -602,6 +612,12 @@ hunkyard review --staged --profile deep --verify</pre>
               <p>Each finding and each review has a discussion thread (<kbd>T</kbd>). Save notes, reply, or ask the configured model a follow-up question; <kbd>⌘</kbd> <kbd>Enter</kbd> sends. Threads stay linked to the original run and snapshot, so they remain accurate after the code moves on.</p>
               <h3>Personal rules</h3>
               <p>Add reusable guidance under <strong>Settings → Rules</strong> so reviewers apply your preferences across repositories without editing project rule files.</p>
+              <h3>Terminal triage and agent handoff</h3>
+              <p>Review small diffs straight in the terminal with <code>hunkyard review --staged --inline</code> or triage interactively with <code>--tui</code> and <code>hunkyard triage</code> (keys: <kbd>j</kbd>/<kbd>k</kbd>, <kbd>a</kbd> accept, <kbd>d</kbd>+<kbd>1–5</kbd> dismiss, <kbd>u</kbd> undo, <kbd>h</kbd> handoff, <kbd>o</kbd> open in browser, <kbd>q</kbd> quit).</p>
+              <p>Hand only your accepted, unfixed findings and review notes to a coding agent—never unreviewed AI suggestions:</p>
+              <pre class="g-code mono">hunkyard export --session latest --format agent-prompt
+claude mcp add hunkyard -- hunkyard mcp</pre>
+              <p><code>hunkyard mcp</code> runs a read-only stdio MCP server (<code>list_sessions</code>, <code>get_handoff</code>, <code>list_findings</code>, <code>get_finding_detail</code>) for Claude Code, Cursor and Codex. Pass <code>--include-open</code> only if you want to expose unaccepted findings.</p>
               <button class="g-canvas" type="button" data-canvas="review">See it on the canvas <span aria-hidden="true">↗</span></button>
             </section>
 
@@ -729,7 +745,7 @@ hunkyard review --pr https://github.com/owner/repo/pull/123 --allow-github --pro
                     <tr><td><code>rerun --session ID --revision N</code></td><td>Reviews the same snapshot again with current settings</td></tr>
                     <tr><td><code>rerun … --recapture</code></td><td>Takes a fresh capture of the same scope</td></tr>
                     <tr><td><code>storage</code></td><td>Shows what history is using on disk</td></tr>
-                    <tr><td><code>export --session ID</code></td><td>Writes a redacted diagnostic JSON; add <code>--include-source</code> for source</td></tr>
+                    <tr><td><code>export --session ID|latest</code></td><td>Writes redacted diagnostic JSON (<code>--include-source</code>) or <code>--format agent-prompt</code></td></tr>
                     <tr><td><code>delete --session ID --revision N</code></td><td>Deletes one run</td></tr>
                     <tr><td><code>retain --before DATE --keep-latest N</code></td><td>Prunes old history</td></tr>
                     <tr><td><code>backup --file PATH</code></td><td>Writes a consistent backup, even during a review</td></tr>
@@ -799,14 +815,16 @@ hunkyard review --staged --policy team-review.json --allow-policy</pre>
                   <thead><tr><th>Command</th><th>Does</th></tr></thead>
                   <tbody>
                     <tr><td><code>hunkyard</code>, <code>open</code></td><td>Opens the browser workspace</td></tr>
-                    <tr><td><code>review</code></td><td>Runs a review from the terminal</td></tr>
+                    <tr><td><code>review</code></td><td>Runs a review from the terminal (<code>--inline</code>, <code>--tui</code>, <code>--diagnostics</code>)</td></tr>
+                    <tr><td><code>triage</code></td><td>Opens interactive terminal triage for a saved session (falls back to <code>--inline</code> when non-TTY)</td></tr>
                     <tr><td><code>pr review N</code></td><td>Reviews a GitHub pull request</td></tr>
                     <tr><td><code>config</code></td><td>Sets provider, model, privacy, consent and tuning</td></tr>
-                    <tr><td><code>doctor</code></td><td>Checks configuration and model availability</td></tr>
+                    <tr><td><code>doctor</code></td><td>Checks configuration, model availability and <code>--bench</code> quick-check</td></tr>
+                    <tr><td><code>mcp</code></td><td>Runs a read-only stdio MCP server exposing accepted findings to coding agents</td></tr>
                     <tr><td><code>plan</code></td><td>Previews every destination a review would reach</td></tr>
                     <tr><td><code>sessions</code></td><td>Lists past sessions</td></tr>
-                    <tr><td><code>rerun</code></td><td>Reruns or recaptures a session</td></tr>
-                    <tr><td><code>export</code>, <code>delete</code>, <code>retain</code>, <code>storage</code></td><td>Manage history</td></tr>
+                    <tr><td><code>rerun</code></td><td>Reruns or recaptures a session (supports <code>--inline</code>)</td></tr>
+                    <tr><td><code>export</code>, <code>delete</code>, <code>retain</code>, <code>storage</code></td><td>Manage history and export <code>--format agent-prompt</code> handoffs</td></tr>
                     <tr><td><code>backup</code>, <code>restore</code></td><td>Back up and restore history</td></tr>
                     <tr><td><code>migrate-history</code></td><td>One-time import of history from very early versions</td></tr>
                     <tr><td><code>analytics</code>, <code>presets</code></td><td>Decision counts and profile suggestions</td></tr>

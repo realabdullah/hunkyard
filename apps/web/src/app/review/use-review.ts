@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useToast } from "../../system";
 import { errorMessage } from "../api/client";
 import { fetchInteraction, fetchSession, setFindingStatus, updateReadThrough } from "../api/endpoints";
-import { cancelReview, fetchRuns, rerunReview } from "../api/review-actions";
+import { cancelReview, fetchRuns, type RerunInput, rerunReview } from "../api/review-actions";
 import type { Loaded } from "../workspace/Workspace";
 import { decisionSteps, runIdOf } from "./model/findings";
 import { useRunEvents } from "./use-run-events";
@@ -102,10 +102,10 @@ export const useReview = (id: string) => {
 		[act, id],
 	);
 	const rerun = useCallback(
-		(recapture: { paths?: string[] } | null) => {
+		(input: RerunInput) => {
 			if (!latest) return Promise.resolve(false);
 			setChosenRun(null);
-			return act(() => rerunReview(id, latest.revision, recapture), "Couldn’t start the rerun");
+			return act(() => rerunReview(id, latest.revision, input), "Couldn’t start the rerun");
 		},
 		[act, id, latest],
 	);

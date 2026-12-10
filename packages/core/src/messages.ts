@@ -112,9 +112,38 @@ export const createMessaging = (deps: ReviewServiceDependencies, access: Interac
 		return answerQuestion(id, saved, { controller, model: input.model, onDelta, cancel });
 	};
 
+	const draft = async (
+		id: string,
+		raw: unknown,
+		patchSource: { file: string; source: string },
+	): Promise<{ state: Interaction; replacement: string }> => {
+		const input = MessageRequestSchema.parse(raw);
+		if (pending.size) throw new Error("A conversation answer is already active. Wait for it before another model question.");
+		const controller = new AbortController();
+		const saved = await saveUserMessage(id, input, controller);
+		try {
+			writable();
+			if (!deps.respond) throw new Error("Question saved. Model conversations are unavailable.");
+			const response = await deps.respond({
+				session: saved.session,
+				state: saved.state,
+				message: saved.entry,
+				model: input.model,
+				signal: controller.signal,
+				patchSource,
+			});
+			if (!response.text.trim() || response.text.length > 50_000)
+				throw new Error("Drafted fix is missing or exceeded the 50,000-character patch limit.");
+			const state = await saveAnswer(id, saved.entry, { text: `Drafted a suggested fix for ${patchSource.file}.`, target: response.target });
+			return { state, replacement: response.text };
+		} finally {
+			pending.delete(controller);
+		}
+	};
+
 	const stopAnswers = () => {
 		for (const controller of pending) controller.abort();
 	};
 
-	return { message, stopAnswers };
+	return { message, draft, stopAnswers };
 };

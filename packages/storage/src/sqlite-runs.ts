@@ -3,6 +3,7 @@ import type { ReviewSession } from "@hunkyard/domain";
 import { validateSessionIntegrity } from "./session-validation";
 import { parseSession, readTrustedSnapshot } from "./snapshot-trust";
 import { validateSnapshot } from "./snapshot-validation";
+import { RetiredProviderError, retiredSessionProvider } from "./sqlite-sessions";
 
 export const readRun = (db: DatabaseSync, row: Record<string, SQLOutputValue>): ReviewSession => {
 	const snapshot = db.prepare("SELECT data FROM snapshots WHERE id = ?").get(row.snapshot_id ?? null)?.data;
@@ -11,6 +12,8 @@ export const readRun = (db: DatabaseSync, row: Record<string, SQLOutputValue>): 
 		throw new Error("Run immutable input is missing or modified.");
 	const data = JSON.parse(row.data);
 	if ("snapshot" in data || "policy" in data) throw new Error("Run payload contains unexpected inline input.");
+	const retired = retiredSessionProvider(data);
+	if (retired) throw new RetiredProviderError(retired, String(row.session_id ?? row.id ?? ""));
 	const session = parseSession({
 		...data,
 		snapshot: readTrustedSnapshot(String(row.snapshot_id), snapshot, validateSnapshot),

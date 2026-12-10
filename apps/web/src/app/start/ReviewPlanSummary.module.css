@@ -21,6 +21,10 @@
 }
 
 .away {
+	background: var(--medium);
+}
+
+.refused {
 	background: var(--high);
 }
 
@@ -55,6 +59,11 @@
 }
 
 .loud {
+	font-weight: var(--weight-medium);
+	color: var(--medium-strong);
+}
+
+.refusedText {
 	font-weight: var(--weight-medium);
 	color: var(--high-strong);
 }

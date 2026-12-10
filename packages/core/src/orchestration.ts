@@ -129,6 +129,7 @@ const requestAgent = async (run: Run, route: Route, result: AgentState, deadline
 		onToolCall: (record) => {
 			result.toolCalls ??= [];
 			result.toolCalls.push(record);
+			void run.notify(`${route.id}: tool ${record.tool}`);
 		},
 		reserve: reserveSharedBudget(state, session.plan, route, deadline),
 		onUsage: recordReportedUsage(state),

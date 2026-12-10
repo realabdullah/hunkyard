@@ -15,6 +15,7 @@ type CommandArgs = {
 	actions: Pick<ReviewState, "rerun" | "cancel" | "chooseRun">;
 	discussReview: () => void;
 	finish: () => void;
+	rerunSame: () => void;
 	recapture: () => void;
 	exportReview: () => void;
 	deleteReview: () => void;
@@ -23,7 +24,10 @@ type CommandArgs = {
 
 const startedAt = (run: ReviewSession) => new Date(run.startedAt ?? run.createdAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
 
-type CommandHandlers = Pick<CommandArgs, "actions" | "discussReview" | "finish" | "recapture" | "exportReview" | "deleteReview" | "openPullRequest">;
+type CommandHandlers = Pick<
+	CommandArgs,
+	"actions" | "discussReview" | "finish" | "rerunSame" | "recapture" | "exportReview" | "deleteReview" | "openPullRequest"
+>;
 
 const runHistoryCommands = (runs: ReviewSession[], session: ReviewSession, handlers: { current: CommandHandlers }): Command[] => {
 	if (runs.length <= 1) return [];
@@ -42,11 +46,11 @@ const rerunCommands = (idle: boolean, hasPr: boolean, handlers: { current: Comma
 	const list: Command[] = [
 		{
 			id: "rerun",
-			label: "Review the same code again",
-			detail: "Same snapshot, today’s settings",
+			label: "Review the same code again…",
+			detail: "Choose specialists and verifier on the same snapshot",
 			group: "Review",
 			icon: "undo",
-			onSelect: () => void handlers.current.actions.rerun(null),
+			onSelect: () => handlers.current.rerunSame(),
 		},
 	];
 	if (!hasPr) {
@@ -75,6 +79,7 @@ export const useReviewCommands = ({
 	actions,
 	discussReview,
 	finish,
+	rerunSame,
 	recapture,
 	exportReview,
 	deleteReview,
@@ -82,8 +87,8 @@ export const useReviewCommands = ({
 }: CommandArgs) => {
 	const { setScreenCommands } = useWorkspace();
 	// Handlers change every render; reading them through a ref keeps the list (and the palette it feeds) stable between loads.
-	const handlers = useRef<CommandHandlers>({ actions, discussReview, finish, recapture, exportReview, deleteReview, openPullRequest });
-	handlers.current = { actions, discussReview, finish, recapture, exportReview, deleteReview, openPullRequest };
+	const handlers = useRef<CommandHandlers>({ actions, discussReview, finish, rerunSame, recapture, exportReview, deleteReview, openPullRequest });
+	handlers.current = { actions, discussReview, finish, rerunSame, recapture, exportReview, deleteReview, openPullRequest };
 	const idle = !live && !busy;
 	const hasPr = Boolean(session.snapshot.pullRequest);
 	const commands = useMemo<Command[]>(() => {
@@ -103,10 +108,12 @@ export const useReviewCommands = ({
 		if (!historical) {
 			items.push({
 				id: "verdict",
-				label: "Finish: approve or request changes",
+				label: "Hand off to agent…",
+				detail: "Copy accepted findings and notes for your coding agent",
 				group: "Review",
 				icon: "check",
 				shortcut: shortcut("verdict"),
+				keywords: ["handoff", "handover", "agent", "verdict", "finish", "copy"],
 				onSelect: () => handlers.current.finish(),
 			});
 		}
@@ -143,7 +150,7 @@ export const useReviewCommands = ({
 
 	return useMemo<MenuEntry[]>(() => {
 		const runEntries = commands.filter((command) => command.group === "Runs");
-		const reviewEntries = commands.filter((command) => command.group === "Review" && command.id !== "discuss-review" && command.id !== "verdict");
+		const reviewEntries = commands.filter((command) => command.group === "Review" && command.id !== "discuss-review");
 		const toEntry = ({ id, label, icon, onSelect }: Command): MenuEntry => ({ id, label, icon, onSelect });
 		const separator: MenuEntry[] = runEntries.length && reviewEntries.length ? ["separator"] : [];
 		return [...reviewEntries.map(toEntry), ...separator, ...runEntries.map(toEntry)];

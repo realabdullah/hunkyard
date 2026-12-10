@@ -12,26 +12,13 @@ import { readInteraction, readInteractionForExport, saveInteraction } from "./sq
 import { listRuns } from "./sqlite-runs";
 import { claimRuntime, ownsRuntime, releaseRuntime } from "./sqlite-runtime-lease";
 import { cancelInterruptedRuns, pruneSessions, removeSession, saveSession } from "./sqlite-session-changes";
-import { getSession } from "./sqlite-sessions";
+import { getSession, listSupportedSessions } from "./sqlite-sessions";
 
 export const createSqliteSessionStore = (root: string): DurableStore => {
 	let leaseToken: string | undefined;
 	const get = (id: string) => withDatabase(root, (db) => getSession(db, id));
 	const runs = (id: string) => withDatabase(root, (db) => listRuns(db, id));
-
-	const list = () => {
-		return withDatabase(root, (db) =>
-			db
-				.prepare("SELECT id FROM sessions ORDER BY created_at DESC, id")
-				.all()
-				.map((row) => {
-					if (typeof row.id !== "string") throw new Error("Invalid persisted session ID.");
-					const session = getSession(db, row.id);
-					if (!session) throw new Error("Missing persisted session.");
-					return session;
-				}),
-		);
-	};
+	const list = () => withDatabase(root, listSupportedSessions);
 
 	const save = async (input: ReviewSession) => {
 		const session = parseSession(input);

@@ -12,7 +12,7 @@ import { Lens } from "./lens/Lens";
 import { AtlasMap } from "./map/AtlasMap";
 import { isSettled, runIdOf } from "./model/findings";
 import { buildReviewModel } from "./model/review-model";
-import { runProgress } from "./model/run-progress";
+import { reviewActivity, runProgress } from "./model/run-progress";
 import { PullRequestDialog } from "./PullRequestDialog";
 import { RecaptureDialog } from "./RecaptureDialog";
 import { ReviewHints, ReviewStatus } from "./ReviewStatus";
@@ -45,7 +45,7 @@ type ReviewViewProps = {
 	actions: Omit<ReviewState, "review" | "value" | "events">;
 };
 
-type ActiveDialog = "verdict" | "recapture" | "export" | "delete" | "pr" | null;
+type ActiveDialog = "verdict" | "rerun" | "recapture" | "export" | "delete" | "pr" | null;
 
 const ReviewDialogs = ({
 	dialog,
@@ -75,23 +75,37 @@ const ReviewDialogs = ({
 	if (!dialog) return null;
 	const title = sessionTitle(session);
 	if (dialog === "verdict") {
-		const accepted = model.findings.filter((finding) => model.status(finding) === "accepted");
+		const activeFindings = model.findings
+			.map((finding) => ({ finding, status: model.status(finding) }))
+			.filter(({ status }) => status !== "fixed" && status !== "dismissed" && status !== "stale");
+		const pr = session.snapshot.pullRequest;
+		const scope = pr ? `PR #${pr.number}` : scopeLabels[session.snapshot.scope].phrase;
 		return (
 			<VerdictDialog
 				open
 				close={close}
-				input={{
-					files: model.route.map((stop) => ({ path: stop.path, rows: model.files.get(stop.path)?.rows ?? [] })),
-					notes: readThrough.notes,
-					accepted,
-				}}
+				files={model.route.map((stop) => ({ path: stop.path, rows: model.files.get(stop.path)?.rows ?? [] }))}
+				findings={activeFindings}
+				notes={readThrough.notes}
+				scope={scope}
 				unread={model.left.files}
 				undecided={model.findings.filter((finding) => !isSettled(model.status(finding))).length}
+				canSaveVerdict={!historical}
 				finish={readThrough.finish}
 			/>
 		);
 	}
-	if (dialog === "recapture") return <RecaptureDialog close={close} scope={scopeLabels[session.snapshot.scope].phrase} rerun={actions.rerun} />;
+	if (dialog === "rerun" || dialog === "recapture") {
+		return (
+			<RecaptureDialog
+				recapture={dialog === "recapture"}
+				session={session}
+				scope={scopeLabels[session.snapshot.scope].phrase}
+				close={close}
+				rerun={actions.rerun}
+			/>
+		);
+	}
 	if (dialog === "export") return <ExportDialog sessionId={latest.id} title={title} onClose={close} />;
 	if (dialog === "delete") {
 		return (
@@ -130,6 +144,11 @@ const LensResizer = ({ lensWidth }: { lensWidth: ReturnType<typeof useLensWidth>
 	/>
 );
 
+const countHandoff = (model: ReturnType<typeof buildReviewModel>, notes: number) =>
+	model.findings.filter((finding) => model.status(finding) === "accepted").length + notes;
+
+const showsMinimap = (narrow: boolean, nodes: number) => !narrow && nodes >= 12;
+
 /** The Atlas review: the map of the change with the lens docked beside it, holding the code, the fix and the discussion. */
 export const ReviewView = ({ session, runs, historical, interaction, events, actions }: ReviewViewProps) => {
 	const { go, reload: reloadWorkspace } = useWorkspace();
@@ -147,6 +166,7 @@ export const ReviewView = ({ session, runs, historical, interaction, events, act
 	const focused = selection.focused;
 	const runId = runIdOf(session);
 	const progress = useMemo(() => runProgress(events, runId, session.plan?.agents.map((route) => route.id) ?? []), [events, runId, session.plan]);
+	const activity = useMemo(() => reviewActivity(events, runId, session), [events, runId, session]);
 	const fix = useFix({ session, interaction, finding: locked ? null : focused, status: model.status, actions });
 	const thread = useThread({
 		sessionId: session.id,
@@ -199,6 +219,7 @@ export const ReviewView = ({ session, runs, historical, interaction, events, act
 		actions,
 		discussReview,
 		finish: () => setDialog("verdict"),
+		rerunSame: () => setDialog("rerun"),
 		recapture: () => setDialog("recapture"),
 		exportReview: () => setDialog("export"),
 		deleteReview: () => setDialog("delete"),
@@ -207,6 +228,8 @@ export const ReviewView = ({ session, runs, historical, interaction, events, act
 	const latest = runs[runs.length - 1] ?? session;
 	const lensOpen = selection.lens && file !== null;
 	const liveRun = live ? { reviewers: progress.reviewers, candidates: model.candidates } : null;
+	const handoffCount = countHandoff(model, readThrough.notes.length);
+	const hasMinimap = showsMinimap(narrow, model.layout.nodes.length);
 
 	return (
 		<div className={styles.workspace} data-lens={lensOpen || undefined} style={lensGridStyle(narrow, lensOpen, lensWidth.width)}>
@@ -219,16 +242,19 @@ export const ReviewView = ({ session, runs, historical, interaction, events, act
 						historical={historical}
 						model={model}
 						progress={progress}
+						activity={activity}
 						comparisons={interaction.comparisons}
 						busy={actions.busy}
 						chooseRun={actions.chooseRun}
 						runMenu={runMenu}
 						cancel={() => void actions.cancel()}
+						handOff={() => setDialog("verdict")}
+						handoffCount={handoffCount}
 					>
 						<FindingsOverview model={model} selection={selection} />
 					</ReviewStatus>
 				</div>
-				<ReviewHints />
+				<ReviewHints hasMinimap={hasMinimap} />
 			</div>
 			{lensOpen && file && (
 				<>

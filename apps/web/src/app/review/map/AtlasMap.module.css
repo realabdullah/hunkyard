@@ -48,6 +48,7 @@
 .edges {
 	position: absolute;
 	inset: 0 auto auto 0;
+	z-index: 0;
 	overflow: visible;
 	pointer-events: none;
 }
@@ -77,6 +78,7 @@
 
 .node {
 	position: absolute;
+	z-index: 1;
 	width: 280px;
 	overflow: hidden;
 	border-radius: var(--radius-lg);
@@ -87,6 +89,7 @@
 }
 
 .node[data-current] {
+	z-index: 2;
 	box-shadow:
 		0 0 0 2px var(--ink),
 		var(--e2);
@@ -396,7 +399,12 @@
 	font-size: 17px;
 }
 
+/* Keep card surfaces opaque so edges stay behind them; soften the card and dim its contents instead. */
 .map[data-far] .node:not([data-tone], [data-current], .ghost) {
+	background: var(--sunk);
+}
+
+.map[data-far] .node:not([data-tone], [data-current], .ghost) > * {
 	opacity: 0.6;
 }
 
