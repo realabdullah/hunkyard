@@ -9,6 +9,7 @@ import {
 	type Provider,
 	PublicationSchema,
 	RetentionResponseSchema,
+	type ReviewOptions,
 	StorageUsageSchema,
 } from "@hunkyard/domain";
 import { request } from "./client";
@@ -45,8 +46,11 @@ export const exportSession = (id: string, includeSource: boolean) =>
 
 export const deleteSession = (id: string, revision: number) => request(`/sessions/${id}`, Accepted, { method: "DELETE", body: { revision } });
 
-export const refreshPullRequest = (id: string, revision: number) =>
-	request(`/sessions/${id}/github/refresh`, Accepted, { method: "POST", body: { revision, allowGitHub: true } });
+export const refreshPullRequest = (id: string, revision: number, review?: ReviewOptions) =>
+	request(`/sessions/${id}/github/refresh`, Accepted, {
+		method: "POST",
+		body: { revision, allowGitHub: true, ...(review ? { review } : {}) },
+	});
 
 export const previewPublication = async (id: string, runId: string | undefined, findingIds: string[]) => {
 	const revision = await latestRevision(id);

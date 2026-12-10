@@ -1,15 +1,22 @@
-import { InteractionSchema, PatchEffectsSchema, SessionSchema } from "@hunkyard/domain";
+import { InteractionSchema, PatchEffectsSchema, type ReviewOptions, SessionSchema } from "@hunkyard/domain";
 import { request } from "./client";
 import { Accepted, latestRevision } from "./endpoints";
 
 /** Every run of a review, newest last; reruns repeat or recapture the frozen snapshot. */
 export const fetchRuns = (id: string) => request(`/sessions/${id}/runs`, SessionSchema.array());
 
-/** Reviews the same frozen code again, or captures the scope afresh first (optionally only some paths). */
-export const rerunReview = (id: string, revision: number, recapture: { paths?: string[] } | null) =>
+export type RerunInput = { recapture: boolean; paths?: string[] | undefined; review?: ReviewOptions | undefined };
+
+/** Reviews the same frozen code again, or captures the scope afresh first (optionally only some paths), with chosen reviewers. */
+export const rerunReview = (id: string, revision: number, input: RerunInput) =>
 	request(`/sessions/${id}/runs`, Accepted, {
 		method: "POST",
-		body: { revision, recapture: recapture !== null, ...(recapture?.paths?.length ? { paths: recapture.paths } : {}) },
+		body: {
+			revision,
+			recapture: input.recapture,
+			...(input.paths?.length ? { paths: input.paths } : {}),
+			...(input.review ? { review: input.review } : {}),
+		},
 	});
 
 export const cancelReview = (id: string) => request(`/sessions/${id}/cancel`, Accepted, { method: "POST" });
