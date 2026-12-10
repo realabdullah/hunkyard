@@ -1,6 +1,7 @@
 import type {
 	AgentId,
 	ContextManifest,
+	DiagnosticsBundle,
 	DismissReason,
 	FindingDraft,
 	ModelTarget,
@@ -26,6 +27,7 @@ export type ReviewInput = {
 	target: ModelTarget;
 	exclusions: string[];
 	context?: ContextManifest | undefined;
+	diagnostics?: DiagnosticsBundle | undefined;
 	incremental?: { includeFiles: string[]; hunksByFile?: Record<string, number[]> | undefined } | undefined;
 	pastDismissals?: { file: string; line: number; side: "old" | "new"; title: string; evidence: string; reason: DismissReason }[] | undefined;
 	signal: AbortSignal;

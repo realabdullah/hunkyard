@@ -19,14 +19,17 @@ const assertDisplayFlags = (has: CliArgs["has"]) => {
 	if (has("--walkthrough") && (has("--inline") || has("--tui"))) throw new Error("--walkthrough does not support --inline or --tui.");
 };
 
-const assertReviewFlags = ({ command, has }: CliArgs) => {
+const assertReviewFlags = ({ command, has, values }: CliArgs) => {
 	if (command === "review" && ["--staged", "--unstaged", "--working-tree", "--branch", "--from", "--pr"].filter(has).length !== 1)
 		throw new Error(
 			"Choose exactly one review scope: --staged, --unstaged, --working-tree, --branch REF, --from REF --to REF, or --pr NUMBER_OR_URL.",
 		);
 	assertDisplayFlags(has);
+	if (command !== "review" && has("--diagnostics")) throw new Error("--diagnostics is supported by review only.");
 	if (has("--walkthrough") && (command !== "review" || has("--pr")))
 		throw new Error("--walkthrough freezes a local scope; it does not apply to rerun or --pr.");
+	if (has("--walkthrough") && has("--diagnostics")) throw new Error("--walkthrough does not support --diagnostics.");
+	if (values("--diagnostics").filter((entry) => entry === "-").length > 1) throw new Error("Diagnostic stdin (-) can only be read once.");
 	if (has("--pr") && !has("--allow-github")) throw new Error("PR capture requires explicit --allow-github consent.");
 	if (has("--pr") && ["--path", "--include-untracked", "--rename-threshold", "--to"].some(has))
 		throw new Error("PR capture reviews the full PR; local path/untracked/ref options are unsupported.");

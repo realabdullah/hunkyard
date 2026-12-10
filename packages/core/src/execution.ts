@@ -95,6 +95,7 @@ const runSingleReviewer = async (
 		snapshot: session.snapshot,
 		instructions,
 		context: session.context,
+		...(session.diagnostics ? { diagnostics: session.diagnostics } : {}),
 		...(incremental ? { incremental: { includeFiles: incremental.includeFiles, hunksByFile: incremental.hunksByFile } } : {}),
 		...(hints.length ? { pastDismissals: precedentHints(hints) } : {}),
 		tools,

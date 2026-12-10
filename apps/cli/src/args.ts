@@ -20,6 +20,7 @@ const optionKinds: Record<string, "switch" | "value"> = {
 	"--token-budget": "value",
 	"--max-cost-usd": "value",
 	"--review-options": "value",
+	"--diagnostics": "value",
 	"--verify": "switch",
 	"--repo": "value",
 	"--port": "value",

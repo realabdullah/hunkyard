@@ -1,10 +1,14 @@
 import {
 	type ContextManifest,
 	countRedactions,
+	type DiagnosticsBundle,
 	diffSections,
 	excludedPath,
+	filterDiagnosticsBundle,
 	isHostedProvider,
 	type ModelTarget,
+	normalizeDiagnosticsBundle,
+	type ParsedDiagnosticSource,
 	type ReviewPlan,
 	type ReviewPolicyBundle,
 	type ReviewSession,
@@ -61,6 +65,16 @@ const unbudgetedContext = (snapshot: ReviewSnapshot, policy: ReviewPolicyBundle,
 	};
 };
 
+const resolveDiagnostics = (
+	input: readonly ParsedDiagnosticSource[] | DiagnosticsBundle | null | undefined,
+	snapshot: ReviewSnapshot,
+	exclusions: readonly string[],
+): DiagnosticsBundle | undefined => {
+	if (!input) return undefined;
+	if (!("version" in input)) return input.length ? normalizeDiagnosticsBundle(input, { exclusions, snapshotFiles: snapshot.files }) : undefined;
+	return filterDiagnosticsBundle(input, { exclusions, snapshotFiles: snapshot.files });
+};
+
 export const prepareReviewInput = async (
 	deps: ReviewServiceDependencies,
 	{
@@ -70,6 +84,7 @@ export const prepareReviewInput = async (
 		reviewOptions,
 		rules = [],
 		frozenPolicy,
+		diagnostics,
 	}: {
 		snapshot?: ReviewSnapshot | undefined;
 		request?: unknown;
@@ -77,6 +92,7 @@ export const prepareReviewInput = async (
 		reviewOptions?: unknown;
 		rules?: string[];
 		frozenPolicy?: ReviewPolicyBundle | undefined;
+		diagnostics?: readonly ParsedDiagnosticSource[] | DiagnosticsBundle | null | undefined;
 	} = {},
 ): Promise<Omit<ReviewSession, "version" | "revision" | "id" | "createdAt">> => {
 	const { root } = deps;
@@ -87,8 +103,10 @@ export const prepareReviewInput = async (
 	const plan = deps.loadReviewOptions ? createReviewPlan(target, reviewOptions ?? (await deps.loadReviewOptions(root)), frozen) : undefined;
 	const resolvedPolicy = frozenPolicy ?? (await deps.resolvePolicy(root, changedPaths(frozen)));
 	const policy = rules.length && deps.applySessionRules ? deps.applySessionRules(resolvedPolicy, rules) : resolvedPolicy;
+	const rawDiagnostics = diagnostics === null ? undefined : (diagnostics ?? deps.diagnostics);
+	const frozenDiagnostics = resolveDiagnostics(rawDiagnostics, frozen, policy.exclusions);
 	const context = deps.buildContext
-		? await deps.buildContext(frozen, policy, contextTarget(target, plan), previousContext)
+		? await deps.buildContext(frozen, policy, contextTarget(target, plan), previousContext, frozenDiagnostics)
 		: unbudgetedContext(frozen, policy, target);
 	return {
 		runId: globalThis.crypto.randomUUID(),
@@ -101,5 +119,6 @@ export const prepareReviewInput = async (
 		findings: [],
 		instructions: policy.instructions,
 		context: withRedactions(context, frozen),
+		...(frozenDiagnostics ? { diagnostics: frozenDiagnostics } : {}),
 	};
 };

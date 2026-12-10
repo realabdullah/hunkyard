@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { ModelTargetSchema, type ReviewSession, validateFindings, validateReviewProvenance, validateTarget } from "@hunkyard/domain";
+import { excludedPath, ModelTargetSchema, type ReviewSession, validateFindings, validateReviewProvenance, validateTarget } from "@hunkyard/domain";
 import { validateSnapshot } from "./snapshot-validation";
 
 type Finding = ReviewSession["findings"][number];
@@ -72,11 +72,24 @@ const assertFindingProvenance = (session: ReviewSession) => {
 	if (!session.findings.every(traced)) throw new Error("Finding provenance does not match the originating review.");
 };
 
+const assertDiagnosticsProvenance = (session: ReviewSession) => {
+	const { diagnostics } = session;
+	if (!diagnostics) return;
+	const snapshotFiles = new Set(session.snapshot.files);
+	if (diagnostics.items.some((item) => excludedPath(item.file, session.policy.exclusions))) {
+		throw new Error("Session diagnostics reference an excluded source.");
+	}
+	if (diagnostics.items.some((item) => !snapshotFiles.has(item.file))) {
+		throw new Error("Session diagnostics reference a file outside the frozen snapshot.");
+	}
+};
+
 export const validateSessionIntegrity = (session: ReviewSession): void => {
 	validateReviewProvenance(session);
 	validateSnapshot(session.snapshot);
 	validateFindings(session.snapshot, session.findings);
 	assertPolicyProvenance(session);
 	assertContextProvenance(session);
+	assertDiagnosticsProvenance(session);
 	assertFindingProvenance(session);
 };

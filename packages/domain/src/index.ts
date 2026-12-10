@@ -2,6 +2,7 @@ export * from "./capture";
 export * from "./change-classifier";
 export * from "./config";
 export * from "./context-manifest";
+export * from "./diagnostics";
 export * from "./finding";
 export * from "./finding-validation";
 export * from "./handoff";

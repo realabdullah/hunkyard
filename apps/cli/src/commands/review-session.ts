@@ -1,5 +1,5 @@
 import { validateTarget } from "@hunkyard/agents";
-import { loadTarget } from "@hunkyard/context";
+import { loadTarget, readParsedDiagnostics } from "@hunkyard/context";
 import { type CaptureRequest, type Finding, parsePullRequest, type ReviewOptions, RevisionRequestSchema } from "@hunkyard/domain";
 import { printJson } from "../command";
 import { planFingerprint } from "../plan-fingerprint";
@@ -107,6 +107,12 @@ const executeReview = async (runtime: Runtime, input: ReviewInput) => {
 	if (expectedPlan && planFingerprint(await runtime.service.plan(review)) !== expectedPlan) throw new Error(planChanged);
 	const session = await startSession(runtime, input, review);
 	if (!session) throw new Error("Session not found.");
+	if (!json && session.diagnostics) {
+		const { items, sources, truncatedCount } = session.diagnostics;
+		const sourceSummary = sources.map((entry) => `${entry.label} [${entry.format}]`).join(", ");
+		const truncated = truncatedCount ? `, ${truncatedCount} omitted by cap` : "";
+		console.log(`Diagnostics: ${items.length} item(s) across ${sources.length} source(s) (${sourceSummary}${truncated}).`);
+	}
 	if (expectedPlan && planFingerprint(session.plan) !== expectedPlan) {
 		await runtime.service.cancel(session.id);
 		throw new Error(planChanged);
@@ -119,6 +125,11 @@ const executeReview = async (runtime: Runtime, input: ReviewInput) => {
 };
 
 export const runReview = async (input: ReviewInput) => {
-	const outcome = await withRuntime(input.repository, true, (runtime) => executeReview(runtime, input));
+	const diagnosticPaths = input.repository.args.values("--diagnostics");
+	const diagnostics = diagnosticPaths.length
+		? await readParsedDiagnostics(diagnosticPaths, { cwd: process.cwd(), repoRoot: input.repository.root })
+		: undefined;
+	const repository = diagnostics ? { ...input.repository, grants: { ...input.repository.grants, diagnostics } } : input.repository;
+	const outcome = await withRuntime(repository, true, (runtime) => executeReview(runtime, { ...input, repository }));
 	if (outcome) await finishTuiOutcome(input.repository.args, input.repository.root, outcome.sessionId, outcome.tuiResult);
 };

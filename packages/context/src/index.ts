@@ -8,6 +8,7 @@ export {
 	repositoryKey,
 	updateConfig,
 } from "./config";
+export { ingestDiagnostics, parseDiagnosticsText, readParsedDiagnostics } from "./diagnostics";
 export { grammarSources } from "./graph/languages";
 export { scopedInstructions } from "./instructions";
 export {

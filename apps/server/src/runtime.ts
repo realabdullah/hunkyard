@@ -28,9 +28,11 @@ import {
 import { createReviewService, suggestLearnedRules } from "@hunkyard/core";
 import type { ReviewServiceDependencies } from "@hunkyard/core/ports";
 import {
+	type DiagnosticsBundle,
 	type LearnedRuleAction,
 	type LearnedRulesResponse,
 	type ModelTarget,
+	type ParsedDiagnosticSource,
 	type PluginManifest,
 	PluginManifestSchema,
 	type PluginPermission,
@@ -62,6 +64,7 @@ type RuntimeOptions = {
 	semantic?: Parameters<typeof createLocalEmbedder>[0];
 	github?: ReviewServiceDependencies["github"];
 	plugin?: { manifest: PluginManifest; grants: PluginPermission[] };
+	diagnostics?: readonly ParsedDiagnosticSource[] | DiagnosticsBundle | undefined;
 };
 
 const parseSharedPolicy = (sharedPolicy: RuntimeOptions["sharedPolicy"]) => {
@@ -122,8 +125,13 @@ export const createRuntime = async (cwd: string, options: RuntimeOptions = {}) =
 		captureStaged,
 		capture: captureSnapshot,
 		prepareInstructions: scopedInstructions,
-		buildContext: (snapshot, policy, target, previous) => buildFrozenContext(snapshot, policy, target, previous, semantic),
+		buildContext: (snapshot, policy, target, previous, diagnostics) =>
+			buildFrozenContext(snapshot, policy, target, previous, {
+				...(semantic ? { semantic } : {}),
+				...(diagnostics ? { diagnostics } : {}),
+			}),
 		createSnapshotTools: createFrozenSnapshotTools,
+		...(options.diagnostics ? { diagnostics: options.diagnostics } : {}),
 		resolvePolicy: async (root, files) => {
 			const base = await resolvePolicy(root, files);
 			const policy = sharedPolicy ? withSharedPolicy(base, sharedPolicy) : base;
