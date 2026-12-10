@@ -8,23 +8,41 @@ import {
 	OpenAIModelsSchema,
 } from "@hunkyard/domain";
 import { listAgentCliModels } from "./agent-cli";
-import { chatBody } from "./requests";
+import { chatBody, toolChatBody } from "./requests";
+import { responseToolCalls } from "./review-output";
+import { openAiToolDefinitions } from "./snapshot-tool-defs";
 import { createModelGateway, type ModelTransport, type SecretResolver, validateTarget } from "./transport";
 
 export type ModelCapabilities = {
 	ready: boolean;
 	models: string[];
 	structuredOutput: "verified" | "failed" | "unavailable";
-	toolUse: "untested";
+	toolUse: "verified" | "failed" | "untested";
 	contextWindow: number | null;
 	contextWindowSource: "user-hint" | "unknown";
 	checkedAt: string;
 	limitation: string;
 };
 
-type ProbeOptions = { signal?: AbortSignal; transport?: ModelTransport | undefined; resolveSecret?: SecretResolver | undefined };
+type ProbeOptions = {
+	signal?: AbortSignal;
+	transport?: ModelTransport | undefined;
+	resolveSecret?: SecretResolver | undefined;
+	probeTools?: boolean | undefined;
+	fresh?: boolean | undefined;
+};
 
 const cache = new Map<string, { expires: number; result: ModelCapabilities }>();
+const readFileProbeTool = openAiToolDefinitions.filter((tool) => tool.function.name === "read_file");
+
+const buildLimitation = ({ structuredOutput, toolUse }: Pick<ModelCapabilities, "structuredOutput" | "toolUse">) => {
+	const notes: string[] = [];
+	if (toolUse === "untested") notes.push("Tools are untested.");
+	else if (toolUse === "failed") notes.push("Tool probe failed; reviews fall back to two-pass verification without tools.");
+	if (structuredOutput === "failed") notes.push("Schema probe failed; select JSON or tool-less text mode and validate a smoke review.");
+	notes.push("A context-window hint is not runtime verification.");
+	return notes.join(" ");
+};
 
 /** Asks for one fixed JSON object; the probe contains no repository source. */
 const probeStructuredOutput = async (target: ModelTarget, signal: AbortSignal, { transport, resolveSecret }: ProbeOptions) => {
@@ -51,6 +69,49 @@ const probeStructuredOutput = async (target: ModelTarget, signal: AbortSignal, {
 	return JSON.stringify(JSON.parse(raw)) === '{"hunkyard_probe":"ok"}' ? "verified" : "failed";
 };
 
+/** sends a single read_file tool-call prompt with zero repository source. */
+export const probeToolUse = async (
+	target: ModelTarget,
+	signal: AbortSignal,
+	{ transport, resolveSecret }: ProbeOptions = {},
+): Promise<"verified" | "failed" | "untested"> => {
+	validateTarget(target);
+	if (isAgentCliProvider(target.provider)) return "untested";
+	const response = await createModelGateway({ transport, resolveSecret }).request(
+		target,
+		target.provider === "ollama" ? "/api/chat" : "/v1/chat/completions",
+		toolChatBody(
+			target,
+			[{ role: "user", content: 'Call the read_file tool once with {"path":"probe.ts"} to inspect the file. Do not reply with plain text.' }],
+			128,
+			readFileProbeTool,
+		),
+		AbortSignal.any([signal, AbortSignal.timeout(Math.min(target.timeoutMs, 30_000))]),
+	);
+	const calls = responseToolCalls(response, target.provider);
+	return calls.some((call) => call.name === "read_file" && typeof call.args.path === "string" && call.args.path.includes("probe.ts"))
+		? "verified"
+		: "failed";
+};
+
+const runStructuredProbe = async (target: ModelTarget, signal: AbortSignal, options: ProbeOptions): Promise<"verified" | "failed"> => {
+	try {
+		return await probeStructuredOutput(target, signal, options);
+	} catch (error) {
+		if (signal.aborted) throw error;
+		return "failed";
+	}
+};
+
+const runToolProbe = async (target: ModelTarget, signal: AbortSignal, options: ProbeOptions): Promise<"verified" | "failed" | "untested"> => {
+	try {
+		return await probeToolUse(target, signal, options);
+	} catch (error) {
+		if (signal.aborted) throw error;
+		return "failed";
+	}
+};
+
 export const probeModel = async (target: ModelTarget, { signal = new AbortController().signal, transport, resolveSecret }: ProbeOptions = {}) => {
 	const response = await createModelGateway({ transport, resolveSecret }).request(
 		target,
@@ -67,31 +128,24 @@ export const probeModel = async (target: ModelTarget, { signal = new AbortContro
 
 /** Explicit opt-in inference probe; it never routes to another model. Results without a test transport are cached for a minute. */
 export const probeModelCapabilities = async (target: ModelTarget, options: ProbeOptions = {}): Promise<ModelCapabilities> => {
-	const { signal = new AbortController().signal, transport } = options;
+	const { signal = new AbortController().signal, transport, probeTools, fresh } = options;
 	validateTarget(target);
-	const key = JSON.stringify(target);
+	const key = `${JSON.stringify(target)}:${probeTools ? "tools" : "base"}`;
 	const cached = cache.get(key);
-	if (!transport && cached && cached.expires > Date.now()) return cached.result;
+	if (!transport && !fresh && cached && cached.expires > Date.now()) return cached.result;
 	const endpoint = await probeModel(target, { ...options, signal });
+	const structuredOutput = endpoint.ready ? await runStructuredProbe(target, signal, options) : "unavailable";
+	const toolUse = endpoint.ready && probeTools ? await runToolProbe(target, signal, options) : "untested";
 	const result: ModelCapabilities = {
 		...endpoint,
-		structuredOutput: "unavailable",
-		toolUse: "untested",
+		structuredOutput,
+		toolUse,
 		contextWindow: target.contextWindow ?? null,
 		contextWindowSource: target.contextWindow ? "user-hint" : "unknown",
 		checkedAt: new Date().toISOString(),
-		limitation: "Tools are untested; reviews use no tools. A context-window hint is not runtime verification.",
+		limitation: buildLimitation({ structuredOutput, toolUse }),
 	};
-	if (endpoint.ready) {
-		try {
-			result.structuredOutput = await probeStructuredOutput(target, signal, options);
-		} catch (error) {
-			if (signal.aborted) throw error;
-			result.structuredOutput = "failed";
-			result.limitation += " Schema probe failed; select JSON or tool-less text mode and validate a smoke review.";
-		}
-	}
-	if (transport) return result;
+	if (transport || fresh) return result;
 	if (cache.size >= 100) cache.clear();
 	cache.set(key, { expires: Date.now() + 60_000, result });
 	return result;
