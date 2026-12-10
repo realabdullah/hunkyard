@@ -4,7 +4,7 @@ import { parseSession } from "./snapshot-trust";
 import { cleanup, journal, runKey, terminal } from "./sqlite-journal";
 import { getSession, sessionIds, writeSession } from "./sqlite-sessions";
 
-const runInputs = ["target", "policy", "snapshot", "context", "plan"] as const;
+const runInputs = ["target", "policy", "snapshot", "context", "plan", "diagnostics"] as const;
 
 const assertSaveAllowed = (current: ReviewSession | null, session: ReviewSession) => {
 	if ((current ? current.revision + 1 : 0) !== session.revision) throw new Error("Session revision conflict. Reload before changing it.");

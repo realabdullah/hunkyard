@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { collectContext, createSnapshotTools, projectSettings, type SemanticRetriever } from "@hunkyard/context";
-import type { ContextManifest, ModelTarget, ReviewPolicyBundle, ReviewSnapshot, SnapshotToolExecutor } from "@hunkyard/domain";
+import type { ContextManifest, DiagnosticsBundle, ModelTarget, ReviewPolicyBundle, ReviewSnapshot, SnapshotToolExecutor } from "@hunkyard/domain";
 import { runBytes, treeEntries } from "@hunkyard/git";
 
 const frozenTreeEntries = async (snapshot: ReviewSnapshot) => {
@@ -26,7 +26,7 @@ export const buildFrozenContext = async (
 	policy: ReviewPolicyBundle,
 	target: ModelTarget,
 	previous?: ContextManifest,
-	semantic?: SemanticRetriever,
+	extra?: SemanticRetriever | { semantic?: SemanticRetriever | undefined; diagnostics?: DiagnosticsBundle | undefined },
 ): Promise<ContextManifest> => {
 	const entries = await frozenTreeEntries(snapshot);
 	const context = await collectContext(
@@ -39,7 +39,7 @@ export const buildFrozenContext = async (
 			...(entries ? { treeOid: snapshot.indexTree, cachePath: join(snapshot.repoRoot, ".hunkyard", "sqlite", "code-graph.db") } : {}),
 		},
 		(await projectSettings(snapshot.repoRoot)).contextBytes,
-		semantic,
+		extra,
 	);
 	if (entries) return context;
 	const paths = previous?.entries?.map((entry) => entry.path) ?? snapshot.files;

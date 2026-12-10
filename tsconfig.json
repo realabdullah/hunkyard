@@ -5,6 +5,7 @@
 		"baseUrl": ".",
 		"paths": {
 			"@hunkyard/*": ["packages/*/src/index.ts"],
+			"@hunkyard/core/handoff": ["packages/core/src/handoff.ts"],
 			"@hunkyard/core/ports": ["packages/core/src/ports.ts"],
 			"@hunkyard/server/*": ["apps/server/src/*.ts"]
 		}

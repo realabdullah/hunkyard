@@ -23,6 +23,7 @@ export const ProbeResultSchema = z.object({
 	ready: z.boolean(),
 	models: z.array(z.string()).optional(),
 	structuredOutput: z.enum(["verified", "failed", "unavailable"]).optional(),
+	toolUse: z.enum(["verified", "failed", "untested"]).optional(),
 	limitation: z.string().optional(),
 });
 export type ProbeResult = z.infer<typeof ProbeResultSchema>;

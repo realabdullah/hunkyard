@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { safePath } from "./capture";
 import { ContextManifestSchema } from "./context-manifest";
+import { DiagnosticsBundleSchema } from "./diagnostics";
 import { FindingSchema } from "./finding";
 import { DismissReasonSchema } from "./interaction";
 import { ModelTargetSchema } from "./model-config";
@@ -66,6 +67,7 @@ export const SessionSchema = z.object({
 	walkthroughOnly: z.literal(true).optional(),
 	startedAt: z.string().datetime().optional(),
 	context: ContextManifestSchema.optional(),
+	diagnostics: DiagnosticsBundleSchema.optional(),
 	status: RunStatusSchema,
 	snapshot: SnapshotSchema,
 	policy: PolicySchema,

@@ -7,6 +7,7 @@ export default defineConfig({
 	resolve: {
 		// Tests sit beside their modules and may import workspaces their package does not declare.
 		alias: [
+			{ find: /^@hunkyard\/core\/handoff$/, replacement: root("packages/core/src/handoff.ts") },
 			{ find: /^@hunkyard\/core\/ports$/, replacement: root("packages/core/src/ports.ts") },
 			{ find: /^@hunkyard\/server\/(.+)$/, replacement: root("apps/server/src/$1.ts") },
 			{ find: /^@hunkyard\/(agents|context|core|domain|git|providers|storage|testing)$/, replacement: root("packages/$1/src/index.ts") },

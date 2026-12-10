@@ -120,6 +120,7 @@ const requestAgent = async (run: Run, route: Route, result: AgentState, deadline
 		signal: deadline,
 		agentId: route.id,
 		context: session.context,
+		...(session.diagnostics ? { diagnostics: session.diagnostics } : {}),
 		...(run.incremental ? { incremental: { includeFiles: run.incremental.includeFiles, hunksByFile: run.incremental.hunksByFile } } : {}),
 		...(candidates ? {} : { pastDismissals: reviewHintsFor(run) }),
 		candidates,

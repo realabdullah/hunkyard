@@ -54,6 +54,7 @@ const rerun = async (
 		reviewOptions: review ?? previous.plan?.options,
 		rules: await acceptedRules(id),
 		frozenPolicy: recapture ? undefined : pluginOrSharedPolicy(previous),
+		diagnostics: recapture ? null : (previous.diagnostics ?? null),
 	});
 	const session: ReviewSession = {
 		version: 2,

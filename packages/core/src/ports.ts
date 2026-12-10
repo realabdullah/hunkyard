@@ -1,11 +1,13 @@
 import type {
 	AgentId,
 	ContextManifest,
+	DiagnosticsBundle,
 	DismissReason,
 	DomainEvent,
 	FindingDraft,
 	Interaction,
 	ModelTarget,
+	ParsedDiagnosticSource,
 	PatchProposal,
 	PluginManifest,
 	Publication,
@@ -32,6 +34,7 @@ export type ReviewAgent = {
 		target: ModelTarget;
 		exclusions: string[];
 		context?: ContextManifest | undefined;
+		diagnostics?: DiagnosticsBundle | undefined;
 		incremental?: { includeFiles: string[]; hunksByFile?: Record<string, number[]> | undefined } | undefined;
 		pastDismissals?: { file: string; line: number; side: "old" | "new"; title: string; evidence: string; reason: DismissReason }[] | undefined;
 		signal: AbortSignal;
@@ -60,7 +63,14 @@ export type ReviewServiceDependencies = {
 	root: string;
 	captureStaged: (root: string) => Promise<ReviewSnapshot>;
 	capture?: (root: string, request: unknown, exclusions: string[]) => Promise<ReviewSnapshot>;
-	buildContext?: (snapshot: ReviewSnapshot, policy: ReviewPolicyBundle, target: ModelTarget, previous?: ContextManifest) => Promise<ContextManifest>;
+	buildContext?: (
+		snapshot: ReviewSnapshot,
+		policy: ReviewPolicyBundle,
+		target: ModelTarget,
+		previous?: ContextManifest,
+		diagnostics?: DiagnosticsBundle,
+	) => Promise<ContextManifest>;
+	diagnostics?: readonly ParsedDiagnosticSource[] | DiagnosticsBundle | undefined;
 	createSnapshotTools?: (snapshot: ReviewSnapshot, exclusions: string[]) => Promise<SnapshotToolExecutor> | SnapshotToolExecutor;
 	prepareInstructions?: (policy: ReviewPolicyBundle, files: string[]) => string[];
 	resolvePolicy: (root: string, files?: string[]) => Promise<ReviewPolicyBundle>;

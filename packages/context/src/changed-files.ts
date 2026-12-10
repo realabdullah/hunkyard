@@ -1,6 +1,8 @@
 import {
 	type ContextManifest,
 	changeIntentAdvisory,
+	type DiagnosticsBundle,
+	diagnosticsAdvisory,
 	diffSections,
 	excludedPath,
 	numberedReviewDiff,
@@ -17,7 +19,13 @@ type Omissions = NonNullable<ContextManifest["omissions"]>;
 const bytesOf = (text: string) => Buffer.byteLength(redactSecrets(text));
 
 /** keeps changed files in order while their diff and applicable rules fit the reviewer input budget. */
-export const admitChangedFiles = (snapshot: ReviewSnapshot, policy: ReviewPolicyBundle, maxInputTokens: number, omissions: Omissions) => {
+export const admitChangedFiles = (
+	snapshot: ReviewSnapshot,
+	policy: ReviewPolicyBundle,
+	maxInputTokens: number,
+	omissions: Omissions,
+	diagnostics?: DiagnosticsBundle,
+) => {
 	const files: string[] = [];
 	// 4 KB framing + up to 4 KB each for the rejected reply and repair diagnostics, rules and PR prose
 	// also receives (all files admitted, an upper bound); actual transport rechecks.
@@ -25,7 +33,8 @@ export const admitChangedFiles = (snapshot: ReviewSnapshot, policy: ReviewPolicy
 		12288 +
 		bytesOf(scopedInstructions(policy, []).join("\n\n")) +
 		bytesOf(changeIntentAdvisory(snapshot)) +
-		bytesOf(pullRequestAdvisory(snapshot, policy.exclusions));
+		bytesOf(pullRequestAdvisory(snapshot, policy.exclusions)) +
+		bytesOf(diagnosticsAdvisory(diagnostics, policy.exclusions));
 	for (const patch of diffSections(snapshot)) {
 		const path = patch.newPath ?? patch.oldPath;
 		if (!path || excludedPath(patch.oldPath, policy.exclusions) || excludedPath(patch.newPath, policy.exclusions)) {

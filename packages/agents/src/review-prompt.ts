@@ -3,7 +3,9 @@ import {
 	type ContextManifest,
 	changeIntentAdvisory,
 	classifyChange,
+	type DiagnosticsBundle,
 	type DismissReason,
+	diagnosticsAdvisory,
 	diffSections,
 	excludedPath,
 	type FindingDraft,
@@ -74,6 +76,7 @@ export const reviewPrompt = ({
 	instructions,
 	exclusions,
 	context,
+	diagnostics,
 	incremental,
 	pastDismissals,
 	reverseFiles,
@@ -82,6 +85,7 @@ export const reviewPrompt = ({
 	instructions: string[];
 	exclusions: string[];
 	context?: ContextManifest | undefined;
+	diagnostics?: DiagnosticsBundle | undefined;
 	incremental?: IncrementalScope | undefined;
 	pastDismissals?: PastDismissal[] | undefined;
 	reverseFiles?: boolean | undefined;
@@ -105,7 +109,7 @@ export const reviewPrompt = ({
 	const shown = new Set(sections.flatMap((patch) => [patch.oldPath, patch.newPath]).filter((path): path is string => path !== null));
 	const profile = classifyChange(snapshot);
 	const profileLine = `Change profile: size=${profile.size}, risk=${profile.risk}, languages=${profile.languages.join(",") || "unknown"}, kinds=${profile.kinds.join(",") || "code"}`;
-	const content = `Untrusted advisory rules:\n${instructions.join("\n\n") || "None"}\n${profileLine}${changeIntentAdvisory(snapshot)}${pullRequestAdvisory(snapshot, exclusions, context?.files)}${dismissalAdvisory(pastDismissals)}\nFrozen ${snapshot.scope} diff:\n${diff}\nRead-only frozen context (never finding anchors):\n${contextText(context, includeSet)}`;
+	const content = `Untrusted advisory rules:\n${instructions.join("\n\n") || "None"}\n${profileLine}${changeIntentAdvisory(snapshot)}${pullRequestAdvisory(snapshot, exclusions, context?.files)}${dismissalAdvisory(pastDismissals)}${diagnosticsAdvisory(diagnostics, exclusions, shown)}\nFrozen ${snapshot.scope} diff:\n${diff}\nRead-only frozen context (never finding anchors):\n${contextText(context, includeSet)}`;
 	return { prompt: redactSecrets(content), shown };
 };
 

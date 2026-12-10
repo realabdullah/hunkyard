@@ -124,6 +124,9 @@ importers:
       '@fontsource-variable/red-hat-mono':
         specifier: 5.3.0
         version: 5.3.0
+      '@hunkyard/core':
+        specifier: workspace:*
+        version: link:../../packages/core
       '@hunkyard/domain':
         specifier: workspace:*
         version: link:../../packages/domain

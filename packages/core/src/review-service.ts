@@ -1,5 +1,5 @@
 import { cancelReview, shutdownReviews } from "./cancel-review";
-import { createReviewExecutor } from "./execution";
+import { createReviewExecutor, type ExecuteOptions } from "./execution";
 import { createInteractionService } from "./interaction";
 import type { ReviewServiceDependencies } from "./ports";
 import { createPullRequestService } from "./pull-request";
@@ -16,12 +16,12 @@ export const createReviewService = (deps: ReviewServiceDependencies) => {
 		const state = await interaction.read(id);
 		return state.rules.filter((rule) => rule.status === "accepted").map((rule) => rule.text);
 	};
-	const execute = async (id: string) => {
+	const execute = async (id: string, options?: ExecuteOptions) => {
 		context.writable();
 		const session = await deps.store.get(id);
 		if (session?.status !== "queued") return;
 		return context.queue.add(id, session.plan?.options.priority ?? "interactive", session.target.maxConcurrency ?? 1, async () => {
-			await runSession(id);
+			await runSession(id, options);
 			await interaction.reconcile(id);
 		});
 	};
