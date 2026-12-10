@@ -11,6 +11,7 @@ import { createGitFixture } from "@hunkyard/testing";
 import { expect, test } from "vitest";
 import { createFileSessionStore } from "./file-store";
 import { migrateFileHistory } from "./history-import";
+import { backupHistory, restoreHistory } from "./recovery";
 import { createSqliteSessionStore } from "./sqlite";
 
 const setup = async () => {
@@ -443,5 +444,41 @@ test("schema3 inline run migration preserves history and stores immutable input 
 		}
 	} finally {
 		await fixture.dispose();
+	}
+});
+
+test("retired provider sessions (agentrouter) are skipped in list without blocking valid history or bypassing restore path checks", async () => {
+	const fixture = await setup();
+	const other = await createGitFixture();
+	try {
+		const store = createSqliteSessionStore(fixture.root);
+		const valid = fixture.session;
+		const legacyId = randomUUID();
+		await store.save(valid);
+		await store.save({ ...valid, id: legacyId, createdAt: "2026-10-15T09:51:11.623Z" });
+		const db = new DatabaseSync(fixture.path);
+		try {
+			const row = db.prepare("SELECT data FROM sessions WHERE id = ?").get(legacyId);
+			const parsed = JSON.parse(String(row?.data)) as { target: { provider: string } };
+			parsed.target.provider = "agentrouter";
+			db.prepare("UPDATE sessions SET data = ? WHERE id = ?").run(JSON.stringify(parsed), legacyId);
+		} finally {
+			db.close();
+		}
+		expect((await store.list()).map((entry) => entry.id)).toEqual([valid.id]);
+		await expect(store.get(legacyId)).rejects.toThrow(/retired provider "agentrouter"/);
+
+		const dbOnlyRetired = new DatabaseSync(fixture.path);
+		try {
+			dbOnlyRetired.prepare("DELETE FROM sessions WHERE id = ?").run(valid.id);
+		} finally {
+			dbOnlyRetired.close();
+		}
+		const backupFile = join(other.root, "retired-only.db");
+		await backupHistory(fixture.root, backupFile);
+		await expect(restoreHistory(other.root, backupFile)).rejects.toThrow(/another repository path/);
+	} finally {
+		await fixture.dispose();
+		await other.dispose();
 	}
 });

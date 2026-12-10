@@ -2,7 +2,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { cancelAgentStates, type ReviewSession } from "@hunkyard/domain";
 import { parseSession } from "./snapshot-trust";
 import { cleanup, journal, runKey, terminal } from "./sqlite-journal";
-import { getSession, sessionIds, writeSession } from "./sqlite-sessions";
+import { getSession, readSessionIfSupported, sessionIds, writeSession } from "./sqlite-sessions";
 
 const runInputs = ["target", "policy", "snapshot", "context", "plan", "diagnostics"] as const;
 
@@ -42,7 +42,7 @@ export const pruneSessions = (db: DatabaseSync, before: string, keepLatest: numb
 		if (typeof row.id !== "string" || typeof row.revision !== "number" || typeof row.created_at !== "string") {
 			throw new Error("Invalid session metadata.");
 		}
-		const current = getSession(db, row.id);
+		const current = readSessionIfSupported(db, row.id);
 		const expired = Date.parse(row.created_at) < Date.parse(before) && current && terminal(current);
 		if (expired && removeSession(db, row.id, row.revision)) count++;
 	}
@@ -52,7 +52,7 @@ export const pruneSessions = (db: DatabaseSync, before: string, keepLatest: numb
 export const cancelInterruptedRuns = (db: DatabaseSync) => {
 	let count = 0;
 	for (const id of sessionIds(db)) {
-		const current = getSession(db, id);
+		const current = readSessionIfSupported(db, id);
 		if (!current || terminal(current)) continue;
 		const session = parseSession({
 			...current,
