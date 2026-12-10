@@ -1,8 +1,9 @@
 import type { DismissReason, Finding, FindingStatus, Interaction } from "@hunkyard/domain";
 import { type ReactNode, useEffect, useRef } from "react";
-import { Button, Icon } from "../../../system";
+import { Button, Icon, Menu } from "../../../system";
 import { shortcut } from "../../keys/keymap";
 import { dismissReasons, isSettled, severityWord, toneOf } from "../model/findings";
+import type { HandoffFormat } from "../model/handoff";
 import type { Trace as TraceData } from "../model/trace";
 import styles from "./Lens.module.css";
 import { Trace } from "./Trace";
@@ -18,6 +19,8 @@ type NoteProps = {
 	showTrace: boolean;
 	onFocus: () => void;
 	onToggleTrace: () => void;
+	onCopy: (format: HandoffFormat) => void;
+	onDownload: (format: HandoffFormat) => void;
 	children?: ReactNode;
 };
 
@@ -50,7 +53,20 @@ const metaOf = (finding: Finding, status: FindingStatus, reason: DismissReason |
 };
 
 /** A finding at its line: a quiet one-line head, opening into the what, why and how it was checked. */
-export const FindingNote = ({ finding, status, reason, trace, comparison, open, showTrace, onFocus, onToggleTrace, children }: NoteProps) => {
+export const FindingNote = ({
+	finding,
+	status,
+	reason,
+	trace,
+	comparison,
+	open,
+	showTrace,
+	onFocus,
+	onToggleTrace,
+	onCopy,
+	onDownload,
+	children,
+}: NoteProps) => {
 	const ref = useRef<HTMLDivElement>(null);
 	useEffect(() => {
 		if (open) ref.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
@@ -94,9 +110,31 @@ export const FindingNote = ({ finding, status, reason, trace, comparison, open, 
 								{unseen} thing{unseen === 1 ? "" : "s"} unseen
 							</span>
 						)}
-						<Button size="sm" className={styles.traceToggle} shortcut={shortcut("trace")} aria-expanded={showTrace} onClick={onToggleTrace}>
-							{showTrace ? "Hide trace" : "Show trace"}
-						</Button>
+						<span className={styles.noteTools}>
+							<Menu
+								label="Share finding"
+								align="end"
+								entries={[
+									{ id: "copy-md", label: "Copy as Markdown", onSelect: () => onCopy("markdown") },
+									{ id: "copy-txt", label: "Copy as plain text", onSelect: () => onCopy("text") },
+									{ id: "copy-agent", label: "Copy for coding agent", onSelect: () => onCopy("agent") },
+									"separator",
+									{ id: "dl-md", label: "Download Markdown (.md)", icon: "download", onSelect: () => onDownload("markdown") },
+									{ id: "dl-txt", label: "Download plain text (.txt)", icon: "download", onSelect: () => onDownload("text") },
+									{ id: "dl-html", label: "Download HTML (.html)", icon: "download", onSelect: () => onDownload("html") },
+									{ id: "dl-pdf", label: "Save as PDF", icon: "download", onSelect: () => onDownload("pdf") },
+									{ id: "dl-json", label: "Download JSON (.json)", icon: "download", onSelect: () => onDownload("json") },
+								]}
+								trigger={(props) => (
+									<Button {...props} size="sm" variant="quiet">
+										Share
+									</Button>
+								)}
+							/>
+							<Button size="sm" shortcut={shortcut("trace")} aria-expanded={showTrace} onClick={onToggleTrace}>
+								{showTrace ? "Hide trace" : "Show trace"}
+							</Button>
+						</span>
 					</div>
 					{showTrace && <Trace trace={trace} line={finding.line} />}
 					{children}

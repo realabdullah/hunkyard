@@ -3,9 +3,105 @@
 	gap: var(--space-3);
 }
 
+.picker {
+	display: grid;
+	gap: var(--space-2);
+}
+
+.pickerHead {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--space-2);
+}
+
+.bulk {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--space-1);
+}
+
+.items {
+	display: grid;
+	gap: 2px;
+	max-height: 180px;
+	overflow-y: auto;
+	padding: var(--space-1);
+	border-radius: var(--radius-md);
+	background: var(--sunk);
+}
+
+.item {
+	display: grid;
+	grid-template-columns: auto auto minmax(0, 1fr) auto;
+	align-items: center;
+	gap: var(--space-2);
+	padding: 5px var(--space-2);
+	border-radius: var(--radius-sm);
+	font-size: var(--text-sm);
+	color: var(--ink);
+	cursor: pointer;
+}
+
+.item:hover {
+	background: var(--hover);
+}
+
+.item input[type="checkbox"] {
+	width: 14px;
+	height: 14px;
+	margin: 0;
+	accent-color: var(--ink);
+	cursor: pointer;
+}
+
+.dot {
+	width: 8px;
+	height: 8px;
+	border-radius: var(--radius-full);
+	background: var(--low);
+}
+
+.dot[data-tone="high"] {
+	background: var(--high);
+}
+
+.dot[data-tone="medium"] {
+	background: var(--medium);
+}
+
+.noteBadge {
+	padding: 0 5px;
+	border-radius: var(--radius-xs);
+	font-size: 11px;
+	font-weight: var(--weight-strong);
+	color: var(--ink-2);
+	background: var(--card);
+	box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+
+.itemTitle {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.itemLoc {
+	font-family: var(--font-code);
+	font-size: var(--text-xs);
+	color: var(--ink-3);
+	white-space: nowrap;
+}
+
+.options {
+	display: grid;
+	gap: var(--space-2);
+}
+
 .summary {
 	width: 100%;
-	min-height: 72px;
+	min-height: 60px;
 	padding: var(--space-2) var(--space-3);
 	border-radius: var(--radius-sm);
 	line-height: var(--leading-prose);
@@ -34,7 +130,7 @@
 }
 
 .preview pre {
-	max-height: 280px;
+	max-height: 220px;
 	overflow: auto;
 	padding: var(--space-3);
 	border-radius: var(--radius-md);
@@ -44,4 +140,12 @@
 	white-space: pre-wrap;
 	color: var(--ink);
 	background: var(--sunk);
+}
+
+.htmlPreview {
+	width: 100%;
+	height: 280px;
+	border: 1px solid var(--line);
+	border-radius: var(--radius-md);
+	background: var(--card);
 }

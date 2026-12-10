@@ -21,7 +21,7 @@ export const keymap = {
 	apply: { keys: ["mod", "enter"], label: "Write the approved fix to disk", group: "Fix" },
 	comment: { keys: ["C"], label: "Note on the finding’s line, or on the file", group: "Review" },
 	discuss: { keys: ["T"], label: "Talk the finding through with the model", group: "Review" },
-	verdict: { keys: ["V"], label: "Finish: approve or request changes", group: "Review" },
+	verdict: { keys: ["V"], label: "Hand off accepted findings and notes to your agent", group: "Review" },
 	trace: { keys: ["E"], label: "Show or hide how the finding was checked", group: "Review" },
 	markRead: { keys: ["R"], label: "Mark the file read", group: "Review" },
 	lens: { keys: ["M"], label: "Map only, or open the lens", group: "Map" },

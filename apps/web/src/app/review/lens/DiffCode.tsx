@@ -1,9 +1,11 @@
 import type { Finding, Interaction, ReviewSession } from "@hunkyard/domain";
 import { Fragment, type ReactNode, useMemo, useRef } from "react";
+import { useToast } from "../../../system";
+import { scopeLabels } from "../../start/scope";
 import { useHighlight } from "../code/use-highlight";
 import { type DiffRow, rowHolds } from "../model/diff-rows";
 import { dismissReasonOf, toneOf } from "../model/findings";
-import type { Note } from "../model/handoff";
+import { downloadHandoff, formatFindingHandoff, type HandoffFormat, handoffFormatMeta, type Note } from "../model/handoff";
 import type { FileView, ReviewModel } from "../model/review-model";
 import { traceOf } from "../model/trace";
 import { CodeLine } from "./CodeLine";
@@ -59,8 +61,26 @@ const buildEntries = (file: FileView) => {
 /** The file's change with each finding opened at the line it is about, and the reviewer's notes beside theirs. */
 export const DiffCode = ({ session, model, file, interaction, focusedId, showTrace, focus, toggleTrace, notes, openExtras }: DiffCodeProps) => {
 	const container = useRef<HTMLDivElement>(null);
+	const toast = useToast();
 	const tokens = useHighlight(session.snapshot, file.stop.path);
 	const { entries, elsewhere } = useMemo(() => buildEntries(file), [file]);
+	const pr = session.snapshot.pullRequest;
+	const scope = pr ? `PR #${pr.number}` : scopeLabels[session.snapshot.scope].phrase;
+	const copyFinding = (entry: Finding, format: HandoffFormat) => {
+		const text = formatFindingHandoff(entry, file.rows, scope, format);
+		const label = handoffFormatMeta[format].label.toLowerCase();
+		void navigator.clipboard
+			.writeText(text)
+			.then(() => toast({ title: `Copied finding (${label})`, description: `${entry.file}:${entry.line}` }))
+			.catch(() => toast({ title: "Couldn’t copy to clipboard" }));
+	};
+	const downloadFinding = (entry: Finding, format: HandoffFormat) => {
+		const content = formatFindingHandoff(entry, file.rows, scope, format);
+		const slug = entry.file.replace(/[^a-zA-Z0-9._-]+/g, "-").replace(/^-|-$/g, "");
+		const base = `hunkyard-${slug}-L${entry.line}`;
+		downloadHandoff(content, format, base);
+		toast({ title: format === "pdf" ? "Choose ‘Save as PDF’ in the print dialog" : `Downloaded ${base}.${handoffFormatMeta[format].ext}` });
+	};
 	const pinnedIndex = useMemo(() => {
 		if (focusedId) return entries.findIndex((entry) => entry.here.some((item) => item.id === focusedId));
 		if (notes.composing?.line !== null && notes.composing) return entries.findIndex((entry) => sameSpot(entry.spot, notes.composing));
@@ -82,6 +102,8 @@ export const DiffCode = ({ session, model, file, interaction, focusedId, showTra
 			showTrace={showTrace}
 			onFocus={() => focus(entry.id)}
 			onToggleTrace={toggleTrace}
+			onCopy={(format) => copyFinding(entry, format)}
+			onDownload={(format) => downloadFinding(entry, format)}
 		>
 			{entry.id === focusedId && openExtras}
 		</FindingNote>
