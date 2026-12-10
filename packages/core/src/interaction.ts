@@ -54,10 +54,17 @@ const createInteractionAccess = (deps: ReviewServiceDependencies, writable: () =
 	};
 };
 
+const unwrapPatch = (source: string, raw: string) => {
+	const trimmed = raw.trim();
+	const fenced = !source.trimStart().startsWith("```") && /^```[^\n]*\n[\s\S]*\n```$/.test(trimmed);
+	const body = fenced ? trimmed.replace(/^```[^\n]*\n/, "").replace(/\n```$/, "") : raw.replace(/^\n+/, "");
+	return source.endsWith("\n") && !body.endsWith("\n") ? `${body}\n` : body;
+};
+
 export const createInteractionService = (deps: ReviewServiceDependencies, writable: () => void) => {
 	const access = createInteractionAccess(deps, writable);
 	const { serial, read, save, check, run } = access;
-	const { message, stopAnswers } = createMessaging(deps, access);
+	const { message, draft, stopAnswers } = createMessaging(deps, access);
 	const remediation = createRemediationService(deps, access);
 
 	const draftPatch = async (id: string, raw: unknown): Promise<Interaction> => {
@@ -66,20 +73,23 @@ export const createInteractionService = (deps: ReviewServiceDependencies, writab
 		if (!deps.patch) throw new Error("Patch adapter unavailable.");
 		const session = await run(id, input.runId);
 		const source = deps.patch.source(session, input.file);
+		if (source.length > 50_000) throw new Error(`${input.file} exceeds the 50,000-character limit for automatic fix drafts.`);
 		const finding = session.findings.find((entry) => entry.file === input.file && (!input.findingId || entry.id === input.findingId));
 		if (input.findingId && !finding) throw new Error("Finding does not belong to this file and run.");
 		const findingId = finding ? { findingId: finding.id } : {};
-		const state = await message(id, {
-			revision: input.revision,
-			runId: input.runId,
-			...findingId,
-			kind: "question",
-			text: `Draft a suggested fix for ${input.file}. Return only the full replacement file, with no markdown fences or commentary. Do not change unrelated behavior. The user will review and separately approve the exact patch. Frozen full source:\n${source}`,
-			...(input.model ? { model: input.model } : {}),
-		});
-		const answer = state.messages[state.messages.length - 1];
-		if (answer?.actor !== "assistant") throw new Error("No patch draft answer.");
-		const replacement = restoreRedactedLines(source, answer.text);
+		const { state, replacement: drafted } = await draft(
+			id,
+			{
+				revision: input.revision,
+				runId: input.runId,
+				...findingId,
+				kind: "question",
+				text: `Draft a suggested fix for ${input.file}.`,
+				...(input.model ? { model: input.model } : {}),
+			},
+			{ file: input.file, source },
+		);
+		const replacement = restoreRedactedLines(source, unwrapPatch(source, drafted));
 		return remediation.propose(id, { revision: state.revision, runId: input.runId, file: input.file, replacement, ...findingId });
 	};
 

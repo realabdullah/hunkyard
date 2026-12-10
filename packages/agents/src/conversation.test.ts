@@ -78,3 +78,36 @@ test("streamed answers reach the caller live, keep the 8000-char contract and ne
 		await f.dispose();
 	}
 });
+
+test("patch drafting passes full source out-of-band and allows replacements up to 50000 characters", async () => {
+	const f = await createInteractionFixture();
+	try {
+		const state = await f.service.interaction.message(f.session.id, {
+			revision: 0,
+			runId: f.session.runId,
+			text: "Draft a suggested fix for example.ts.",
+		});
+		const message = state.messages[0];
+		if (!message) throw new Error("Missing message");
+		const bigSource = `// ${"a".repeat(9500)}\nexport const value = 2;\n`;
+		const bigReplacement = `// ${"a".repeat(9500)}\nexport const value = 3;\n`;
+		let sentMessages: { role: string; content: string }[] = [];
+		const responder = createConversationResponder(async () => f.target, {
+			transport: async (_url, body) => {
+				sentMessages = (body as { messages: { role: string; content: string }[] }).messages;
+				return { message: { content: bigReplacement }, done_reason: "stop" };
+			},
+		});
+		const answer = await responder({
+			session: f.session,
+			state,
+			message,
+			signal: new AbortController().signal,
+			patchSource: { file: "example.ts", source: bigSource },
+		});
+		expect(answer.text).toBe(bigReplacement);
+		expect(sentMessages.some((entry) => entry.content.includes("Frozen full source of example.ts"))).toBe(true);
+	} finally {
+		await f.dispose();
+	}
+});

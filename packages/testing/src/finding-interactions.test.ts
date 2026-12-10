@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createSqliteSessionStore } from "@hunkyard/storage";
 import { expect, test } from "vitest";
@@ -153,6 +153,31 @@ test("model drafting persists provenance and proposes without approval or source
 		).rejects.toThrow("Finding does not belong");
 		expect(state.patches[0]?.approvalToken).toBeUndefined();
 		expect(await readFile(join(f.root, "example.ts"), "utf8")).toBe(before);
+	} finally {
+		await f.dispose();
+	}
+});
+
+test("model drafting handles files larger than the 8000-character message limit", async () => {
+	const f = await createInteractionFixture();
+	try {
+		const largeSource = `export const value = 2;\n${"// padding line for large file regression test\n".repeat(200)}`;
+		expect(largeSource.length).toBeGreaterThan(8000);
+		await writeFile(join(f.root, "example.ts"), largeSource);
+		await f.git("add", "example.ts");
+		const next = await f.service.rerun(f.session.id, f.session.revision, { recapture: true });
+		if (!next) throw new Error("Missing rerun");
+		await f.service.execute(next.id);
+		const latest = await f.service.get(next.id);
+		if (!latest?.findings[0]) throw new Error("Missing recaptured finding");
+		const state = await f.service.interaction.draftPatch(latest.id, {
+			revision: (await f.service.interaction.read(latest.id)).revision,
+			runId: latest.runId,
+			file: "example.ts",
+			findingId: latest.findings[0].id,
+		});
+		expect(state.patches.at(-1)?.status).toBe("proposed");
+		expect(state.messages.at(-1)?.text).toBe("Drafted a suggested fix for example.ts.");
 	} finally {
 		await f.dispose();
 	}
