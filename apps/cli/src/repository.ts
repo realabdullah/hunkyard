@@ -8,9 +8,9 @@ import { type RuntimeOptions, reviewGrantsFromArgs } from "./review-grants";
 export type Repository = { args: CliArgs; root: string; grants: RuntimeOptions };
 export type Runtime = Awaited<ReturnType<typeof createRuntime>>;
 
-export const openRepository = async (args: CliArgs, { acceptsPlugin = false } = {}): Promise<Repository> => {
+export const openRepository = async (args: CliArgs, { acceptsPlugin = false, readOnly = false } = {}): Promise<Repository> => {
 	const root = await getRepoRoot(args.value("--repo") || process.env.HUNKYARD_REPO || process.cwd());
-	await ensureLocalExcludes(root);
+	if (!readOnly) await ensureLocalExcludes(root);
 	const grants = await reviewGrantsFromArgs(args);
 	if (args.has("--plugin") && !acceptsPlugin)
 		throw new Error("Declarative plugins are supported by review only. Use an explicit new review for each plugin invocation.");

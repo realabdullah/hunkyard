@@ -1,3 +1,4 @@
+import { formatHandoffPrompt, type HandoffPromptItem } from "@hunkyard/core/handoff";
 import type { Finding, Walkthrough } from "@hunkyard/domain";
 import type { DiffRow } from "./diff-rows";
 
@@ -14,53 +15,45 @@ type HandoffInput = {
 	summary: string;
 };
 
-type Item = { line: number | null; side: "old" | "new"; text: string };
-
-const longest = 100;
-
-const codeAt = (rows: DiffRow[], { line, side }: Item) => {
+const codeAt = (rows: DiffRow[], line: number | null, side: "old" | "new") => {
 	if (line === null) return null;
 	const row = rows.find((entry) =>
 		side === "old"
 			? entry.kind !== "add" && entry.kind !== "gap" && entry.oldNo === line
 			: entry.kind !== "del" && entry.kind !== "gap" && entry.newNo === line,
 	);
-	const code = row?.text.trim();
-	if (!code) return null;
-	return code.length > longest ? `${code.slice(0, longest)}…` : code;
+	return row?.text.trim() || null;
 };
-
-const bullet = (rows: DiffRow[], item: Item) => {
-	const where = item.line === null ? "Whole file" : `Line ${item.line}${item.side === "old" ? " (removed)" : ""}`;
-	const code = codeAt(rows, item);
-	return `- ${where}${code ? ` \`${code.replace(/`/g, "'")}\`` : ""}: ${item.text.replace(/\n/g, "\n  ")}`;
-};
-
-const itemsOf = (path: string, notes: Note[], accepted: Finding[]): Item[] => [
-	...accepted
-		.filter((finding) => finding.file === path)
-		.map((finding) => ({ line: finding.line, side: finding.side, text: `${finding.title}. ${finding.recommendation}` })),
-	...notes.filter((note) => note.path === path),
-];
 
 /**
  * The message handed to the coding agent: accepted findings and the reviewer's notes, grouped by file in route order
  * with the exact line each points at, so the agent can act without opening the browser.
  */
 export const buildHandoff = ({ files, notes, accepted, verdict, summary }: HandoffInput) => {
-	const count = `${files.length} file${files.length === 1 ? "" : "s"}`;
-	const intro = summary.trim();
-	if (verdict === "approve") return [`I reviewed your changes (${count}) and approve them.`, intro].filter(Boolean).join("\n\n");
-	const sections = files.flatMap(({ path, rows }) => {
-		const items = itemsOf(path, notes, accepted).sort((a, b) => (a.line ?? 0) - (b.line ?? 0));
-		return items.length ? [[`## ${path}`, ...items.map((item) => bullet(rows, item))].join("\n")] : [];
+	const rowsByPath = new Map(files.map((file) => [file.path, file.rows]));
+	const items: HandoffPromptItem[] = [
+		...accepted.map((finding) => {
+			const separator = /[.!?]$/.test(finding.title.trim()) ? " " : ". ";
+			return {
+				file: finding.file,
+				line: finding.line,
+				side: finding.side,
+				snippet: codeAt(rowsByPath.get(finding.file) ?? [], finding.line, finding.side) ?? finding.evidence,
+				text: `${finding.title.trim()}${separator}${finding.recommendation.trim()}`,
+			};
+		}),
+		...notes.map((note) => ({
+			file: note.path,
+			line: note.line,
+			side: note.side,
+			snippet: codeAt(rowsByPath.get(note.path) ?? [], note.line, note.side),
+			text: note.text,
+		})),
+	];
+	return formatHandoffPrompt({
+		files: files.map((file) => file.path),
+		items,
+		verdict,
+		summary,
 	});
-	return [
-		`I reviewed your changes (${count}) and need the following changes before I accept them.`,
-		intro,
-		...sections,
-		"Change only what these points ask for. When you are done, list which you addressed and anything you could not.",
-	]
-		.filter(Boolean)
-		.join("\n\n");
 };

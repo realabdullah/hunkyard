@@ -12,6 +12,7 @@ import {
 	storageCommand,
 } from "./commands/history";
 import { analyticsCommand, planCommand, presetsCommand } from "./commands/insights";
+import { mcpCommand } from "./commands/mcp";
 import { openCommand } from "./commands/open";
 import { policyInspectCommand, policyLintCommand } from "./commands/policy";
 import { rerunCommand, reviewCommand } from "./commands/review";
@@ -26,6 +27,7 @@ export const commands = new Map<string, Command<unknown>>(
 		sessionsCommand,
 		storageCommand,
 		exportCommand,
+		mcpCommand,
 		deleteCommand,
 		retainCommand,
 		migrateHistoryCommand,

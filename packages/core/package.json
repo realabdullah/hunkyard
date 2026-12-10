@@ -4,6 +4,7 @@
 	"type": "module",
 	"exports": {
 		".": "./src/index.ts",
+		"./handoff": "./src/handoff.ts",
 		"./ports": "./src/ports.ts"
 	},
 	"dependencies": {

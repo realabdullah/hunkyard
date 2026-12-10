@@ -1,5 +1,6 @@
 import { join } from "node:path";
-import { RetentionRequestSchema, RevisionRequestSchema } from "@hunkyard/domain";
+import { buildHandoff } from "@hunkyard/core";
+import { type HandoffStatusFilter, HandoffStatusFilterSchema, RetentionRequestSchema, RevisionRequestSchema } from "@hunkyard/domain";
 import { backupHistory, migrateFileHistory, restoreHistory } from "@hunkyard/storage";
 import type { CliArgs } from "../args";
 import { type Command, printJson, requireFile } from "../command";
@@ -7,6 +8,7 @@ import { openRepository, type Repository, withRuntime } from "../repository";
 
 type FileInput = { repository: Repository; file: string };
 type SessionInput = { repository: Repository; sessionId: string };
+type ExportInput = { repository: Repository; sessionId: string; format: "json" | "agent-prompt"; status: HandoffStatusFilter };
 
 export const requireSession = ({ value }: CliArgs) => {
 	const sessionId = value("--session");
@@ -17,6 +19,18 @@ export const requireSession = ({ value }: CliArgs) => {
 const parseSession = async (args: CliArgs): Promise<SessionInput> => {
 	const repository = await openRepository(args);
 	return { repository, sessionId: requireSession(args) };
+};
+
+const parseExport = async (args: CliArgs): Promise<ExportInput> => {
+	const format = args.value("--format") ?? "json";
+	if (format !== "json" && format !== "agent-prompt") throw new Error(`Invalid --format "${format}". Expected json or agent-prompt.`);
+	const rawStatus = args.value("--status");
+	if (format === "json" && rawStatus !== undefined) throw new Error("--status applies only to --format agent-prompt.");
+	if (format === "agent-prompt" && args.has("--include-source")) throw new Error("--include-source applies only to --format json.");
+	const parsedStatus = HandoffStatusFilterSchema.safeParse(rawStatus ?? "accepted");
+	if (!parsedStatus.success) throw new Error(`Invalid --status "${rawStatus ?? ""}". Expected accepted, open, or all.`);
+	const repository = await openRepository(args, { readOnly: true });
+	return { repository, sessionId: requireSession(args), format, status: parsedStatus.data };
 };
 
 export const parseFile = async (args: CliArgs): Promise<FileInput> => {
@@ -44,13 +58,21 @@ export const storageCommand: Command<Repository> = {
 	run: (repository) => withRuntime(repository, false, async (runtime) => printJson(await runtime.service.usage())),
 };
 
-export const exportCommand: Command<SessionInput> = {
+export const exportCommand: Command<ExportInput> = {
 	name: "export",
-	parse: parseSession,
-	run: ({ repository, sessionId }) =>
+	parse: parseExport,
+	run: ({ repository, sessionId, format, status }) =>
 		withRuntime(repository, false, async (runtime) => {
-			if (!(await runtime.service.get(sessionId))) throw new Error("Session not found.");
-			printJson(await runtime.service.export(sessionId, !repository.args.has("--include-source")));
+			const session = sessionId === "latest" ? (await runtime.service.list())[0] : await runtime.service.get(sessionId);
+			if (!session) throw new Error(sessionId === "latest" ? "No review sessions found." : "Session not found.");
+			if (format === "json") {
+				printJson(await runtime.service.export(session.id, !repository.args.has("--include-source")));
+				return;
+			}
+			const interaction = await runtime.service.interaction.read(session.id);
+			const payload = buildHandoff({ session, interaction, status });
+			if (repository.args.has("--json")) return printJson(payload);
+			console.log(payload.prompt);
 		}),
 };
 
