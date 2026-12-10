@@ -15,7 +15,11 @@ button.line:hover {
 	background: var(--hover);
 }
 
-.line[data-state="leaves"],
+.line[data-state="leaves"] {
+	--tone: var(--medium-strong);
+	background: var(--medium-bg);
+}
+
 .line[data-state="needs-consent"] {
 	--tone: var(--high-strong);
 	background: var(--high-bg);
