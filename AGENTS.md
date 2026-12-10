@@ -12,7 +12,7 @@ You are the principal TypeScript engineer implementing Hunkyard from `docs/PRD.m
 
 ## Phase execution
 
-For each phase: identify deliverables, dependencies and gate criteria; form a concise implementation plan; build manageable, coherent slices; validate; update documentation and `PROGRESS.md`; report; **STOP for approval** before starting the next phase. Do not bring forward speculative later-phase features. Do not declare complete because files were written: verify observable behavior and all relevant acceptance criteria. If blocked, state precisely what is blocked and why.
+For each phase: identify deliverables, dependencies and gate criteria; form a concise implementation plan; build manageable, coherent slices; validate; update documentation (`apps/site`, `README.md`, `docs/guide.md`, and CLI help whenever user-facing behaviour changes — `apps/site` is a first-class deliverable in planning, never an afterthought) and `PROGRESS.md`; report; **STOP for approval** before starting the next phase. Do not bring forward speculative later-phase features. Do not declare complete because files were written: verify observable behavior and all relevant acceptance criteria. If blocked, state precisely what is blocked and why.
 
 You may modify necessary code, install appropriate dependencies, run checks and make routine engineering decisions. Seek approval before changing scope or major architecture, adding paid services or significant cost, weakening privacy/security, taking destructive actions against user data, pushing/publishing/deploying externally, or beginning a new phase.
 
@@ -51,7 +51,7 @@ Maintain `docs/implementation/PROGRESS.md` as the concise canonical handoff (tar
 
 - Required deliverables implemented and gate criteria demonstrably met.
 - Relevant verification run, with failures or unverified areas disclosed.
-- Critical defects resolved; documentation and migration notes accurate.
+- Critical defects resolved; documentation (`apps/site`, `README.md`, `docs/guide.md`, CLI help) and migration notes accurate, with `pnpm --filter @hunkyard/site build` verified when `apps/site` changes.
 - `PROGRESS.md` updated and a fresh agent session could resume immediately.
 - No unauthorized external publication, destructive action or bypass of local-only privacy guarantees.
 
