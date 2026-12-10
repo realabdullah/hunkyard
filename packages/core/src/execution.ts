@@ -2,6 +2,7 @@ import {
 	assertCurrentAuthorization,
 	excludedPath,
 	type FindingDraft,
+	type Orchestration,
 	ReviewOutputSchema,
 	type ReviewPlan,
 	type ReviewSession,
@@ -15,6 +16,11 @@ import { type CarriedDraft, type IncrementalPlan, planIncrementalReview } from "
 import { isIncludedByIncremental, runReviewPlan } from "./orchestration";
 import { collectDismissedPrecedents, type DismissedPrecedent, precedentHints, type SuppressedRecord, suppressFindings } from "./precedents";
 import type { ReviewContext } from "./review-context";
+
+export type ReviewProgress = { message: string; orchestration?: Orchestration | undefined };
+export type ExecuteOptions = { onProgress?: ((progress: ReviewProgress) => void) | undefined };
+
+type ProgressReport = (message: string, orchestration?: Orchestration) => Promise<void>;
 
 type Draft = FindingDraft & {
 	attributions?: ReviewSession["findings"][number]["attributions"];
@@ -58,18 +64,26 @@ const finishRun = (context: ReviewContext, session: ReviewSession, update: (curr
 		await context.save(current);
 	});
 
-const recordProgress = async ({ deps }: ReviewContext, session: ReviewSession, message: string) => {
-	if (session.runId && deps.store.progress) await deps.store.progress(session.id, session.runId, message);
+const createProgressReporter =
+	({ deps }: ReviewContext, session: ReviewSession, onProgress?: (progress: ReviewProgress) => void): ProgressReport =>
+	async (message, orchestration) => {
+		onProgress?.({ message, orchestration });
+		if (session.runId && deps.store.progress) await deps.store.progress(session.id, session.runId, message);
+	};
+
+type ExecutionInputs = {
+	context: ReviewContext;
+	instructions: string[];
+	tools: SnapshotToolExecutor | undefined;
+	incremental: IncrementalPlan | null;
+	precedents: DismissedPrecedent[];
+	signal: AbortSignal;
+	report: ProgressReport;
 };
 
 const runSingleReviewer = async (
-	context: ReviewContext,
 	session: ReviewSession,
-	instructions: string[],
-	tools: SnapshotToolExecutor | undefined,
-	incremental: IncrementalPlan | null,
-	precedents: DismissedPrecedent[],
-	signal: AbortSignal,
+	{ context, instructions, tools, incremental, precedents, signal, report }: ExecutionInputs,
 ): Promise<{ drafts: Draft[]; suppressed: SuppressedRecord[] }> => {
 	const carried: Draft[] = incremental?.carried ?? [];
 	if (incremental && incremental.includeFiles.length === 0) return { drafts: carried, suppressed: [] };
@@ -90,7 +104,7 @@ const runSingleReviewer = async (
 		target: session.target,
 		exclusions: session.policy.exclusions,
 		signal,
-		onProgress: (progress) => recordProgress(context, session, `${progress.stage} (attempt ${progress.attempt})`),
+		onProgress: (progress) => report(`${progress.stage} (attempt ${progress.attempt})`),
 	});
 	const validated = validateFindings(session.snapshot, ReviewOutputSchema.parse({ findings }).findings);
 	const fresh = incremental ? validated.filter((finding) => isIncludedByIncremental(finding, incremental, session.snapshot)) : validated;
@@ -103,13 +117,8 @@ const runSingleReviewer = async (
 };
 
 const runPlannedReviewers = async (
-	context: ReviewContext,
 	session: ReviewSession & { plan: ReviewPlan },
-	instructions: string[],
-	tools: SnapshotToolExecutor | undefined,
-	incremental: IncrementalPlan | null,
-	precedents: DismissedPrecedent[],
-	signal: AbortSignal,
+	{ context, instructions, tools, incremental, precedents, signal, report }: ExecutionInputs,
 ): Promise<{ drafts: Draft[]; suppressed: SuppressedRecord[] }> => {
 	const { deps } = context;
 	let suppressed: SuppressedRecord[] = [];
@@ -134,7 +143,7 @@ const runPlannedReviewers = async (
 				if (!current) return;
 				current.orchestration = orchestration;
 				await context.save(current);
-				await recordProgress(context, session, message);
+				await report(message, orchestration);
 			}),
 	});
 	return { drafts, suppressed };
@@ -144,6 +153,7 @@ const reviewDrafts = async (
 	context: ReviewContext,
 	session: ReviewSession,
 	signal: AbortSignal,
+	onProgress?: (progress: ReviewProgress) => void,
 ): Promise<{ drafts: Draft[]; suppressed: SuppressedRecord[]; incremental: ReviewSession["incremental"] }> => {
 	const { deps } = context;
 	const currentTarget = await deps.loadTarget(deps.root);
@@ -154,10 +164,17 @@ const reviewDrafts = async (
 	const runs = deps.store.runs ? await deps.store.runs(session.id) : [];
 	const incremental = planIncrementalReview(runs, session);
 	const precedents = await collectDismissedPrecedents(deps.store, session);
+	const inputs: ExecutionInputs = {
+		context,
+		instructions,
+		tools,
+		incremental,
+		precedents,
+		signal,
+		report: createProgressReporter(context, session, onProgress),
+	};
 	const { plan } = session;
-	const result = plan
-		? await runPlannedReviewers(context, { ...session, plan }, instructions, tools, incremental, precedents, signal)
-		: await runSingleReviewer(context, session, instructions, tools, incremental, precedents, signal);
+	const result = plan ? await runPlannedReviewers({ ...session, plan }, inputs) : await runSingleReviewer(session, inputs);
 	if (result.drafts.some((finding) => citesOmittedSource(session, finding))) throw new Error("Model cited a source omitted by the context budget.");
 	if (result.drafts.some((finding) => excludedPath(finding.file, session.policy.exclusions))) throw new Error("Model cited an excluded source.");
 	const incrementalMeta = incremental ? { carriedCount: incremental.carried.length, skippedFiles: incremental.skippedFiles } : undefined;
@@ -182,14 +199,14 @@ const storedFinding = (session: ReviewSession, finding: Draft): ReviewSession["f
 	};
 };
 
-export const createReviewExecutor = (context: ReviewContext) => async (id: string) => {
+export const createReviewExecutor = (context: ReviewContext) => async (id: string, options?: ExecuteOptions) => {
 	context.writable();
 	const session = await claimQueuedSession(context, id);
 	if (!session) return;
 	const controller = context.controllers.get(id);
 	if (!controller) return;
 	try {
-		const result = await reviewDrafts(context, session, controller.signal);
+		const result = await reviewDrafts(context, session, controller.signal, options?.onProgress);
 		await finishRun(context, session, (current) => {
 			current.findings = result.drafts.map((finding) => storedFinding(session, finding));
 			if (result.suppressed.length) current.suppressedFindings = result.suppressed;

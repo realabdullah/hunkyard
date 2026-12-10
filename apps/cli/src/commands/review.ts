@@ -13,11 +13,18 @@ const captureKinds: [string, string][] = [
 	["--from", "commit-range"],
 ];
 
+const assertDisplayFlags = (has: CliArgs["has"]) => {
+	if (has("--inline") && has("--tui")) throw new Error("Choose either --inline or --tui, not both.");
+	if (has("--json") && (has("--inline") || has("--tui"))) throw new Error("--json cannot be combined with --inline or --tui.");
+	if (has("--walkthrough") && (has("--inline") || has("--tui"))) throw new Error("--walkthrough does not support --inline or --tui.");
+};
+
 const assertReviewFlags = ({ command, has }: CliArgs) => {
 	if (command === "review" && ["--staged", "--unstaged", "--working-tree", "--branch", "--from", "--pr"].filter(has).length !== 1)
 		throw new Error(
 			"Choose exactly one review scope: --staged, --unstaged, --working-tree, --branch REF, --from REF --to REF, or --pr NUMBER_OR_URL.",
 		);
+	assertDisplayFlags(has);
 	if (has("--walkthrough") && (command !== "review" || has("--pr")))
 		throw new Error("--walkthrough freezes a local scope; it does not apply to rerun or --pr.");
 	if (has("--pr") && !has("--allow-github")) throw new Error("PR capture requires explicit --allow-github consent.");

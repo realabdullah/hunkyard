@@ -5,6 +5,10 @@ import { printJson } from "../command";
 import { planFingerprint } from "../plan-fingerprint";
 import { type Repository, type Runtime, withRuntime } from "../repository";
 import { reviewOptionsFromArgs } from "../review-options";
+import { renderInlineReview } from "../terminal/inline";
+import { createProgressReporter } from "../terminal/progress";
+import { runTui, type TuiResult } from "../terminal/tui";
+import { finishTuiOutcome } from "./triage";
 
 export type ReviewInput = { repository: Repository; capture: CaptureRequest; sessionId?: string };
 
@@ -50,6 +54,47 @@ const printResult = (result: ReviewResult, sessionId: string, json: boolean) => 
 
 const exitCodes: Partial<Record<string, number>> = { failed: 1, cancelled: 130 };
 
+const runSessionWithProgress = async (runtime: Runtime, session: NonNullable<ReviewResult>, active: boolean) => {
+	const agents = session.plan?.agents.map((route) => route.id) ?? ["correctness"];
+	const progress = createProgressReporter({ agents, active });
+	const cancel = () => {
+		progress.stop();
+		void runtime.service.cancel(session.id);
+	};
+	process.once("SIGINT", cancel);
+	try {
+		await runtime.service.execute(session.id, { onProgress: (update) => progress.update(update) });
+	} finally {
+		process.removeListener("SIGINT", cancel);
+		progress.stop();
+	}
+};
+
+const presentResult = async (
+	runtime: Runtime,
+	input: ReviewInput,
+	sessionId: string,
+	result: ReviewResult,
+): Promise<{ sessionId: string; tuiResult: TuiResult } | null> => {
+	const { has } = input.repository.args;
+	const json = has("--json");
+	if (json) {
+		printJson(result);
+		return null;
+	}
+	if (has("--inline") && result) {
+		console.log(renderInlineReview({ session: result }));
+		return null;
+	}
+	if (has("--tui") && result && (result.status === "completed" || result.findings.length > 0)) {
+		const interaction = await runtime.service.interaction.read(result.id);
+		const tuiResult = await runTui({ session: result, interaction, service: runtime.service });
+		return { sessionId: result.id, tuiResult };
+	}
+	printResult(result, sessionId, false);
+	return null;
+};
+
 const executeReview = async (runtime: Runtime, input: ReviewInput) => {
 	const { has, value } = input.repository.args;
 	const json = has("--json");
@@ -66,14 +111,14 @@ const executeReview = async (runtime: Runtime, input: ReviewInput) => {
 		await runtime.service.cancel(session.id);
 		throw new Error(planChanged);
 	}
-	const cancel = () => void runtime.service.cancel(session.id);
-	process.once("SIGINT", cancel);
-	await runtime.service.execute(session.id);
-	process.removeListener("SIGINT", cancel);
+	await runSessionWithProgress(runtime, session, !json);
 	const result = await runtime.service.get(session.id);
-	printResult(result, session.id, json);
 	const exitCode = result ? exitCodes[result.status] : undefined;
 	if (exitCode) process.exitCode = exitCode;
+	return presentResult(runtime, input, session.id, result);
 };
 
-export const runReview = (input: ReviewInput) => withRuntime(input.repository, true, (runtime) => executeReview(runtime, input));
+export const runReview = async (input: ReviewInput) => {
+	const outcome = await withRuntime(input.repository, true, (runtime) => executeReview(runtime, input));
+	if (outcome) await finishTuiOutcome(input.repository.args, input.repository.root, outcome.sessionId, outcome.tuiResult);
+};

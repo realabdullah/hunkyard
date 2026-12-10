@@ -26,6 +26,8 @@ const optionKinds: Record<string, "switch" | "value"> = {
 	"--json": "switch",
 	"--no-browser": "switch",
 	"--no-probe": "switch",
+	"--inline": "switch",
+	"--tui": "switch",
 	"--staged": "switch",
 	"--unstaged": "switch",
 	"--working-tree": "switch",
