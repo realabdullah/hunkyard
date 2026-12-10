@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.4.0
+
+### Minor Changes
+
+- b1a53ea: Added Agent Handoff Mode: `hunkyard export --session <UUID|latest> --format agent-prompt` and a read-only outbound `hunkyard mcp` stdio server (`list_sessions`, `get_handoff`, `list_findings`, `get_finding_detail`) that defaults to user-accepted, unfixed findings and walkthrough notes with secret redaction.
+- d764055: Added deterministic linter and compiler diagnostic ingestion via repeatable `--diagnostics <PATH|->` on `hunkyard review` (auto-detecting SARIF 2.1.0, `tsc`, ESLint JSON, and Biome JSON with 2 MB per-input limit, `safePath`/exclusion/snapshot filtering, secret redaction, 80-item / 8 KB cap, shared prompt-prefix grounding, and frozen session provenance).
+- c245ca2: Added `hunkyard doctor --bench [--all-models | --models m1,m2] [--allow-paid] [--json]` to sequentially quick-check local models on structured output, `read_file` tool calling, synthetic micro-diffs (3 bugs + 1 clean, zero repository source sent), token speed, and overall verdict, while refusing hosted providers unless `--allow-paid` is passed.
+- 9543f5a: Added Quick Terminal Review Mode: `--inline` grouped diff-excerpt output on `review` and `rerun`, interactive `--tui` triage on `review --tui` and `hunkyard triage [--session UUID|latest]` with SQLite persistence, and single-line TTY specialist progress.
+- 80312ea: Fix full-file patch drafting for files over 8,000 characters, add a live collapsible review process stream, unify Quick/Standard/Deep/Custom specialist and verifier selection across Start, Rerun, and PR refresh, add multi-format handoff and findings export (Agent prompt, Markdown, Plain text, JSON, HTML, and PDF) with per-finding share actions, and resolve Atlas UI responsiveness and alignment issues.
+
+### Patch Changes
+
+- d109555: Skip retired-provider (`agentrouter`) sessions in SQLite history listing, retention, recovery, and backup verification while preserving original-path restore checks.
+
 ## 0.3.0
 
 ### Minor Changes
