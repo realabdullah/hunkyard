@@ -40,6 +40,8 @@ jobs:
           path: |
             dist/release/
             dist/hunkyard-vscode-*.vsix
+      # PR titles are checked; the merge commit GitHub writes on main is not ours to name.
       - run: pnpm check:commit
+        if: github.event_name == 'pull_request'
         env:
-          HUNKYARD_COMMIT_MESSAGE: ${{ github.event.pull_request.title || github.event.head_commit.message }}
+          HUNKYARD_COMMIT_MESSAGE: ${{ github.event.pull_request.title }}
