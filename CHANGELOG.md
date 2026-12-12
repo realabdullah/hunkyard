@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.1
+
+### Patch Changes
+
+- 5d5b8ab: The npm package page now links to the Hunkyard website at hunkyard.abdspace.xyz.
+
 ## 0.4.0
 
 ### Minor Changes
