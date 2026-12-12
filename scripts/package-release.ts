@@ -58,7 +58,7 @@ await writeFile(
 			description: "Local-first AI code review workspace for Git",
 			keywords: ["code-review", "git", "ai", "local-first", "ollama", "cli"],
 			license: "MIT",
-			homepage: "https://hunkyard.dev",
+			homepage: "https://hunkyard.abdspace.xyz",
 			repository: { type: "git", url: "git+https://github.com/realabdullah/hunkyard.git" },
 			bugs: { url: "https://github.com/realabdullah/hunkyard/issues" },
 			type: "module",
